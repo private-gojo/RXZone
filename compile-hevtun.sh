@@ -24,7 +24,7 @@ pushd "$TMPDIR"
 ln -s "$__dir/native/hev-socks5-tunnel" jni/hev-socks5-tunnel
 
 # 1) JNI shared library (libhev-socks5-tunnel.so) — loaded in-process by
-#    hev.htproxy.TProxyService for the VpnService hev tun mode.
+#    dev.rxzone.one.service.TProxyService for the VpnService hev tun mode.
 echo 'include $(call all-subdir-makefiles)' > jni/Android.mk
 
 "$NDK_HOME/ndk-build" \
@@ -34,7 +34,7 @@ echo 'include $(call all-subdir-makefiles)' > jni/Android.mk
     APP_PLATFORM=android-24 \
     NDK_LIBS_OUT="$TMPDIR/libs" \
     NDK_OUT="$TMPDIR/obj" \
-    "APP_CFLAGS=-O3" \
+    "APP_CFLAGS=-O3 -DPKGNAME=dev/rxzone/one/service" \
     "APP_LDFLAGS=-Wl,--build-id=none -Wl,--hash-style=gnu" \
 
 # 2) Standalone executable (libhevsockstun.so) — run as a separate root
