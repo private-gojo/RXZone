@@ -1,0 +1,85 @@
+name: Android CI
+
+on:
+  push:
+    branches:
+      - identity/rxzone-package
+  pull_request:
+    branches:
+      - identity/rxzone-package
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    name: Unit tests and debug APKs
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: '30.0.16248370'
+      LIBXRAY_TAG: 'v26.12.11'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '14742923'
+          packages: 'platforms;android-37.1 build-tools;37.0.0 platform-tools'
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager --install "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build HEV native libraries
+        run: |
+          bash compile-hevtun.sh
+
+      - name: Download libv2ray AAR
+        run: |
+          mkdir -p app/libs
+          curl --fail --location --retry 3 \
+            "https://github.com/2dust/AndroidLibXrayLite/releases/download/$LIBXRAY_TAG/libv2ray.aar" \
+            --output app/libs/libv2ray.aar
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Run unit tests and build debug APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew test assemblePlaystoreDebug assembleFdroidDebug --stacktrace
+
+      - name: Upload debug APKs
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: RXZone-debug-apks
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: RXZone-unit-test-reports
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 7
