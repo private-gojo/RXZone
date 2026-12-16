@@ -1,0 +1,7 @@
+package dev.rxzone.one.dto.entities
+
+data class ServersCache(
+    val guid: String,
+    val profile: ProfileItem,
+    val testDelayMillis: Long = 0L,
+)
