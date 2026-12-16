@@ -50,7 +50,7 @@ class UserAssetViewModelTest {
 
     @Test
     fun replaceAssetFileMovesTempFileIntoPlace() {
-        val dir = Files.createTempDirectory("v2rayng-asset-").toFile()
+        val dir = Files.createTempDirectory("rxzone-asset-").toFile()
         try {
             val temp = File(dir, "asset_temp").apply { writeText("new") }
             val target = File(dir, "asset")
@@ -65,7 +65,7 @@ class UserAssetViewModelTest {
 
     @Test
     fun replaceAssetFileReportsFailureAndRemovesTempFile() {
-        val dir = Files.createTempDirectory("v2rayng-asset-").toFile()
+        val dir = Files.createTempDirectory("rxzone-asset-").toFile()
         try {
             val temp = File(dir, "asset_temp").apply { writeText("new") }
             val target = File(File(dir, "missing"), "asset")
@@ -80,7 +80,7 @@ class UserAssetViewModelTest {
 
     @Test
     fun downloadGeoFilesUpdatesDownloadingItemStateAndResets() {
-        val dir = Files.createTempDirectory("v2rayng-asset-test-").toFile()
+        val dir = Files.createTempDirectory("rxzone-asset-test-").toFile()
         try {
             val progressItems = mutableListOf<String>()
             val downloadingStates = mutableListOf<String?>()
