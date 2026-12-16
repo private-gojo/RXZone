@@ -61,6 +61,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Restore Gradle wrapper JAR
+        run: |
+          mkdir -p gradle/wrapper
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/2dust/v2rayNG/d0c7d9b4336aba70272641c188930a7d719dddfd/V2rayNG/gradle/wrapper/gradle-wrapper.jar" \
+            --output gradle/wrapper/gradle-wrapper.jar
+          test -s gradle/wrapper/gradle-wrapper.jar
+
       - name: Run unit tests and build debug APKs
         run: |
           chmod +x gradlew
