@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   test-and-build:
-    name: Unit tests and debug APKs
+    name: Unit tests and arm64 Play Store debug APK
     runs-on: ubuntu-latest
     env:
       NDK_VERSION: '30.0.16248370'
@@ -69,17 +69,17 @@ jobs:
             --output gradle/wrapper/gradle-wrapper.jar
           test -s gradle/wrapper/gradle-wrapper.jar
 
-      - name: Run unit tests and build debug APKs
+      - name: Run unit tests and build arm64 Play Store debug APK
         run: |
           chmod +x gradlew
-          ./gradlew test assemblePlaystoreDebug assembleFdroidDebug --stacktrace
+          ./gradlew test assemblePlaystoreDebug -PABI_FILTERS=arm64-v8a --stacktrace
 
-      - name: Upload debug APKs
+      - name: Upload arm64 Play Store debug APK
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: RXZone-debug-apks
-          path: app/build/outputs/apk/**/*.apk
+          name: RXZone-arm64-playstore-debug
+          path: app/build/outputs/apk/playstore/debug/*.apk
           if-no-files-found: error
           retention-days: 7
 
