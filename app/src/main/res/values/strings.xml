@@ -607,4 +607,7 @@
     <string name="action_clear">Clear</string>
     <string name="connection_connected_tv">Connected</string>
     <string name="summary_third_party_licenses">Components used in RXZone</string>
+    <string name="about_section_project">PROJECT</string>
+    <string name="about_section_legal">LEGAL</string>
+    <string name="about_section_credits">CREDITS</string>
 </resources>
