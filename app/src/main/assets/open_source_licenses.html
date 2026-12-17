@@ -24,7 +24,7 @@ a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-tex
 <p class="note">Core and native components are listed separately because the Android Gradle report does not inspect bundled native sources or the libv2ray AAR. Go module dependencies are generated separately for Android/arm64; Xray-core itself is listed above.</p>
 <div class="built-on">
 <details class="package" data-accordion="package"><summary>v2rayNG</summary><div class="notice"><p class="description">Upstream Android client source base for RXZone.</p><div class="meta"><strong>License:</strong> <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU General Public License v3.0</a></div><div class="meta"><strong>Attribution:</strong> Upstream project: 2dust</div><div class="meta"><strong>Project:</strong> <a href="https://github.com/2dust/v2rayNG">Source repository</a></div></div></details>
-<details class="package" data-accordion="package"><summary>AndroidLibXrayLite / libv2ray</summary><div class="notice"><p class="description">Android binding distributed as the libv2ray.aar used by the app build.</p><div class="meta"><strong>License:</strong> <a href="https://www.gnu.org/licenses/lgpl-3.0.html">GNU Lesser General Public License v3.0</a></div><div class="meta"><strong>Version:</strong> v26.12.11</div><div class="meta"><strong>Attribution:</strong> Upstream project: 2dust</div><div class="meta"><strong>Project:</strong> <a href="https://github.com/2dust/AndroidLibXrayLite">Source repository</a></div></div></details>
+<details class="package" data-accordion="package"><summary>AndroidLibXrayLite / libv2ray</summary><div class="notice"><p class="description">Android binding distributed as the libv2ray.aar used by the app build.</p><div class="meta"><strong>License:</strong> <a href="https://www.gnu.org/licenses/lgpl-3.0.html">GNU Lesser General Public License v3.0</a></div><div class="meta"><strong>Attribution:</strong> Upstream project: 2dust</div><div class="meta"><strong>Project:</strong> <a href="https://github.com/2dust/AndroidLibXrayLite">Source repository</a></div></div></details>
 <details class="package" data-accordion="package"><summary>Xray-core</summary><div class="notice"><p class="description">Core engine dependency bundled through AndroidLibXrayLite.</p><div class="meta"><strong>License:</strong> <a href="https://www.mozilla.org/en-US/MPL/2.0/">Mozilla Public License 2.0</a></div><div class="meta"><strong>Version:</strong> v1.260327.1-0.20261109052709-676eaf66f8f0</div><div class="meta"><strong>Attribution:</strong> Upstream project: XTLS</div><div class="meta"><strong>Project:</strong> <a href="https://github.com/XTLS/Xray-core">Source repository</a></div></div></details>
 <details class="package" data-accordion="package"><summary>hev-socks5-tunnel</summary><div class="notice"><p class="description">Native tun2socks component compiled for Android by compile-hevtun.sh.</p><div class="meta"><strong>License:</strong> <a href="https://opensource.org/license/mit">MIT License</a></div><div class="meta"><strong>Attribution:</strong> Copyright (c) 2022 hev</div><div class="meta"><strong>Project:</strong> <a href="https://github.com/heiher/hev-socks5-tunnel">Source repository</a></div></div></details>
 <details class="package" data-accordion="package"><summary>HevTaskSystem</summary><div class="notice"><p class="description">Native task and coroutine system linked into the HEV Android build.</p><div class="meta"><strong>License:</strong> <a href="https://opensource.org/license/mit">MIT License</a></div><div class="meta"><strong>Attribution:</strong> Copyright (c) 2022 hev</div><div class="meta"><strong>Project:</strong> <a href="https://github.com/heiher/hev-task-system">Source repository</a></div></div></details>
@@ -1629,6 +1629,18 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 <p class="note">Inventory check: 139 Gradle artifacts; 0 without Gradle license metadata. 1 Go license metadata record(s) verified directly from upstream LICENSE files. Only Android-compiled native components are listed in Built on; Windows-only Wintun sources are excluded.</p>
 
 <script>
+function openHashTarget(){
+ const hash=location.hash;
+ if(!hash)return;
+ const target=document.getElementById(hash.slice(1));
+ if(!target)return;
+ for(let element=target;element;element=element.parentElement){
+  if(element instanceof HTMLDetailsElement)element.open=true;
+ }
+ target.scrollIntoView();
+}
+window.addEventListener("hashchange",openHashTarget);
+openHashTarget();
 document.addEventListener("click",function(event){
  const summary=event.target.closest("summary");
  if(!summary)return;
