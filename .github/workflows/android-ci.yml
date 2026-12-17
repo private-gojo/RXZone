@@ -73,6 +73,16 @@ jobs:
         run: |
           ./gradlew licensePlaystoreReleaseReport licenseFdroidReleaseReport --stacktrace
 
+      - name: Generate in-app Third-party licenses screen
+        run: python3 scripts/generate_third_party_licenses.py
+
+      - name: Upload generated Third-party licenses screen
+        uses: actions/upload-artifact@v7
+        with:
+          name: RXZone-generated-third-party-licenses
+          path: app/src/main/assets/open_source_licenses.html
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload release dependency license reports
         if: success()
         uses: actions/upload-artifact@v7
@@ -104,3 +114,49 @@ jobs:
           path: app/build/reports/tests/
           if-no-files-found: ignore
           retention-days: 7
+
+  commit-generated-license-screen:
+    name: Commit regenerated license screen
+    needs: test-and-build
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          persist-credentials: true
+
+      - name: Download generated license screen
+        uses: actions/download-artifact@v7
+        with:
+          name: RXZone-generated-third-party-licenses
+          path: /tmp/rxzone-generated-licenses
+
+      - name: Commit generated license screen
+        id: commit
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          cp /tmp/rxzone-generated-licenses/open_source_licenses.html app/src/main/assets/open_source_licenses.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/open_source_licenses.html
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "Regenerate third-party license inventory"
+          git push origin "HEAD:$BRANCH"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch CI for generated commit
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/android-ci.yml/dispatches" -f ref="$BRANCH"

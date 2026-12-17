@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""Generate RXZone's offline Third-party licenses HTML from release reports."""
+from __future__ import annotations
+
+import html
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REPORT_DIR = ROOT / "app/build/reports/licenses"
+ASSET = ROOT / "app/src/main/assets/open_source_licenses.html"
+
+
+def read_text(relative: str) -> str:
+    path = ROOT / relative
+    if not path.is_file():
+        raise SystemExit(f"Required license file is missing: {relative}")
+    return path.read_text(encoding="utf-8").strip()
+
+
+def esc(value: object) -> str:
+    return html.escape(str(value), quote=True)
+
+
+def external_link(url: str | None, label: str) -> str:
+    if not url or not url.startswith(("https://", "http://")):
+        return esc(label)
+    return f'<a href="{esc(url)}" target="_blank" rel="noopener noreferrer">{esc(label)}</a>'
+
+
+def slug(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-") or "license"
+
+
+def package_card(dep: dict, accordion: str = "package") -> str:
+    project = dep.get("project") or dep.get("dependency", "Unknown dependency").split(":")[-1]
+    version = dep.get("version")
+    developers = dep.get("developers") or []
+    dependency = dep.get("dependency") or ""
+    description = dep.get("description")
+    source = dep.get("url")
+    licenses = dep.get("licenses") or []
+
+    license_links = []
+    for license_info in licenses:
+        label = license_info.get("license") or "License metadata unavailable"
+        key = license_info.get("license_key")
+        if key:
+            license_links.append(f'<a href="#license-{esc(slug(key))}">{esc(label)}</a>')
+        elif license_info.get("license_url"):
+            license_links.append(external_link(license_info["license_url"], label))
+        else:
+            license_links.append(esc(label))
+
+    meta = []
+    if version:
+        meta.append(f'<div class="meta"><strong>Version:</strong> {esc(version)}</div>')
+    if developers:
+        meta.append(f'<div class="meta"><strong>Developers:</strong> {esc(", ".join(developers))}</div>')
+    if dependency:
+        meta.append(f'<div class="coordinate">{esc(dependency)}</div>')
+    if description:
+        meta.append(f'<p class="description">{esc(description)}</p>')
+    if source:
+        meta.append(f'<div class="meta"><strong>Project:</strong> {external_link(source, "Source / project page")}</div>')
+    if license_links:
+        meta.append(f'<div class="meta"><strong>License:</strong> {"; ".join(license_links)}</div>')
+
+    return (
+        f'<details class="package" data-accordion="{esc(accordion)}">'
+        f'<summary>{esc(project)}</summary>'
+        f'<div class="notice">{"".join(meta)}</div></details>'
+    )
+
+
+def component_card(component: dict) -> str:
+    fields = [f'<div class="meta"><strong>License:</strong> {external_link(component.get("license_url"), component["license"])}</div>']
+    if component.get("version"):
+        fields.append(f'<div class="meta"><strong>Version:</strong> {esc(component["version"])}</div>')
+    if component.get("attribution"):
+        fields.append(f'<div class="meta"><strong>Attribution:</strong> {esc(component["attribution"])}</div>')
+    fields.append(f'<div class="meta"><strong>Project:</strong> {external_link(component["source"], "Source repository")}</div>')
+    return (
+        '<details class="package" data-accordion="package">'
+        f'<summary>{esc(component["name"])}</summary>'
+        f'<div class="notice"><p class="description">{esc(component["description"])}</p>{"".join(fields)}</div>'
+        '</details>'
+    )
+
+
+def license_text_card(title: str, text: str, accordion: str = "license-text") -> str:
+    return (
+        f'<details class="license-text" data-accordion="{esc(accordion)}">'
+        f'<summary>{esc(title)}</summary><pre>{esc(text)}</pre></details>'
+    )
+
+
+def main() -> None:
+    playstore_path = REPORT_DIR / "licensePlaystoreReleaseReport.full.json"
+    fdroid_path = REPORT_DIR / "licenseFdroidReleaseReport.full.json"
+    if not playstore_path.is_file() or not fdroid_path.is_file():
+        raise SystemExit("Both Play Store and F-Droid release license reports are required.")
+
+    report = json.loads(playstore_path.read_text(encoding="utf-8"))
+    fdroid_report = json.loads(fdroid_path.read_text(encoding="utf-8"))
+    if report != fdroid_report:
+        raise SystemExit("Play Store and F-Droid release dependency reports differ; refusing to ship a shared inventory.")
+
+    dependencies = report.get("dependencies", [])
+    license_texts = report.get("license_texts", {})
+    if not dependencies:
+        raise SystemExit("The generated Gradle license report contains no dependencies.")
+
+    featured_prefixes = (
+        "androidx.camera:camera-core:",
+        "com.google.zxing:core:",
+    )
+    featured = [d for d in dependencies if (d.get("dependency") or "").startswith(featured_prefixes)]
+    if len(featured) != 2:
+        raise SystemExit(f"Expected Camera Core and ZXing Core in Featured Libraries; found {len(featured)}.")
+
+    remaining = [d for d in dependencies if d not in featured]
+    apache = [d for d in remaining if {x.get("license_key") for x in (d.get("licenses") or [])} == {"apache-2.0"}]
+    others = [d for d in remaining if d not in apache]
+
+    components = [
+        {
+            "name": "v2rayNG",
+            "description": "Upstream Android client source base for RXZone.",
+            "source": "https://github.com/2dust/v2rayNG",
+            "license": "GNU General Public License v3.0",
+            "license_url": "https://www.gnu.org/licenses/gpl-3.0.html",
+            "attribution": "Upstream project: 2dust",
+        },
+        {
+            "name": "AndroidLibXrayLite / libv2ray",
+            "description": "Android binding distributed as the libv2ray.aar used by the app build.",
+            "source": "https://github.com/2dust/AndroidLibXrayLite",
+            "license": "GNU Lesser General Public License v3.0",
+            "license_url": "https://www.gnu.org/licenses/lgpl-3.0.html",
+            "version": "v26.12.11",
+            "attribution": "Upstream project: 2dust",
+        },
+        {
+            "name": "Xray-core",
+            "description": "Core engine dependency bundled through AndroidLibXrayLite.",
+            "source": "https://github.com/XTLS/Xray-core",
+            "license": "Mozilla Public License 2.0",
+            "license_url": "https://www.mozilla.org/en-US/MPL/2.0/",
+            "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
+            "attribution": "Upstream project: XTLS",
+        },
+        {
+            "name": "hev-socks5-tunnel",
+            "description": "Native tun2socks component compiled for Android by compile-hevtun.sh.",
+            "source": "https://github.com/heiher/hev-socks5-tunnel",
+            "license": "MIT License",
+            "license_url": "https://opensource.org/license/mit",
+            "attribution": "Copyright (c) 2022 hev",
+        },
+        {
+            "name": "HevTaskSystem",
+            "description": "Native task and coroutine system linked into the HEV Android build.",
+            "source": "https://github.com/heiher/hev-task-system",
+            "license": "MIT License",
+            "license_url": "https://opensource.org/license/mit",
+            "attribution": "Copyright (c) 2022 hev",
+        },
+        {
+            "name": "libyaml (vendored fork)",
+            "description": "YAML parser linked into the HEV Android build; the vendored README identifies it as a libyaml branch.",
+            "source": "https://github.com/heiher/yaml",
+            "license": "MIT License",
+            "license_url": "https://opensource.org/license/mit",
+            "attribution": "Copyright (c) 2017-2020 Ingy döt Net; Copyright (c) 2006-2016 Kirill Simonov",
+        },
+        {
+            "name": "lwIP",
+            "description": "TCP/IP stack linked into the HEV Android build.",
+            "source": "https://github.com/lwip-tcpip/lwip",
+            "license": "BSD 3-Clause License",
+            "license_url": "https://opensource.org/license/bsd-3-clause",
+            "attribution": "Copyright notices are included in the bundled lwIP license file.",
+        },
+    ]
+
+    hev_mit = read_text("native/hev-socks5-tunnel/LICENSE")
+    task_mit = read_text("native/hev-socks5-tunnel/third-part/hev-task-system/LICENSE")
+    yaml_local_mit = read_text("native/hev-socks5-tunnel/third-part/yaml/LICENSE")
+    yaml_upstream_mit = read_text("native/hev-socks5-tunnel/third-part/yaml/UPSTREAM-LICENSE")
+    mit_notices = []
+    for license_file in (hev_mit, task_mit, yaml_local_mit, yaml_upstream_mit):
+        for line in license_file.splitlines():
+            if line.startswith("Copyright") and line not in mit_notices:
+                mit_notices.append(line)
+    mit_terms = hev_mit.split("Permission is hereby granted", 1)
+    if len(mit_terms) != 2:
+        raise SystemExit("Could not locate the MIT terms in the HEV license file.")
+    built_on_license_texts = {
+        "gpl-3.0": read_text("LICENSE"),
+        "lgpl-3.0": read_text("native/AndroidLibXrayLite/LICENSE"),
+        "mpl-2.0": read_text("native/AndroidLibXrayLite/XRAY-LICENSE"),
+        "mit": "\n".join(mit_notices) + "\n\nPermission is hereby granted" + mit_terms[1],
+        "bsd-3-clause": read_text("native/hev-socks5-tunnel/third-part/lwip/LICENSE"),
+    }
+
+    apache_text = license_texts.get("apache-2.0", "")
+    bsd_text = license_texts.get("bsd-3-clause", "")
+    if not apache_text or not bsd_text:
+        raise SystemExit("The Gradle report is missing the Apache 2.0 or BSD 3-Clause full license text.")
+
+    html_parts = ["""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Third-party licenses</title>
+<style>
+:root{color-scheme:light dark;font-family:Roboto,"Noto Sans",Arial,sans-serif;background:#f6f7f9;color:#20252b}
+*{box-sizing:border-box}body{margin:0;padding:16px;line-height:1.5;background:#f6f7f9;color:#20252b}
+h1{font-size:23px;line-height:1.25;margin:0 0 8px;font-weight:700}h2{font-size:18px;margin:26px 0 8px;font-weight:700}
+.intro,.note{font-size:13px;color:#65707b;margin:0 0 12px}.license-group,.package,.letter-group,.license-text{margin:0 0 10px;border:1px solid #dfe3e8;border-radius:12px;background:#fff;overflow:hidden}
+summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
+summary::-webkit-details-marker{display:none}summary:after{content:"⌄";font-size:18px;color:#687078;flex:0 0 auto}
+details[open]>summary:after{content:"⌃"}.license-group>summary{padding:15px 16px;font-size:16px}.package>summary{padding:12px 14px;font-size:14px}.letter-group>summary{padding:10px 12px;font-size:14px;background:#f4f6f8}.license-text>summary{padding:11px 13px;font-size:13px;background:#f4f6f8}
+.group-content{padding:0 12px 12px}.packages{display:grid;gap:8px}.letter-groups{display:grid;gap:8px}.letter-content{padding:8px;display:grid;gap:7px}.notice{padding:0 14px 13px;font-size:13px;color:#4b5661}.meta{margin:5px 0}.meta strong{color:#303840}.coordinate{font-size:11px;color:#75808b;overflow-wrap:anywhere;margin-top:7px}.description{font-size:13px;margin:6px 0;color:#4b5661}.count{font-size:12px;font-weight:500;color:#78828d;margin-left:auto}.featured-group{border-color:#b8d9c8}.featured-group>summary{background:#f0faf4}.license-text pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;margin:0;font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f7f8fa;color:#303840;max-height:none}
+a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-text{margin-top:8px}.built-on{display:grid;gap:8px}
+@media(prefers-color-scheme:dark){:root,body{background:#111519;color:#edf1f4}.license-group,.package,.letter-group,.license-text{background:#1b2127;border-color:#343d46}.letter-group>summary,.license-text>summary{background:#222a31}.notice,.description{color:#c0c8d0}.meta strong{color:#e4e9ed}.coordinate,.count,.intro,.note{color:#aeb8c1}.featured-group{border-color:#2d7252}.featured-group>summary{background:#172b22}.license-text pre{background:#151a1f;color:#dbe2e8}a{color:#6fe0ae}}
+</style>
+</head>
+<body>
+<h1>Third-party licenses</h1>
+<p class="intro">Upstream components and resolved release dependencies bundled with RXZone. External project and license references open only when tapped.</p>
+<h2>Built on</h2>
+<p class="note">Core and native components are listed separately because the Android Gradle report does not inspect bundled native sources or the libv2ray AAR. The AAR's internal Go module dependency tree is not expanded in this screen; its Android wrapper and direct Xray-core license are listed here.</p>
+<div class="built-on">"""]
+
+    for component in components:
+        html_parts.append(component_card(component))
+
+    built_on_text_titles = {
+        "gpl-3.0": "Full GNU GPL-3.0 License (v2rayNG)",
+        "lgpl-3.0": "Full GNU LGPL-3.0 License (AndroidLibXrayLite)",
+        "mpl-2.0": "Full Mozilla Public License 2.0 (Xray-core)",
+        "mit": "Full MIT License (HEV, HevTaskSystem, libyaml)",
+        "bsd-3-clause": "Full BSD 3-Clause License (lwIP)",
+    }
+    for key, title in built_on_text_titles.items():
+        html_parts.append(license_text_card(title, built_on_license_texts[key]))
+
+    html_parts.append("</div><h2>Libraries</h2>")
+    html_parts.append(
+        f'<p class="note">Generated from matching Play Store Release and F-Droid Release dependency reports: {len(dependencies)} resolved artifacts. '
+        'The two release reports are identical. Versions and source metadata are taken from the Gradle license report.</p>'
+    )
+
+    html_parts.append(f'<details class="license-group featured-group" data-accordion="license"><summary>Featured Libraries <span class="count">{len(featured)}</span></summary><div class="group-content"><p class="note">Direct libraries used by RXZone QR scanning. Camera Core declares both Apache 2.0 and BSD 3-Clause.</p><div class="packages">')
+    for dep in sorted(featured, key=lambda d: (d.get("project") or "").casefold()):
+        html_parts.append(package_card(dep))
+    html_parts.append('</div></div></details>')
+
+    if apache:
+        by_letter: dict[str, list[dict]] = defaultdict(list)
+        for dep in apache:
+            name = (dep.get("project") or dep.get("dependency", "Unknown").split(":")[-1]).strip()
+            initial = name[0].upper() if name else "#"
+            by_letter[initial if initial.isalpha() else "#"].append(dep)
+        letter_groups = []
+        for letter in sorted(by_letter):
+            entries = sorted(by_letter[letter], key=lambda d: ((d.get("project") or "").casefold(), (d.get("dependency") or "").casefold()))
+            letter_groups.append(
+                f'<details class="letter-group" data-accordion="letter"><summary>{esc(letter)}<span class="count">{len(entries)}</span></summary><div class="letter-content">'
+                + "".join(package_card(d) for d in entries)
+                + "</div></details>"
+            )
+        html_parts.append(f'<details id="license-apache-2-0" class="license-group" data-accordion="license"><summary>All Apache 2.0 Libraries <span class="count">{len(apache)}</span></summary><div class="group-content"><div class="letter-groups">{"".join(letter_groups)}</div>')
+        html_parts.append(license_text_card("Full Apache License 2.0", apache_text))
+        html_parts.append("</div></details>")
+
+    grouped_others: dict[tuple[str, ...], list[dict]] = defaultdict(list)
+    for dep in others:
+        keys = tuple(sorted(x.get("license_key") or x.get("license") or "unknown" for x in (dep.get("licenses") or [])))
+        grouped_others[keys].append(dep)
+
+    for keys, entries in sorted(grouped_others.items(), key=lambda item: item[0]):
+        labels = []
+        for key in keys:
+            labels.append({"bsd-3-clause": "BSD 3-Clause"}.get(key, key.replace("-", " ").title()))
+        title = " + ".join(labels) if labels else "License metadata unavailable"
+        group_id = "license-" + slug("-".join(keys))
+        html_parts.append(f'<details id="{esc(group_id)}" class="license-group" data-accordion="license"><summary>{esc(title)} <span class="count">{len(entries)}</span></summary><div class="group-content"><div class="packages">')
+        for dep in sorted(entries, key=lambda d: ((d.get("project") or "").casefold(), (d.get("dependency") or "").casefold())):
+            html_parts.append(package_card(dep))
+        html_parts.append("</div>")
+        for key in keys:
+            if key in license_texts:
+                html_parts.append(license_text_card(f"Full {labels[keys.index(key)]} License", license_texts[key]))
+        html_parts.append("</div></details>")
+
+    missing = sum(1 for d in dependencies if not d.get("licenses"))
+    html_parts.append(
+        f'<p class="note">Inventory check: {len(dependencies)} artifacts; {missing} without license metadata. '
+        'Only Android-compiled native components are listed in Built on; Windows-only Wintun sources are excluded.</p>'
+    )
+    html_parts.append("""
+<script>
+document.addEventListener("click",function(event){
+ const summary=event.target.closest("summary");
+ if(!summary)return;
+ const current=summary.parentElement;
+ if(!(current instanceof HTMLDetailsElement)||current.open)return;
+ const accordion=current.dataset.accordion;
+ const parent=current.parentElement;
+ if(!accordion||!parent)return;
+ for(const sibling of parent.children){
+  if(sibling!==current&&sibling instanceof HTMLDetailsElement&&sibling.dataset.accordion===accordion){
+   sibling.open=false;
+  }
+ }
+});
+</script>
+</body>
+</html>
+""")
+
+    ASSET.parent.mkdir(parents=True, exist_ok=True)
+    ASSET.write_text("\n".join(html_parts), encoding="utf-8")
+    print(f"Generated {ASSET.relative_to(ROOT)}")
+    print(f"Gradle dependencies: {len(dependencies)}; Featured: {len(featured)}; Apache A-Z: {len(apache)}; other license groups: {len(grouped_others)}; missing license metadata: {missing}")
+
+
+if __name__ == "__main__":
+    main()
