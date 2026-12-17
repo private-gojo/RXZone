@@ -308,10 +308,9 @@ summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-c
 summary::-webkit-details-marker{display:none}summary:after{content:"⌄";font-size:16px;color:#687078;flex:0 0 auto}
 details[open]>summary:after{content:"⌃"}
 .section-card>summary{padding:8px 10px;font-size:13px;background:#f4f6f8}
-.license-group>summary{padding:7px 9px;font-size:12px}
-.package>summary{padding:6px 9px;font-size:12px}
-.letter-group>summary{padding:6px 9px;font-size:11px;background:#f4f6f8}
-.license-text>summary{padding:6px 9px;font-size:11px;background:#f4f6f8}
+.license-group>summary,.package>summary,.letter-group>summary,.license-text>summary{min-height:34px;padding:3px 8px}
+.license-group>summary,.package>summary{font-size:12px}
+.letter-group>summary,.license-text>summary{font-size:11px;background:#f4f6f8}
 .section-content{padding:8px}
 .group-content{padding:0 8px 8px}.packages{display:grid;gap:5px}.letter-groups{display:grid;gap:5px}.letter-content{padding:5px;display:grid;gap:5px}
 .notice{padding:0 10px 9px;font-size:11px;color:#4b5661}.meta{margin:4px 0}.meta strong{color:#303840}
@@ -410,12 +409,12 @@ a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-tex
                 html_parts.append(license_text_card(full_title, full_text))
         html_parts.append("</div></details>")
 
-    html_parts.append("</div></details></div>")
     missing = sum(1 for d in dependencies if not d.get("licenses"))
     html_parts.append(
         f'<p class="note">Inventory check: {len(dependencies)} Gradle artifacts; {missing} without Gradle license metadata. {overrides_used} Go license metadata record(s) verified directly from upstream LICENSE files. '
         'Only Android-compiled native components are listed in Built on; Windows-only Wintun sources are excluded.</p>'
     )
+    html_parts.append("</div></details></div>")
     html_parts.append("""
 <script>
 function openHashTarget(){
