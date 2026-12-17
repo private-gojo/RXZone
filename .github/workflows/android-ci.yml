@@ -73,6 +73,25 @@ jobs:
         run: |
           ./gradlew licensePlaystoreReleaseReport licenseFdroidReleaseReport --stacktrace
 
+      - name: Set up Go for Android core license audit
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: native/AndroidLibXrayLite/go.mod
+          cache: true
+          cache-dependency-path: native/AndroidLibXrayLite/go.sum
+
+      - name: Install go-licenses
+        run: go install github.com/google/go-licenses/v2@v2.0.1
+
+      - name: Generate AndroidLibXrayLite Go dependency license report
+        working-directory: native/AndroidLibXrayLite
+        env:
+          GOOS: android
+          GOARCH: arm64
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p ../../app/build/reports/licenses
+          "$(go env GOPATH)/bin/go-licenses" report ./... > ../../app/build/reports/licenses/androidlibxraylite-go.csv
       - name: Generate in-app Third-party licenses screen
         run: python3 scripts/generate_third_party_licenses.py
 

@@ -2,6 +2,7 @@
 """Generate RXZone's offline Third-party licenses HTML from release reports."""
 from __future__ import annotations
 
+import csv
 import html
 import json
 import re
@@ -90,10 +91,45 @@ def component_card(component: dict) -> str:
     )
 
 
-def license_text_card(title: str, text: str, accordion: str = "license-text") -> str:
+def license_text_card(title: str, text: str, accordion: str = "license-text", element_id: str | None = None) -> str:
+    identifier = f' id="{esc(element_id)}"' if element_id else ""
     return (
-        f'<details class="license-text" data-accordion="{esc(accordion)}">'
+        f'<details{identifier} class="license-text" data-accordion="{esc(accordion)}">'
         f'<summary>{esc(title)}</summary><pre>{esc(text)}</pre></details>'
+    )
+
+
+def go_source_url(module: str) -> str | None:
+    parts = module.split("/")
+    if len(parts) >= 3 and parts[0] == "github.com":
+        return "https://github.com/" + "/".join(parts[:3])
+    if len(parts) >= 3 and parts[:2] == ["golang.org", "x"]:
+        return "https://go.googlesource.com/" + parts[2]
+    if module.startswith("gopkg.in/"):
+        return "https://gopkg.in/" + "/".join(parts[1:3])
+    return None
+
+
+def go_module_card(module: str, license_url: str, license_type: str) -> str:
+    source = go_source_url(module)
+    anchors = {
+        "Apache-2.0": "license-apache-2-0",
+        "BSD-3-Clause": "license-bsd-3-clause",
+        "MIT": "built-on-license-mit",
+        "MPL-2.0": "built-on-license-mpl-2-0",
+        "GPL-3.0-only": "built-on-license-gpl-3-0",
+        "LGPL-3.0-only": "built-on-license-lgpl-3-0",
+    }
+    anchor = anchors.get(license_type)
+    license_label = f'<a href="#{esc(anchor)}">{esc(license_type)}</a>' if anchor else esc(license_type)
+    fields = [f'<div class="meta"><strong>License:</strong> {license_label}</div>']
+    if license_url:
+        fields.append(f'<div class="meta"><strong>License file:</strong> {external_link(license_url, "Upstream license")}</div>')
+    if source:
+        fields.append(f'<div class="meta"><strong>Project:</strong> {external_link(source, "Source repository")}</div>')
+    return (
+        '<details class="package" data-accordion="package">'
+        f'<summary>{esc(module)}</summary><div class="notice">{"".join(fields)}</div></details>'
     )
 
 
@@ -112,6 +148,27 @@ def main() -> None:
     license_texts = report.get("license_texts", {})
     if not dependencies:
         raise SystemExit("The generated Gradle license report contains no dependencies.")
+
+    go_report_path = REPORT_DIR / "androidlibxraylite-go.csv"
+    if not go_report_path.is_file():
+        raise SystemExit("The AndroidLibXrayLite Go module license report is missing.")
+    go_modules = []
+    with go_report_path.open(encoding="utf-8", newline="") as go_report:
+        for row in csv.reader(go_report):
+            if len(row) < 3 or row[0].strip().lower() in {"library", "module", "package"}:
+                continue
+            module, license_url, license_type = (part.strip() for part in row[:3])
+            if (
+                not module
+                or module.startswith("github.com/2dust/AndroidLibXrayLite")
+                or module.startswith("github.com/xtls/xray-core")
+                or module.startswith("golang.org/x/mobile")
+            ):
+                continue
+            go_modules.append((module, license_url, license_type or "Unknown"))
+    go_modules = sorted(set(go_modules), key=lambda item: (item[2].casefold(), item[0].casefold(), item[1]))
+    if not go_modules:
+        raise SystemExit("No AndroidLibXrayLite Go module dependencies were found in the license report.")
 
     featured_prefixes = (
         "androidx.camera:camera-core:",
@@ -234,7 +291,7 @@ a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-tex
 <h1>Third-party licenses</h1>
 <p class="intro">Upstream components and resolved release dependencies bundled with RXZone. External project and license references open only when tapped.</p>
 <h2>Built on</h2>
-<p class="note">Core and native components are listed separately because the Android Gradle report does not inspect bundled native sources or the libv2ray AAR. The AAR's internal Go module dependency tree is not expanded in this screen; its Android wrapper and direct Xray-core license are listed here.</p>
+<p class="note">Core and native components are listed separately because the Android Gradle report does not inspect bundled native sources or the libv2ray AAR. Go module dependencies are generated separately for Android/arm64; Xray-core itself is listed above.</p>
 <div class="built-on">"""]
 
     for component in components:
@@ -247,8 +304,20 @@ a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-tex
         "mit": "Full MIT License (HEV, HevTaskSystem, libyaml)",
         "bsd-3-clause": "Full BSD 3-Clause License (lwIP)",
     }
+    built_on_ids = {key: "built-on-license-" + slug(key) for key in built_on_text_titles}
     for key, title in built_on_text_titles.items():
-        html_parts.append(license_text_card(title, built_on_license_texts[key]))
+        html_parts.append(license_text_card(title, built_on_license_texts[key], element_id=built_on_ids[key]))
+
+    html_parts.append('</div><h3>AndroidLibXrayLite Go modules</h3>')
+    html_parts.append(f'<p class="note">{len(go_modules)} Go module libraries used by the Android/arm64 core dependency graph. The direct Xray-core module and gomobile build tooling are listed separately or excluded from this runtime list.</p>')
+    go_groups: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
+    for entry in go_modules:
+        go_groups[entry[2]].append(entry)
+    for license_type, entries in sorted(go_groups.items(), key=lambda item: item[0].casefold()):
+        html_parts.append(f'<details class="license-group" data-accordion="license"><summary>{esc(license_type)} Go modules <span class="count">{len(entries)}</span></summary><div class="group-content"><div class="packages">')
+        for module, license_url, module_license in sorted(entries, key=lambda item: item[0].casefold()):
+            html_parts.append(go_module_card(module, license_url, module_license))
+        html_parts.append('</div></div></details>')
 
     html_parts.append("</div><h2>Libraries</h2>")
     html_parts.append(
@@ -328,7 +397,7 @@ document.addEventListener("click",function(event){
     ASSET.parent.mkdir(parents=True, exist_ok=True)
     ASSET.write_text("\n".join(html_parts), encoding="utf-8")
     print(f"Generated {ASSET.relative_to(ROOT)}")
-    print(f"Gradle dependencies: {len(dependencies)}; Featured: {len(featured)}; Apache A-Z: {len(apache)}; other license groups: {len(grouped_others)}; missing license metadata: {missing}")
+    print(f"Gradle dependencies: {len(dependencies)}; Go modules: {len(go_modules)}; Featured: {len(featured)}; Apache A-Z: {len(apache)}; other license groups: {len(grouped_others)}; missing Gradle license metadata: {missing}")
 
 
 if __name__ == "__main__":
