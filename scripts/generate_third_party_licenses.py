@@ -202,6 +202,15 @@ def main() -> None:
     apache = [d for d in remaining if {x.get("license_key") for x in (d.get("licenses") or [])} == {"apache-2.0"}]
     others = [d for d in remaining if d not in apache]
 
+    go_mod_text = read_text("native/AndroidLibXrayLite/go.mod")
+    xray_version_match = re.search(
+        r"(?m)^\\s*github\\.com/xtls/xray-core\\s+(v[^\\s]+)",
+        go_mod_text,
+    )
+    if not xray_version_match:
+        raise SystemExit("Could not read the Xray-core version from AndroidLibXrayLite/go.mod.")
+    xray_version = xray_version_match.group(1)
+
     components = [
         {
             "name": "v2rayNG",
@@ -217,7 +226,6 @@ def main() -> None:
             "source": "https://github.com/2dust/AndroidLibXrayLite",
             "license": "GNU Lesser General Public License v3.0",
             "license_url": "https://www.gnu.org/licenses/lgpl-3.0.html",
-            "version": "v26.12.11",
             "attribution": "Upstream project: 2dust",
         },
         {
@@ -226,7 +234,7 @@ def main() -> None:
             "source": "https://github.com/XTLS/Xray-core",
             "license": "Mozilla Public License 2.0",
             "license_url": "https://www.mozilla.org/en-US/MPL/2.0/",
-            "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
+            "version": xray_version,
             "attribution": "Upstream project: XTLS",
         },
         {
@@ -398,6 +406,18 @@ a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-tex
     )
     html_parts.append("""
 <script>
+function openHashTarget(){
+ const hash=location.hash;
+ if(!hash)return;
+ const target=document.getElementById(hash.slice(1));
+ if(!target)return;
+ for(let element=target;element;element=element.parentElement){
+  if(element instanceof HTMLDetailsElement)element.open=true;
+ }
+ target.scrollIntoView();
+}
+window.addEventListener("hashchange",openHashTarget);
+openHashTarget();
 document.addEventListener("click",function(event){
  const summary=event.target.closest("summary");
  if(!summary)return;
