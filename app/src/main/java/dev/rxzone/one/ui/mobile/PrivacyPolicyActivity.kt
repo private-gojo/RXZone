@@ -1,6 +1,7 @@
 package dev.rxzone.one.ui.mobile
 
 import android.webkit.WebView
+import android.content.Context
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,26 @@ import dev.rxzone.one.ui.mobile.base.BaseComponentActivity
 import dev.rxzone.one.ui.mobile.compose.AppTopBar
 
 class PrivacyPolicyActivity : BaseComponentActivity() {
+
+    companion object {
+        private var prewarmStarted = false
+
+        fun prewarm(context: Context) {
+            if (prewarmStarted) return
+            prewarmStarted = true
+
+            WebView(context).apply {
+                settings.javaScriptEnabled = true
+                settings.blockNetworkLoads = true
+                webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String) {
+                        view.destroy()
+                    }
+                }
+                loadUrl("about:blank")
+            }
+        }
+    }
 
     @Composable
     override fun ScreenContent() {
