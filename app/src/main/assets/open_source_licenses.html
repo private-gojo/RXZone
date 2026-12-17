@@ -15,6 +15,11 @@ summary::-webkit-details-marker{display:none}
 details[open]>summary:after{content:"⌃"}
 .count{margin-left:auto;color:#687078;font-size:12px;font-weight:500}
 .group-content{padding:0 14px 14px}
+.letter-group{margin:0 0 8px;border:1px solid #eceff2;border-radius:8px;overflow:hidden}
+.letter-group>summary{padding:10px 12px;font-size:13px;font-weight:600;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+.letter-group>summary:after{content:"⌄";font-size:16px;color:#687078;margin-left:auto}
+.letter-content{padding:0 10px}
+.letter-content .package:first-child{border-top:0}
 .package{border-top:1px solid #eceff2}
 .package>summary,.license-text>summary{padding:12px 2px;font-size:14px;font-weight:500;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px}
 .notice{padding:0 2px 12px;color:#59616a;font-size:13px}
@@ -29,17 +34,22 @@ details[open]>summary:after{content:"⌃"}
  body{background:#101214;color:#e7e9ec}
  .license-group{background:#1b1f23;border-color:#343a40}
  .count,.notice,.note,.source,.license-group>summary:after,.package>summary:after,.license-text>summary:after{color:#aeb6bf}
- .package,.license-text{border-color:#343a40}
+ .package,.license-text,.letter-group{border-color:#343a40}
+.letter-group>summary:after{color:#aeb6bf}
  .license-text pre{background:#292f35;color:#e7e9ec}
 }
 </style>
 </head>
 <body>
-<details class="license-group"><summary>Apache License 2.0 <span class="count">111</span></summary><div class="group-content"><div class="packages"><details class="package"><summary>Camera Core</summary><div class="notice"><dl>
+<details class="license-group featured-group"><summary>Featured Libraries <span class="count">2</span></summary><div class="group-content"><p class="note">Libraries directly used by RXZone's QR scanner.</p><div class="packages"><details class="package"><summary>Camera Core</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
         </dl></div></details>
-<details class="package"><summary>Activity</summary><div class="notice"><dl>
+<details class="package"><summary>ZXing Core</summary><div class="notice"><dl>
+          <dt>Copyright &copy; 20xx The original author or authors</dt>
+          <dd></dd>
+        </dl></div></details></div></div></details>
+<details class="license-group"><summary>All Apache 2.0 Libraries <span class="count">109</span></summary><div class="group-content"><div class="letter-groups"><details class="letter-group"><summary>A<span class="count">39</span></summary><div class="letter-content"><details class="package"><summary>Activity</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
         </dl></div></details>
@@ -194,8 +204,8 @@ details[open]>summary:after{content:"⌃"}
 <details class="package"><summary>AutoValue Annotations</summary><div class="notice"><dl>
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>Camera Lifecycle</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>C<span class="count">10</span></summary><div class="letter-content"><details class="package"><summary>Camera Lifecycle</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
         </dl></div></details>
@@ -234,16 +244,16 @@ details[open]>summary:after{content:"⌃"}
 <details class="package"><summary>Core Kotlin Extensions</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>error-prone annotations</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>E<span class="count">2</span></summary><div class="letter-content"><details class="package"><summary>error-prone annotations</summary><div class="notice"><dl>
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
         </dl></div></details>
 <details class="package"><summary>Experimental annotation</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>firebase-annotations</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>F<span class="count">8</span></summary><div class="letter-content"><details class="package"><summary>firebase-annotations</summary><div class="notice"><dl>
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
         </dl></div></details>
@@ -274,16 +284,16 @@ details[open]>summary:after{content:"⌃"}
 <details class="package"><summary>Futures Kotlin Extensions</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>Gson</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>G<span class="count">2</span></summary><div class="letter-content"><details class="package"><summary>Gson</summary><div class="notice"><dl>
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
         </dl></div></details>
 <details class="package"><summary>Guava ListenableFuture only</summary><div class="notice"><dl>
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>javax.inject</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>J<span class="count">3</span></summary><div class="letter-content"><details class="package"><summary>javax.inject</summary><div class="notice"><dl>
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
         </dl></div></details>
@@ -294,8 +304,8 @@ details[open]>summary:after{content:"⌃"}
 <details class="package"><summary>Jetpack WindowManager Library</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2020 The Android Open Source Project</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>Kotlin Android Extensions Runtime</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>K<span class="count">6</span></summary><div class="letter-content"><details class="package"><summary>Kotlin Android Extensions Runtime</summary><div class="notice"><dl>
           <dt>Copyright &copy; 20xx Kotlin Team</dt>
           <dd></dd>
         </dl></div></details>
@@ -318,8 +328,8 @@ details[open]>summary:after{content:"⌃"}
 <details class="package"><summary>kotlinx-coroutines-core</summary><div class="notice"><dl>
           <dt>Copyright &copy; 20xx JetBrains Team</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>Lifecycle Kotlin Extensions</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>L<span class="count">15</span></summary><div class="letter-content"><details class="package"><summary>Lifecycle Kotlin Extensions</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
         </dl></div></details>
@@ -378,20 +388,20 @@ details[open]>summary:after{content:"⌃"}
 <details class="package"><summary>LiveData Kotlin Extensions</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>Material Components for Android</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>M<span class="count">1</span></summary><div class="letter-content"><details class="package"><summary>Material Components for Android</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2015 The Android Open Source Project</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>Parcelize Runtime</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>P<span class="count">2</span></summary><div class="letter-content"><details class="package"><summary>Parcelize Runtime</summary><div class="notice"><dl>
           <dt>Copyright &copy; 20xx Kotlin Team</dt>
           <dd></dd>
         </dl></div></details>
 <details class="package"><summary>Profile Installer</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2021 The Android Open Source Project</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>Room Kotlin Extensions</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>R<span class="count">5</span></summary><div class="letter-content"><details class="package"><summary>Room Kotlin Extensions</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
         </dl></div></details>
@@ -410,8 +420,8 @@ details[open]>summary:after{content:"⌃"}
 <details class="package"><summary>RxJava</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2013 David Karnok</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>Saved State</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>S<span class="count">4</span></summary><div class="letter-content"><details class="package"><summary>Saved State</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
         </dl></div></details>
@@ -426,8 +436,8 @@ details[open]>summary:after{content:"⌃"}
 <details class="package"><summary>SQLite Framework Integration</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>tbruyelle/RxPermissions</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>T<span class="count">6</span></summary><div class="letter-content"><details class="package"><summary>tbruyelle/RxPermissions</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2015 Thomas Bruyelle</dt>
           <dd></dd>
         </dl></div></details>
@@ -450,8 +460,8 @@ details[open]>summary:after{content:"⌃"}
 <details class="package"><summary>transport-runtime</summary><div class="notice"><dl>
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>VersionedParcelable</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>V<span class="count">3</span></summary><div class="letter-content"><details class="package"><summary>VersionedParcelable</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
         </dl></div></details>
@@ -462,8 +472,8 @@ details[open]>summary:after{content:"⌃"}
 <details class="package"><summary>ViewPager2</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>WorkManager Kotlin Extensions</summary><div class="notice"><dl>
+        </dl></div></details></div></details>
+<details class="letter-group"><summary>W<span class="count">3</span></summary><div class="letter-content"><details class="package"><summary>WorkManager Kotlin Extensions</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
         </dl></div></details>
@@ -474,11 +484,7 @@ details[open]>summary:after{content:"⌃"}
 <details class="package"><summary>WorkManager Runtime</summary><div class="notice"><dl>
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl></div></details>
-<details class="package"><summary>ZXing Core</summary><div class="notice"><dl>
-          <dt>Copyright &copy; 20xx The original author or authors</dt>
-          <dd></dd>
-        </dl></div></details></div><details class="license-text"><summary>View full license text</summary><pre>                                 Apache License
+        </dl></div></details></div></details></div><details class="license-text"><summary>View full license text</summary><pre>                                 Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
 
@@ -999,5 +1005,20 @@ SOFTWARE.
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
         </dl></div></details></div><p class="note">The bundled notice identifies this license or provider terms but does not include the full text. The source address is shown for reference; this viewer does not open external pages.</p><p class="source">https://developers.google.com/ml-kit/terms</p></div></details>
+<script>
+document.addEventListener("click",function(event){
+ const summary=event.target.closest("summary");
+ if(!summary)return;
+ const current=summary.parentElement;
+ if(!(current instanceof HTMLDetailsElement)||current.open)return;
+ const parent=current.parentElement;
+ if(!parent)return;
+ for(const sibling of parent.children){
+  if(sibling!==current&&sibling.tagName==="DETAILS"&&sibling.classList.contains(current.classList[0])){
+   sibling.open=false;
+  }
+ }
+});
+</script>
 </body>
 </html>
