@@ -118,7 +118,9 @@ def go_module_card(module: str, license_url: str, license_types: tuple[str, ...]
         "BSD-2-Clause": "built-on-license-bsd-2-clause",
         "MIT": "built-on-license-mit",
         "MPL-2.0": "built-on-license-mpl-2-0",
+        "GPL-3.0": "built-on-license-gpl-3-0",
         "GPL-3.0-only": "built-on-license-gpl-3-0",
+        "LGPL-3.0": "built-on-license-lgpl-3-0",
         "LGPL-3.0-only": "built-on-license-lgpl-3-0",
     }
     license_labels = []
