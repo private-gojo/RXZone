@@ -69,6 +69,19 @@ jobs:
             --output gradle/wrapper/gradle-wrapper.jar
           test -s gradle/wrapper/gradle-wrapper.jar
 
+      - name: Generate Play Store and F-Droid release license reports
+        run: |
+          ./gradlew licensePlaystoreReleaseReport licenseFdroidReleaseReport --stacktrace
+
+      - name: Upload release dependency license reports
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: RXZone-release-license-reports
+          path: app/build/reports/licenses/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Run unit tests and build arm64 Play Store debug APK
         run: |
           chmod +x gradlew
