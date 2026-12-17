@@ -149,12 +149,53 @@
   .section-body {
     padding: 8px;
     color: var(--fg);
-    font-size: 13px;
-    line-height: 1.55;
+    font-size: 11px;
+    line-height: 1.5;
   }
 
   .section-body p {
     margin: 8px 0;
+  }
+
+  /* Section 3 service sub-cards */
+
+  .service-list {
+    display: grid;
+    gap: 5px;
+    margin: 14px 0;
+  }
+
+  .service-card {
+    padding: 7px 8px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--surface);
+  }
+
+  .service-card h3 {
+    margin: 0 0 5px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .service-card dl {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .service-card dt {
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .03em;
+  }
+
+  .service-card dd {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
   }
 
   /* Responsive table */
@@ -333,63 +374,70 @@
         <div class="section-body">
           <p>Besides the servers you configure, the App may connect to the following services. Where noted, the address can be changed in the App's settings.</p>
 
-          <div class="tablewrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Purpose</th>
-                  <th>Default service</th>
-                  <th>When</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Current connection information (public IP and location lookup)</td>
-                  <td><code>api.ip.sb</code> (changeable in Settings)</td>
-                  <td>When you use the connection info feature</td>
-                </tr>
-                <tr>
-                  <td>Real-delay (latency) test</td>
-                  <td><code>www.gstatic.com</code> / <code>www.google.com</code> (changeable in Settings)</td>
-                  <td>When you run a latency test</td>
-                </tr>
-                <tr>
-                  <td>Remote DNS</td>
-                  <td>Cloudflare DNS over HTTPS (<code>cloudflare-dns.com</code>) (changeable in Settings)</td>
-                  <td>While connected, depending on your DNS settings</td>
-                </tr>
-                <tr>
-                  <td>Update check</td>
-                  <td>GitHub (<code>api.github.com</code>)</td>
-                  <td>When you check for updates</td>
-                </tr>
-                <tr>
-                  <td>Per-app proxy package list</td>
-                  <td>GitHub (<code>raw.githubusercontent.com</code>)</td>
-                  <td>When you use the per-app proxy list download</td>
-                </tr>
-                <tr>
-                  <td>Geo data files (routing rules)</td>
-                  <td>GitHub (<code>github.com</code>, <code>raw.githubusercontent.com</code>), or URLs you provide</td>
-                  <td>When you download or update geo files</td>
-                </tr>
-                <tr>
-                  <td>DNS for direct traffic</td>
-                  <td>AliDNS (<code>223.5.5.5</code>) (changeable in Settings)</td>
-                  <td>While connected, depending on your routing and DNS settings</td>
-                </tr>
-                <tr>
-                  <td>Backup and restore (optional)</td>
-                  <td>A WebDAV server you provide</td>
-                  <td>Only if you configure it</td>
-                </tr>
-                <tr>
-                  <td>Subscription updates</td>
-                  <td>The URLs you provide</td>
-                  <td>When you update subscriptions</td>
-                </tr>
-              </tbody>
-            </table>
+          <div class="service-list">
+            <article class="service-card">
+              <h3>Current connection information (public IP and location lookup)</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd><code>api.ip.sb</code> (changeable in Settings)</dd></div>
+                <div><dt>WHEN</dt><dd>When you use the connection info feature</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Real-delay (latency) test</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd><code>www.gstatic.com</code> / <code>www.google.com</code> (changeable in Settings)</dd></div>
+                <div><dt>WHEN</dt><dd>When you run a latency test</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Remote DNS</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>Cloudflare DNS over HTTPS (<code>cloudflare-dns.com</code>) (changeable in Settings)</dd></div>
+                <div><dt>WHEN</dt><dd>While connected, depending on your DNS settings</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Update check</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>GitHub (<code>api.github.com</code>)</dd></div>
+                <div><dt>WHEN</dt><dd>When you check for updates</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Per-app proxy package list</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>GitHub (<code>raw.githubusercontent.com</code>)</dd></div>
+                <div><dt>WHEN</dt><dd>When you use the per-app proxy list download</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Geo data files (routing rules)</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>GitHub (<code>github.com</code>, <code>raw.githubusercontent.com</code>), or URLs you provide</dd></div>
+                <div><dt>WHEN</dt><dd>When you download or update geo files</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>DNS for direct traffic</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>AliDNS (<code>223.5.5.5</code>) (changeable in Settings)</dd></div>
+                <div><dt>WHEN</dt><dd>While connected, depending on your routing and DNS settings</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Backup and restore (optional)</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>A WebDAV server you provide</dd></div>
+                <div><dt>WHEN</dt><dd>Only if you configure it</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Subscription updates</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>The URLs you provide</dd></div>
+                <div><dt>WHEN</dt><dd>When you update subscriptions</dd></div>
+              </dl>
+            </article>
           </div>
 
           <p>These services may receive technical information that is part of any network request, such as your IP address, timestamps, and request metadata. They operate under their own privacy policies, and RXZone does not control their data collection or retention.</p>
