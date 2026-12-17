@@ -31,7 +31,7 @@ class OpenSourceLicensesActivity : BaseComponentActivity() {
             AndroidView(
                 factory = { context ->
                     WebView(context).apply {
-                        settings.javaScriptEnabled = false
+                        settings.javaScriptEnabled = true
                         settings.blockNetworkLoads = true
                         settings.allowContentAccess = false
                         webViewClient = object : WebViewClient() {
