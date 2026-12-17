@@ -14,10 +14,9 @@ summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-c
 summary::-webkit-details-marker{display:none}summary:after{content:"⌄";font-size:16px;color:#687078;flex:0 0 auto}
 details[open]>summary:after{content:"⌃"}
 .section-card>summary{padding:8px 10px;font-size:13px;background:#f4f6f8}
-.license-group>summary{padding:7px 9px;font-size:12px}
-.package>summary{padding:6px 9px;font-size:12px}
-.letter-group>summary{padding:6px 9px;font-size:11px;background:#f4f6f8}
-.license-text>summary{padding:6px 9px;font-size:11px;background:#f4f6f8}
+.license-group>summary,.package>summary,.letter-group>summary,.license-text>summary{min-height:34px;padding:3px 8px}
+.license-group>summary,.package>summary{font-size:12px}
+.letter-group>summary,.license-text>summary{font-size:11px;background:#f4f6f8}
 .section-content{padding:8px}
 .group-content{padding:0 8px 8px}.packages{display:grid;gap:5px}.letter-groups{display:grid;gap:5px}.letter-content{padding:5px;display:grid;gap:5px}
 .notice{padding:0 10px 9px;font-size:11px;color:#4b5661}.meta{margin:4px 0}.meta strong{color:#303840}
@@ -1640,8 +1639,8 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 </pre></details>
 </div></details>
-</div></details></div>
 <p class="note">Inventory check: 139 Gradle artifacts; 0 without Gradle license metadata. 1 Go license metadata record(s) verified directly from upstream LICENSE files. Only Android-compiled native components are listed in Built on; Windows-only Wintun sources are excluded.</p>
+</div></details></div>
 
 <script>
 function openHashTarget(){
