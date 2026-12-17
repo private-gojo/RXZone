@@ -27,7 +27,7 @@ def esc(value: object) -> str:
 def external_link(url: str | None, label: str) -> str:
     if not url or not url.startswith(("https://", "http://")):
         return esc(label)
-    return f'<a href="{esc(url)}" target="_blank" rel="noopener noreferrer">{esc(label)}</a>'
+    return f'<a href="{esc(url)}">{esc(label)}</a>'
 
 
 def slug(value: str) -> str:
