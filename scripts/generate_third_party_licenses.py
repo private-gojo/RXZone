@@ -37,9 +37,7 @@ def slug(value: str) -> str:
 
 def package_card(dep: dict, accordion: str = "package") -> str:
     project = dep.get("project") or dep.get("dependency", "Unknown dependency").split(":")[-1]
-    version = dep.get("version")
     developers = dep.get("developers") or []
-    dependency = dep.get("dependency") or ""
     description = dep.get("description")
     source = dep.get("url")
     licenses = dep.get("licenses") or []
@@ -56,12 +54,8 @@ def package_card(dep: dict, accordion: str = "package") -> str:
             license_links.append(esc(label))
 
     meta = []
-    if version:
-        meta.append(f'<div class="meta"><strong>Version:</strong> {esc(version)}</div>')
     if developers:
         meta.append(f'<div class="meta"><strong>Developers:</strong> {esc(", ".join(developers))}</div>')
-    if dependency:
-        meta.append(f'<div class="coordinate">{esc(dependency)}</div>')
     if description:
         meta.append(f'<p class="description">{esc(description)}</p>')
     if source:
@@ -78,13 +72,11 @@ def package_card(dep: dict, accordion: str = "package") -> str:
 
 def component_card(component: dict) -> str:
     fields = [f'<div class="meta"><strong>License:</strong> {external_link(component.get("license_url"), component["license"])}</div>']
-    if component.get("version"):
-        fields.append(f'<div class="meta"><strong>Version:</strong> {esc(component["version"])}</div>')
     if component.get("attribution"):
         fields.append(f'<div class="meta"><strong>Attribution:</strong> {esc(component["attribution"])}</div>')
     fields.append(f'<div class="meta"><strong>Project:</strong> {external_link(component["source"], "Source repository")}</div>')
     return (
-        '<details class="package" data-accordion="package">'
+        '<details class="package" data-accordion="built-on-entry">'
         f'<summary>{esc(component["name"])}</summary>'
         f'<div class="notice"><p class="description">{esc(component["description"])}</p>{"".join(fields)}</div>'
         '</details>'
@@ -202,15 +194,6 @@ def main() -> None:
     apache = [d for d in remaining if {x.get("license_key") for x in (d.get("licenses") or [])} == {"apache-2.0"}]
     others = [d for d in remaining if d not in apache]
 
-    go_mod_text = read_text("native/AndroidLibXrayLite/go.mod")
-    xray_version_match = re.search(
-        r"(?m)^\s*github\.com/xtls/xray-core\s+(v[^\s]+)",
-        go_mod_text,
-    )
-    if not xray_version_match:
-        raise SystemExit("Could not read the Xray-core version from AndroidLibXrayLite/go.mod.")
-    xray_version = xray_version_match.group(1)
-
     components = [
         {
             "name": "v2rayNG",
@@ -234,7 +217,6 @@ def main() -> None:
             "source": "https://github.com/XTLS/Xray-core",
             "license": "Mozilla Public License 2.0",
             "license_url": "https://www.mozilla.org/en-US/MPL/2.0/",
-            "version": xray_version,
             "attribution": "Upstream project: XTLS",
         },
         {
@@ -294,6 +276,19 @@ def main() -> None:
 
     apache_text = license_texts.get("apache-2.0", "")
     bsd_text = license_texts.get("bsd-3-clause", "")
+    # MMKV's upstream LICENSE.TXT identifies THL A29 Limited as the BSD-3-Clause copyright holder.
+    bsd_text = re.sub(
+        r"Copyright \(c\) \[year\], \[fullname\]",
+        "Copyright (C) 2018 THL A29 Limited, a Tencent company. All rights reserved.",
+        bsd_text,
+        flags=re.IGNORECASE,
+    )
+    bsd_text = bsd_text.replace(
+        "Neither the name of [copyright holder]",
+        "Neither the name of THL A29 Limited",
+    )
+    if re.search(r"\[(?:year|fullname|copyright holder)\]", bsd_text, flags=re.IGNORECASE):
+        raise SystemExit("The BSD 3-Clause license still contains an unresolved copyright placeholder.")
     if not apache_text or not bsd_text:
         raise SystemExit("The Gradle report is missing the Apache 2.0 or BSD 3-Clause full license text.")
 
@@ -305,22 +300,34 @@ def main() -> None:
 <title>Third-party licenses</title>
 <style>
 :root{color-scheme:light dark;font-family:Roboto,"Noto Sans",Arial,sans-serif;background:#f6f7f9;color:#20252b}
-*{box-sizing:border-box}body{margin:0;padding:16px;line-height:1.5;background:#f6f7f9;color:#20252b}
-h1{font-size:23px;line-height:1.25;margin:0 0 8px;font-weight:700}h2{font-size:18px;margin:26px 0 8px;font-weight:700}
-.intro,.note{font-size:13px;color:#65707b;margin:0 0 12px}.license-group,.package,.letter-group,.license-text{margin:0 0 10px;border:1px solid #dfe3e8;border-radius:12px;background:#fff;overflow:hidden}
-summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
-summary::-webkit-details-marker{display:none}summary:after{content:"⌄";font-size:18px;color:#687078;flex:0 0 auto}
-details[open]>summary:after{content:"⌃"}.license-group>summary{padding:15px 16px;font-size:16px}.package>summary{padding:12px 14px;font-size:14px}.letter-group>summary{padding:10px 12px;font-size:14px;background:#f4f6f8}.license-text>summary{padding:11px 13px;font-size:13px;background:#f4f6f8}
-.group-content{padding:0 12px 12px}.packages{display:grid;gap:8px}.letter-groups{display:grid;gap:8px}.letter-content{padding:8px;display:grid;gap:7px}.notice{padding:0 14px 13px;font-size:13px;color:#4b5661}.meta{margin:5px 0}.meta strong{color:#303840}.coordinate{font-size:11px;color:#75808b;overflow-wrap:anywhere;margin-top:7px}.description{font-size:13px;margin:6px 0;color:#4b5661}.count{font-size:12px;font-weight:500;color:#78828d;margin-left:auto}.featured-group{border-color:#b8d9c8}.featured-group>summary{background:#f0faf4}.license-text pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;margin:0;font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f7f8fa;color:#303840;max-height:none}
-a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-text{margin-top:8px}.built-on{display:grid;gap:8px}
-@media(prefers-color-scheme:dark){:root,body{background:#111519;color:#edf1f4}.license-group,.package,.letter-group,.license-text{background:#1b2127;border-color:#343d46}.letter-group>summary,.license-text>summary{background:#222a31}.notice,.description{color:#c0c8d0}.meta strong{color:#e4e9ed}.coordinate,.count,.intro,.note{color:#aeb8c1}.featured-group{border-color:#2d7252}.featured-group>summary{background:#172b22}.license-text pre{background:#151a1f;color:#dbe2e8}a{color:#6fe0ae}}
+*{box-sizing:border-box}body{margin:0;padding:10px;line-height:1.4;background:#f6f7f9;color:#20252b}
+h1{font-size:18px;line-height:1.25;margin:0 0 5px;font-weight:700}
+.intro,.note{font-size:11px;color:#65707b;margin:0 0 8px}
+.section-card,.license-group,.package,.letter-group,.license-text{margin:0 0 6px;border:1px solid #dfe3e8;border-radius:9px;background:#fff;overflow:hidden}
+summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-weight:600}
+summary::-webkit-details-marker{display:none}summary:after{content:"⌄";font-size:16px;color:#687078;flex:0 0 auto}
+details[open]>summary:after{content:"⌃"}
+.section-card>summary{padding:8px 10px;font-size:13px;background:#f4f6f8}
+.license-group>summary{padding:7px 9px;font-size:12px}
+.package>summary{padding:6px 9px;font-size:12px}
+.letter-group>summary{padding:6px 9px;font-size:11px;background:#f4f6f8}
+.license-text>summary{padding:6px 9px;font-size:11px;background:#f4f6f8}
+.section-content{padding:8px}
+.group-content{padding:0 8px 8px}.packages{display:grid;gap:5px}.letter-groups{display:grid;gap:5px}.letter-content{padding:5px;display:grid;gap:5px}
+.notice{padding:0 10px 9px;font-size:11px;color:#4b5661}.meta{margin:4px 0}.meta strong{color:#303840}
+.description{font-size:11px;margin:4px 0;color:#4b5661}.count{font-size:10px;font-weight:500;color:#78828d;margin-left:auto}
+.featured-group{border-color:#b8d9c8}.featured-group>summary{background:#f0faf4}
+.license-text pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;margin:0;font:10px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f7f8fa;color:#303840}
+a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-text{margin-top:5px}.built-on{display:grid;gap:5px}
+@media(prefers-color-scheme:dark){:root,body{background:#111519;color:#edf1f4}.section-card,.license-group,.package,.letter-group,.license-text{background:#1b2127;border-color:#343d46}.section-card>summary,.letter-group>summary,.license-text>summary{background:#222a31}.notice,.description{color:#c0c8d0}.meta strong{color:#e4e9ed}.count,.intro,.note{color:#aeb8c1}.featured-group{border-color:#2d7252}.featured-group>summary{background:#172b22}.license-text pre{background:#151a1f;color:#dbe2e8}a{color:#6fe0ae}}
 </style>
 </head>
 <body>
 <h1>Third-party licenses</h1>
 <p class="intro">Upstream components and resolved release dependencies bundled with RXZone. External project and license references open only when tapped.</p>
-<h2>Built on</h2>
-<p class="note">Core and native components are listed separately because the Android Gradle report does not inspect bundled native sources or the libv2ray AAR. Go module dependencies are generated separately for Android/arm64; Xray-core itself is listed above.</p>
+<div class="sections">
+<details class="section-card" data-accordion="section"><summary>Built on <span class="count">7 components</span></summary><div class="section-content">
+<p class="note">Core and native components are listed separately because the Android Gradle report does not inspect bundled native sources or the libv2ray AAR.</p>
 <div class="built-on">"""]
 
     for component in components:
@@ -336,27 +343,29 @@ a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-tex
     }
     built_on_ids = {key: "built-on-license-" + slug(key) for key in built_on_text_titles}
     for key, title in built_on_text_titles.items():
-        html_parts.append(license_text_card(title, built_on_license_texts[key], element_id=built_on_ids[key]))
+        html_parts.append(license_text_card(title, built_on_license_texts[key], accordion="built-on-entry", element_id=built_on_ids[key]))
 
-    html_parts.append('</div><h3>AndroidLibXrayLite Go modules</h3>')
+    html_parts.append('</div></div></details>')
+    html_parts.append(f'<details class="section-card" data-accordion="section"><summary>AndroidLibXrayLite Go modules <span class="count">{len(go_modules)} modules</span></summary><div class="section-content">')
     html_parts.append(f'<p class="note">{len(go_modules)} unique Go library/license records used by the Android/arm64 core dependency graph. The direct Xray-core module and gomobile build tooling are listed separately or excluded from this runtime list.</p>')
     go_groups: dict[tuple[str, ...], list[tuple[str, str, tuple[str, ...]]]] = defaultdict(list)
     for entry in go_modules:
         go_groups[entry[2]].append(entry)
     for license_types, entries in sorted(go_groups.items(), key=lambda item: item[0]):
         group_title = " + ".join(license_types) + " Go modules"
-        html_parts.append(f'<details class="license-group" data-accordion="license"><summary>{esc(group_title)} <span class="count">{len(entries)}</span></summary><div class="group-content"><div class="packages">')
+        html_parts.append(f'<details class="license-group" data-accordion="go-license"><summary>{esc(group_title)} <span class="count">{len(entries)}</span></summary><div class="group-content"><div class="packages">')
         for module, license_url, module_licenses in sorted(entries, key=lambda item: item[0].casefold()):
             html_parts.append(go_module_card(module, license_url, module_licenses))
         html_parts.append('</div></div></details>')
 
-    html_parts.append("</div><h2>Libraries</h2>")
+    html_parts.append('</div></details>')
+    html_parts.append(f'<details class="section-card" data-accordion="section"><summary>Libraries <span class="count">{len(dependencies)} entries</span></summary><div class="section-content">')
     html_parts.append(
         f'<p class="note">Generated from matching Play Store Release and F-Droid Release dependency reports: {len(dependencies)} resolved artifacts. '
-        'The two release reports are identical. Versions and source metadata are taken from the Gradle license report.</p>'
+        'The two release reports are identical.</p>'
     )
 
-    html_parts.append(f'<details class="license-group featured-group" data-accordion="license"><summary>Featured Libraries <span class="count">{len(featured)}</span></summary><div class="group-content"><p class="note">Direct libraries used by RXZone QR scanning. Camera Core declares both Apache 2.0 and BSD 3-Clause.</p><div class="packages">')
+    html_parts.append(f'<details class="license-group featured-group" data-accordion="library-license"><summary>Featured Libraries <span class="count">{len(featured)}</span></summary><div class="group-content"><p class="note">Direct libraries used by RXZone QR scanning. Camera Core declares both Apache 2.0 and BSD 3-Clause.</p><div class="packages">')
     for dep in sorted(featured, key=lambda d: (d.get("project") or "").casefold()):
         html_parts.append(package_card(dep))
     html_parts.append('</div></div></details>')
@@ -375,7 +384,7 @@ a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-tex
                 + "".join(package_card(d) for d in entries)
                 + "</div></details>"
             )
-        html_parts.append(f'<details id="license-apache-2-0" class="license-group" data-accordion="license"><summary>All Apache 2.0 Libraries <span class="count">{len(apache)}</span></summary><div class="group-content"><div class="letter-groups">{"".join(letter_groups)}</div>')
+        html_parts.append(f'<details id="license-apache-2-0" class="license-group" data-accordion="library-license"><summary>All Apache 2.0 Libraries <span class="count">{len(apache)}</span></summary><div class="group-content"><div class="letter-groups">{"".join(letter_groups)}</div>')
         html_parts.append(license_text_card("Full Apache License 2.0", apache_text))
         html_parts.append("</div></details>")
 
@@ -390,15 +399,18 @@ a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-tex
             labels.append({"bsd-3-clause": "BSD 3-Clause"}.get(key, key.replace("-", " ").title()))
         title = " + ".join(labels) if labels else "License metadata unavailable"
         group_id = "license-" + slug("-".join(keys))
-        html_parts.append(f'<details id="{esc(group_id)}" class="license-group" data-accordion="license"><summary>{esc(title)} <span class="count">{len(entries)}</span></summary><div class="group-content"><div class="packages">')
+        html_parts.append(f'<details id="{esc(group_id)}" class="license-group" data-accordion="library-license"><summary>{esc(title)} <span class="count">{len(entries)}</span></summary><div class="group-content"><div class="packages">')
         for dep in sorted(entries, key=lambda d: ((d.get("project") or "").casefold(), (d.get("dependency") or "").casefold())):
             html_parts.append(package_card(dep))
         html_parts.append("</div>")
         for key in keys:
             if key in license_texts:
-                html_parts.append(license_text_card(f"Full {labels[keys.index(key)]} License", license_texts[key]))
+                full_text = bsd_text if key == "bsd-3-clause" else license_texts[key]
+                full_title = "Full BSD 3-Clause License (MMKV)" if key == "bsd-3-clause" else f"Full {labels[keys.index(key)]} License"
+                html_parts.append(license_text_card(full_title, full_text))
         html_parts.append("</div></details>")
 
+    html_parts.append("</div></details></div>")
     missing = sum(1 for d in dependencies if not d.get("licenses"))
     html_parts.append(
         f'<p class="note">Inventory check: {len(dependencies)} Gradle artifacts; {missing} without Gradle license metadata. {overrides_used} Go license metadata record(s) verified directly from upstream LICENSE files. '
