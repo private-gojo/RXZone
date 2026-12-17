@@ -204,7 +204,7 @@ def main() -> None:
 
     go_mod_text = read_text("native/AndroidLibXrayLite/go.mod")
     xray_version_match = re.search(
-        r"(?m)^\\s*github\\.com/xtls/xray-core\\s+(v[^\\s]+)",
+        r"(?m)^\s*github\.com/xtls/xray-core\s+(v[^\s]+)",
         go_mod_text,
     )
     if not xray_version_match:
