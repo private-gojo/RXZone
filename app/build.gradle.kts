@@ -222,3 +222,20 @@ dependencies {
     testImplementation(libs.mockito.kotlin)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 }
+
+
+// Generate dependency metadata for the in-app Third-party licenses screen.
+// Keep the custom HTML asset separate from generated reports.
+licenseReport {
+    generateCsvReport = false
+    generateHtmlReport = false
+    generateJsonReport = false
+    generateJsonFullReport = true
+    generateTextReport = false
+
+    copyCsvReportToAssets = false
+    copyHtmlReportToAssets = false
+    copyJsonReportToAssets = false
+    copyJsonFullReportToAssets = false
+    copyTextReportToAssets = false
+}
