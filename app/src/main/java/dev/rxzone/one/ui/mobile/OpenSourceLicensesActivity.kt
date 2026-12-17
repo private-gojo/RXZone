@@ -1,5 +1,7 @@
 package dev.rxzone.one.ui.mobile
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -38,7 +40,17 @@ class OpenSourceLicensesActivity : BaseComponentActivity() {
                             override fun shouldOverrideUrlLoading(
                                 view: WebView,
                                 request: WebResourceRequest
-                            ): Boolean = true
+                            ): Boolean {
+                                val uri = request.url
+                                if (request.isForMainFrame && uri.scheme in setOf("http", "https")) {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                                    } catch (_: ActivityNotFoundException) {
+                                    }
+                                    return true
+                                }
+                                return false
+                            }
                         }
                         loadUrl("file:///android_asset/open_source_licenses.html")
                     }
