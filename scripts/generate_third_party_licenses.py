@@ -110,7 +110,7 @@ def go_source_url(module: str) -> str | None:
     return None
 
 
-def go_module_card(module: str, license_url: str, license_type: str) -> str:
+def go_module_card(module: str, license_url: str, license_types: tuple[str, ...]) -> str:
     source = go_source_url(module)
     anchors = {
         "Apache-2.0": "license-apache-2-0",
@@ -120,9 +120,11 @@ def go_module_card(module: str, license_url: str, license_type: str) -> str:
         "GPL-3.0-only": "built-on-license-gpl-3-0",
         "LGPL-3.0-only": "built-on-license-lgpl-3-0",
     }
-    anchor = anchors.get(license_type)
-    license_label = f'<a href="#{esc(anchor)}">{esc(license_type)}</a>' if anchor else esc(license_type)
-    fields = [f'<div class="meta"><strong>License:</strong> {license_label}</div>']
+    license_labels = []
+    for license_type in license_types:
+        anchor = anchors.get(license_type)
+        license_labels.append(f'<a href="#{esc(anchor)}">{esc(license_type)}</a>' if anchor else esc(license_type))
+    fields = [f'<div class="meta"><strong>License:</strong> {"; ".join(license_labels)}</div>']
     if license_url:
         fields.append(f'<div class="meta"><strong>License file:</strong> {external_link(license_url, "Upstream license")}</div>')
     if source:
@@ -152,7 +154,15 @@ def main() -> None:
     go_report_path = REPORT_DIR / "androidlibxraylite-go.csv"
     if not go_report_path.is_file():
         raise SystemExit("The AndroidLibXrayLite Go module license report is missing.")
-    go_modules = []
+    go_license_overrides = {
+        # go-licenses returned Unknown, but the upstream repository exposes an Apache-2.0 LICENSE file.
+        "github.com/jackpal/go-nat-pmp": (
+            "https://github.com/jackpal/go-nat-pmp/blob/master/LICENSE",
+            "Apache-2.0",
+        ),
+    }
+    go_entries: dict[tuple[str, str], set[str]] = defaultdict(set)
+    overrides_used = 0
     with go_report_path.open(encoding="utf-8", newline="") as go_report:
         for row in csv.reader(go_report):
             if len(row) < 3 or row[0].strip().lower() in {"library", "module", "package"}:
@@ -165,8 +175,15 @@ def main() -> None:
                 or module.startswith("golang.org/x/mobile")
             ):
                 continue
-            go_modules.append((module, license_url, license_type or "Unknown"))
-    go_modules = sorted(set(go_modules), key=lambda item: (item[2].casefold(), item[0].casefold(), item[1]))
+            if license_type in {"", "Unknown"} and module in go_license_overrides:
+                license_url, license_type = go_license_overrides[module]
+                overrides_used += 1
+            go_entries[(module, license_url)].add(license_type or "Unknown")
+    go_modules = [
+        (module, license_url, tuple(sorted(license_types)))
+        for (module, license_url), license_types in go_entries.items()
+    ]
+    go_modules = sorted(go_modules, key=lambda item: (item[2], item[0].casefold(), item[1]))
     if not go_modules:
         raise SystemExit("No AndroidLibXrayLite Go module dependencies were found in the license report.")
 
@@ -309,14 +326,15 @@ a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-tex
         html_parts.append(license_text_card(title, built_on_license_texts[key], element_id=built_on_ids[key]))
 
     html_parts.append('</div><h3>AndroidLibXrayLite Go modules</h3>')
-    html_parts.append(f'<p class="note">{len(go_modules)} Go module libraries used by the Android/arm64 core dependency graph. The direct Xray-core module and gomobile build tooling are listed separately or excluded from this runtime list.</p>')
-    go_groups: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
+    html_parts.append(f'<p class="note">{len(go_modules)} unique Go library/license records used by the Android/arm64 core dependency graph. The direct Xray-core module and gomobile build tooling are listed separately or excluded from this runtime list.</p>')
+    go_groups: dict[tuple[str, ...], list[tuple[str, str, tuple[str, ...]]]] = defaultdict(list)
     for entry in go_modules:
         go_groups[entry[2]].append(entry)
-    for license_type, entries in sorted(go_groups.items(), key=lambda item: item[0].casefold()):
-        html_parts.append(f'<details class="license-group" data-accordion="license"><summary>{esc(license_type)} Go modules <span class="count">{len(entries)}</span></summary><div class="group-content"><div class="packages">')
-        for module, license_url, module_license in sorted(entries, key=lambda item: item[0].casefold()):
-            html_parts.append(go_module_card(module, license_url, module_license))
+    for license_types, entries in sorted(go_groups.items(), key=lambda item: item[0]):
+        group_title = " + ".join(license_types) + " Go modules"
+        html_parts.append(f'<details class="license-group" data-accordion="license"><summary>{esc(group_title)} <span class="count">{len(entries)}</span></summary><div class="group-content"><div class="packages">')
+        for module, license_url, module_licenses in sorted(entries, key=lambda item: item[0].casefold()):
+            html_parts.append(go_module_card(module, license_url, module_licenses))
         html_parts.append('</div></div></details>')
 
     html_parts.append("</div><h2>Libraries</h2>")
@@ -370,7 +388,7 @@ a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-tex
 
     missing = sum(1 for d in dependencies if not d.get("licenses"))
     html_parts.append(
-        f'<p class="note">Inventory check: {len(dependencies)} artifacts; {missing} without license metadata. '
+        f'<p class="note">Inventory check: {len(dependencies)} Gradle artifacts; {missing} without Gradle license metadata. {overrides_used} Go license metadata record(s) verified directly from upstream LICENSE files. '
         'Only Android-compiled native components are listed in Built on; Windows-only Wintun sources are excluded.</p>'
     )
     html_parts.append("""
@@ -397,7 +415,7 @@ document.addEventListener("click",function(event){
     ASSET.parent.mkdir(parents=True, exist_ok=True)
     ASSET.write_text("\n".join(html_parts), encoding="utf-8")
     print(f"Generated {ASSET.relative_to(ROOT)}")
-    print(f"Gradle dependencies: {len(dependencies)}; Go modules: {len(go_modules)}; Featured: {len(featured)}; Apache A-Z: {len(apache)}; other license groups: {len(grouped_others)}; missing Gradle license metadata: {missing}")
+    print(f"Gradle dependencies: {len(dependencies)}; Go libraries: {len(go_modules)}; Go metadata overrides: {overrides_used}; Featured: {len(featured)}; Apache A-Z: {len(apache)}; other license groups: {len(grouped_others)}; missing Gradle license metadata: {missing}")
 
 
 if __name__ == "__main__":
