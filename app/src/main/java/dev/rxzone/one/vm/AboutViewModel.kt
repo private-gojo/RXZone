@@ -28,7 +28,4 @@ class AboutViewModel(application: Application) : BaseViewModel(application) {
         Utils.openUri(context, AppConfig.TG_CHANNEL_URL)
     }
 
-    fun openPrivacyPolicyUrl(context: Context) {
-        Utils.openUri(context, AppConfig.APP_PRIVACY_POLICY)
-    }
 }

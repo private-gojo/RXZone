@@ -267,6 +267,12 @@
             android:name=".ui.mobile.AboutActivity"
             android:exported="false" />
         <activity
+            android:name=".ui.mobile.PrivacyPolicyActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.mobile.OpenSourceLicensesActivity"
+            android:exported="false" />
+        <activity
             android:name=".ui.TranslatorsActivity"
             android:exported="false" />
 

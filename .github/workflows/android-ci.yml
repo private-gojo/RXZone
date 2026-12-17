@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: android-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test-and-build:
@@ -68,6 +68,48 @@ jobs:
             "https://raw.githubusercontent.com/2dust/v2rayNG/d0c7d9b4336aba70272641c188930a7d719dddfd/V2rayNG/gradle/wrapper/gradle-wrapper.jar" \
             --output gradle/wrapper/gradle-wrapper.jar
           test -s gradle/wrapper/gradle-wrapper.jar
+
+      - name: Generate Play Store and F-Droid release license reports
+        run: |
+          ./gradlew licensePlaystoreReleaseReport licenseFdroidReleaseReport --stacktrace
+
+      - name: Set up Go for Android core license audit
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: native/AndroidLibXrayLite/go.mod
+          cache: true
+          cache-dependency-path: native/AndroidLibXrayLite/go.sum
+
+      - name: Install go-licenses
+        run: go install github.com/google/go-licenses/v2@v2.0.1
+
+      - name: Generate AndroidLibXrayLite Go dependency license report
+        working-directory: native/AndroidLibXrayLite
+        env:
+          GOOS: android
+          GOARCH: arm64
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p ../../app/build/reports/licenses
+          "$(go env GOPATH)/bin/go-licenses" report ./... > ../../app/build/reports/licenses/androidlibxraylite-go.csv
+      - name: Generate in-app Third-party licenses screen
+        run: python3 scripts/generate_third_party_licenses.py
+
+      - name: Upload generated Third-party licenses screen
+        uses: actions/upload-artifact@v7
+        with:
+          name: RXZone-generated-third-party-licenses
+          path: app/src/main/assets/open_source_licenses.html
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload release dependency license reports
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: RXZone-release-license-reports
+          path: app/build/reports/licenses/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Run unit tests and build arm64 Play Store debug APK
         run: |
