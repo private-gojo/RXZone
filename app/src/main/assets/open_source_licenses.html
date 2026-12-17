@@ -1,891 +1,484 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head><meta http-equiv="content-type" content="text/html; charset=utf-8">
-    <style>body { font-family: sans-serif; background-color: #ffffff; color: #000000; } a { color: #0000EE; } pre { background-color: #eeeeee; padding: 1em; white-space: pre-wrap; word-break: break-word; display: inline-block; } @media (prefers-color-scheme: dark) { body { background-color: #121212; color: #E0E0E0; } a { color: #BB86FC; } pre { background-color: #333333; color: #E0E0E0; } }</style>
-    <title>Open source licenses</title>
-  </head>
-  <body>
-    <h3>Notice for packages:</h3>
-    <ul>
-      <li><a href="#189946331">Camera Core</a>
-        <dl>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open-source licenses</title>
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;font-family:Roboto,"Noto Sans",sans-serif;background:#f6f7f9;color:#202124;line-height:1.5}
+.license-group{margin:0 0 12px;border:1px solid #dfe3e8;border-radius:12px;background:#fff;overflow:hidden}
+.license-group>summary{padding:16px;font-size:16px;font-weight:600;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}
+.license-group>summary:after,.package>summary:after,.license-text>summary:after{content:"⌄";font-size:18px;color:#687078}
+details[open]>summary:after{content:"⌃"}
+.count{margin-left:auto;color:#687078;font-size:12px;font-weight:500}
+.group-content{padding:0 14px 14px}
+.package{border-top:1px solid #eceff2}
+.package>summary,.license-text>summary{padding:12px 2px;font-size:14px;font-weight:500;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px}
+.notice{padding:0 2px 12px;color:#59616a;font-size:13px}
+.notice dl{margin:0}
+.notice dt{margin:0}
+.notice dd{margin:2px 0 0}
+.license-text{margin-top:12px;border-top:1px solid #eceff2}
+.license-text pre{margin:0;padding:12px;border-radius:8px;background:#f0f2f4;color:#252a30;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 monospace}
+.note{font-size:13px;color:#59616a;margin:8px 0}
+.source{font-size:12px;overflow-wrap:anywhere;color:#59616a}
+@media(prefers-color-scheme:dark){
+ body{background:#101214;color:#e7e9ec}
+ .license-group{background:#1b1f23;border-color:#343a40}
+ .count,.notice,.note,.source,.license-group>summary:after,.package>summary:after,.license-text>summary:after{color:#aeb6bf}
+ .package,.license-text{border-color:#343a40}
+ .license-text pre{background:#292f35;color:#e7e9ec}
+}
+</style>
+</head>
+<body>
+<details class="license-group"><summary>Apache License 2.0 <span class="count">111</span></summary><div class="group-content"><div class="packages"><details class="package"><summary>Camera Core</summary><div class="notice">
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-    </ul>
-<a id="189946331"></a>
-    <pre>                                 Apache License
-                           Version 2.0, January 2004
-                        http://www.apache.org/licenses/
-
-   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
-
-   1. Definitions.
-
-      "License" shall mean the terms and conditions for use, reproduction,
-      and distribution as defined by Sections 1 through 9 of this document.
-
-      "Licensor" shall mean the copyright owner or entity authorized by
-      the copyright owner that is granting the License.
-
-      "Legal Entity" shall mean the union of the acting entity and all
-      other entities that control, are controlled by, or are under common
-      control with that entity. For the purposes of this definition,
-      "control" means (i) the power, direct or indirect, to cause the
-      direction or management of such entity, whether by contract or
-      otherwise, or (ii) ownership of fifty percent (50%) or more of the
-      outstanding shares, or (iii) beneficial ownership of such entity.
-
-      "You" (or "Your") shall mean an individual or Legal Entity
-      exercising permissions granted by this License.
-
-      "Source" form shall mean the preferred form for making modifications,
-      including but not limited to software source code, documentation
-      source, and configuration files.
-
-      "Object" form shall mean any form resulting from mechanical
-      transformation or translation of a Source form, including but
-      not limited to compiled object code, generated documentation,
-      and conversions to other media types.
-
-      "Work" shall mean the work of authorship, whether in Source or
-      Object form, made available under the License, as indicated by a
-      copyright notice that is included in or attached to the work
-      (an example is provided in the Appendix below).
-
-      "Derivative Works" shall mean any work, whether in Source or Object
-      form, that is based on (or derived from) the Work and for which the
-      editorial revisions, annotations, elaborations, or other modifications
-      represent, as a whole, an original work of authorship. For the purposes
-      of this License, Derivative Works shall not include works that remain
-      separable from, or merely link (or bind by name) to the interfaces of,
-      the Work and Derivative Works thereof.
-
-      "Contribution" shall mean any work of authorship, including
-      the original version of the Work and any modifications or additions
-      to that Work or Derivative Works thereof, that is intentionally
-      submitted to Licensor for inclusion in the Work by the copyright owner
-      or by an individual or Legal Entity authorized to submit on behalf of
-      the copyright owner. For the purposes of this definition, "submitted"
-      means any form of electronic, verbal, or written communication sent
-      to the Licensor or its representatives, including but not limited to
-      communication on electronic mailing lists, source code control systems,
-      and issue tracking systems that are managed by, or on behalf of, the
-      Licensor for the purpose of discussing and improving the Work, but
-      excluding communication that is conspicuously marked or otherwise
-      designated in writing by the copyright owner as "Not a Contribution."
-
-      "Contributor" shall mean Licensor and any individual or Legal Entity
-      on behalf of whom a Contribution has been received by Licensor and
-      subsequently incorporated within the Work.
-
-   2. Grant of Copyright License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      copyright license to reproduce, prepare Derivative Works of,
-      publicly display, publicly perform, sublicense, and distribute the
-      Work and such Derivative Works in Source or Object form.
-
-   3. Grant of Patent License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      (except as stated in this section) patent license to make, have made,
-      use, offer to sell, sell, import, and otherwise transfer the Work,
-      where such license applies only to those patent claims licensable
-      by such Contributor that are necessarily infringed by their
-      Contribution(s) alone or by combination of their Contribution(s)
-      with the Work to which such Contribution(s) was submitted. If You
-      institute patent litigation against any entity (including a
-      cross-claim or counterclaim in a lawsuit) alleging that the Work
-      or a Contribution incorporated within the Work constitutes direct
-      or contributory patent infringement, then any patent licenses
-      granted to You under this License for that Work shall terminate
-      as of the date such litigation is filed.
-
-   4. Redistribution. You may reproduce and distribute copies of the
-      Work or Derivative Works thereof in any medium, with or without
-      modifications, and in Source or Object form, provided that You
-      meet the following conditions:
-
-      (a) You must give any other recipients of the Work or
-          Derivative Works a copy of this License; and
-
-      (b) You must cause any modified files to carry prominent notices
-          stating that You changed the files; and
-
-      (c) You must retain, in the Source form of any Derivative Works
-          that You distribute, all copyright, patent, trademark, and
-          attribution notices from the Source form of the Work,
-          excluding those notices that do not pertain to any part of
-          the Derivative Works; and
-
-      (d) If the Work includes a "NOTICE" text file as part of its
-          distribution, then any Derivative Works that You distribute must
-          include a readable copy of the attribution notices contained
-          within such NOTICE file, excluding those notices that do not
-          pertain to any part of the Derivative Works, in at least one
-          of the following places: within a NOTICE text file distributed
-          as part of the Derivative Works; within the Source form or
-          documentation, if provided along with the Derivative Works; or,
-          within a display generated by the Derivative Works, if and
-          wherever such third-party notices normally appear. The contents
-          of the NOTICE file are for informational purposes only and
-          do not modify the License. You may add Your own attribution
-          notices within Derivative Works that You distribute, alongside
-          or as an addendum to the NOTICE text from the Work, provided
-          that such additional attribution notices cannot be construed
-          as modifying the License.
-
-      You may add Your own copyright statement to Your modifications and
-      may provide additional or different license terms and conditions
-      for use, reproduction, or distribution of Your modifications, or
-      for any such Derivative Works as a whole, provided Your use,
-      reproduction, and distribution of the Work otherwise complies with
-      the conditions stated in this License.
-
-   5. Submission of Contributions. Unless You explicitly state otherwise,
-      any Contribution intentionally submitted for inclusion in the Work
-      by You to the Licensor shall be under the terms and conditions of
-      this License, without any additional terms or conditions.
-      Notwithstanding the above, nothing herein shall supersede or modify
-      the terms of any separate license agreement you may have executed
-      with Licensor regarding such Contributions.
-
-   6. Trademarks. This License does not grant permission to use the trade
-      names, trademarks, service marks, or product names of the Licensor,
-      except as required for reasonable and customary use in describing the
-      origin of the Work and reproducing the content of the NOTICE file.
-
-   7. Disclaimer of Warranty. Unless required by applicable law or
-      agreed to in writing, Licensor provides the Work (and each
-      Contributor provides its Contributions) on an "AS IS" BASIS,
-      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
-      implied, including, without limitation, any warranties or conditions
-      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
-      PARTICULAR PURPOSE. You are solely responsible for determining the
-      appropriateness of using or redistributing the Work and assume any
-      risks associated with Your exercise of permissions under this License.
-
-   8. Limitation of Liability. In no event and under no legal theory,
-      whether in tort (including negligence), contract, or otherwise,
-      unless required by applicable law (such as deliberate and grossly
-      negligent acts) or agreed to in writing, shall any Contributor be
-      liable to You for damages, including any direct, indirect, special,
-      incidental, or consequential damages of any character arising as a
-      result of this License or out of the use or inability to use the
-      Work (including but not limited to damages for loss of goodwill,
-      work stoppage, computer failure or malfunction, or any and all
-      other commercial damages or losses), even if such Contributor
-      has been advised of the possibility of such damages.
-
-   9. Accepting Warranty or Additional Liability. While redistributing
-      the Work or Derivative Works thereof, You may choose to offer,
-      and charge a fee for, acceptance of support, warranty, indemnity,
-      or other liability obligations and/or rights consistent with this
-      License. However, in accepting such obligations, You may act only
-      on Your own behalf and on Your sole responsibility, not on behalf
-      of any other Contributor, and only if You agree to indemnify,
-      defend, and hold each Contributor harmless for any liability
-      incurred by, or claims asserted against, such Contributor by reason
-      of your accepting any such warranty or additional liability.
-
-   END OF TERMS AND CONDITIONS
-
-   APPENDIX: How to apply the Apache License to your work.
-
-      To apply the Apache License to your work, attach the following
-      boilerplate notice, with the fields enclosed by brackets "[]"
-      replaced with your own identifying information. (Don't include
-      the brackets!)  The text should be enclosed in the appropriate
-      comment syntax for the file format. We also recommend that a
-      file or class name and description of purpose be included on the
-      same "printed page" as the copyright notice for easier
-      identification within third-party archives.
-
-   Copyright [yyyy] [name of copyright owner]
-
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-
-       http://www.apache.org/licenses/LICENSE-2.0
-
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
-</pre>
-<br>
-    <pre>BSD License
-<a href="https://chromium.googlesource.com/libyuv/libyuv/+/refs/heads/main/README.chromium">https://chromium.googlesource.com/libyuv/libyuv/+/refs/heads/main/README.chromium</a></pre>
-<br>
-    <hr>
-    <ul>
-      <li><a href="#1934118923">Activity</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Activity</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Activity Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Activity Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android App Startup Runtime</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android App Startup Runtime</summary><div class="notice">
           <dt>Copyright &copy; 2020 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Arch-Common</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Arch-Common</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Arch-Runtime</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Arch-Runtime</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Emoji2 Compat</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Emoji2 Compat</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Emoji2 Compat view helpers</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Emoji2 Compat view helpers</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Multi-Dex Library</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Multi-Dex Library</summary><div class="notice">
           <dt>Copyright &copy; 2013 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Preferences KTX</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Preferences KTX</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Resource Inspection - Annotations</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Resource Inspection - Annotations</summary><div class="notice">
           <dt>Copyright &copy; 2021 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support AnimatedVectorDrawable</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support AnimatedVectorDrawable</summary><div class="notice">
           <dt>Copyright &copy; 2015 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support CardView v7</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support CardView v7</summary><div class="notice">
           <dt>Copyright &copy; 2011 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support DynamicAnimation</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support DynamicAnimation</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support ExifInterface</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support ExifInterface</summary><div class="notice">
           <dt>Copyright &copy; 2016 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library Annotations</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library Annotations</summary><div class="notice">
           <dt>Copyright &copy; 2013 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library Annotations</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library Annotations</summary><div class="notice">
           <dt>Copyright &copy; 2013 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library Coordinator Layout</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library Coordinator Layout</summary><div class="notice">
           <dt>Copyright &copy; 2011 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library core utils</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library core utils</summary><div class="notice">
           <dt>Copyright &copy; 2011 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library Cursor Adapter</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library Cursor Adapter</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library Custom View</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library Custom View</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library Document File</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library Document File</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library Drawer Layout</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library Drawer Layout</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library fragment</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library fragment</summary><div class="notice">
           <dt>Copyright &copy; 2011 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library Interpolators</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library Interpolators</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library loader</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library loader</summary><div class="notice">
           <dt>Copyright &copy; 2011 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library Local Broadcast Manager</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library Local Broadcast Manager</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library Print</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library Print</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library Sliding Pane Layout</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library Sliding Pane Layout</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support Library View Pager</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support Library View Pager</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support RecyclerView</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support RecyclerView</summary><div class="notice">
           <dt>Copyright &copy; 2014 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Support VectorDrawable</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Support VectorDrawable</summary><div class="notice">
           <dt>Copyright &copy; 2015 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Tracing</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Tracing</summary><div class="notice">
           <dt>Copyright &copy; 2020 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Android Tracing Runtime Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Android Tracing Runtime Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2020 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">AndroidX Preference</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>AndroidX Preference</summary><div class="notice">
           <dt>Copyright &copy; 2015 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">androidx.customview:poolingcontainer</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>androidx.customview:poolingcontainer</summary><div class="notice">
           <dt>Copyright &copy; 2021 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Annotation</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Annotation</summary><div class="notice">
           <dt>Copyright &copy; 2013 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">AppCompat</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>AppCompat</summary><div class="notice">
           <dt>Copyright &copy; 2011 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">AppCompat Resources</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>AppCompat Resources</summary><div class="notice">
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">AutoValue Annotations</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>AutoValue Annotations</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Camera Lifecycle</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Camera Lifecycle</summary><div class="notice">
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Camera Video</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Camera Video</summary><div class="notice">
           <dt>Copyright &copy; 2020 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Camera View</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Camera View</summary><div class="notice">
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Camera2</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Camera2</summary><div class="notice">
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">collections</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>collections</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Collections Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Collections Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">ConstraintLayout</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>ConstraintLayout</summary><div class="notice">
           <dt>Copyright &copy; 2022 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">ConstraintLayout Core</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>ConstraintLayout Core</summary><div class="notice">
           <dt>Copyright &copy; 2022 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Core</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Core</summary><div class="notice">
           <dt>Copyright &copy; 2015 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Core Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Core Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">error-prone annotations</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>error-prone annotations</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Experimental annotation</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Experimental annotation</summary><div class="notice">
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">firebase-annotations</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>firebase-annotations</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">firebase-components</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>firebase-components</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">firebase-encoders</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>firebase-encoders</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">firebase-encoders-json</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>firebase-encoders-json</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">flexbox-layout</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>flexbox-layout</summary><div class="notice">
           <dt>Copyright &copy; 20xx Google</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Fragment Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Fragment Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Futures</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Futures</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Futures Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Futures Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Gson</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Gson</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Guava ListenableFuture only</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Guava ListenableFuture only</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">javax.inject</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>javax.inject</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">JetBrains Java Annotations</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>JetBrains Java Annotations</summary><div class="notice">
           <dt>Copyright &copy; 20xx JetBrains Team</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Jetpack WindowManager Library</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Jetpack WindowManager Library</summary><div class="notice">
           <dt>Copyright &copy; 2020 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Kotlin Android Extensions Runtime</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Kotlin Android Extensions Runtime</summary><div class="notice">
           <dt>Copyright &copy; 20xx Kotlin Team</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Kotlin Stdlib</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Kotlin Stdlib</summary><div class="notice">
           <dt>Copyright &copy; 20xx Kotlin Team</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Kotlin Stdlib Jdk7</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Kotlin Stdlib Jdk7</summary><div class="notice">
           <dt>Copyright &copy; 20xx Kotlin Team</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Kotlin Stdlib Jdk8</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Kotlin Stdlib Jdk8</summary><div class="notice">
           <dt>Copyright &copy; 20xx Kotlin Team</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">kotlinx-coroutines-android</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>kotlinx-coroutines-android</summary><div class="notice">
           <dt>Copyright &copy; 20xx JetBrains Team</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">kotlinx-coroutines-core</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>kotlinx-coroutines-core</summary><div class="notice">
           <dt>Copyright &copy; 20xx JetBrains Team</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle LiveData</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle LiveData</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle LiveData Core</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle LiveData Core</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle Process</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle Process</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle Runtime</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle Runtime</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle Runtime</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle Runtime</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle Service</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle Service</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle ViewModel</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle ViewModel</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle ViewModel</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle ViewModel</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle ViewModel</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle ViewModel</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle ViewModel Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle ViewModel Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle ViewModel with SavedState</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle ViewModel with SavedState</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Lifecycle-Common</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Lifecycle-Common</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">LiveData Core Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>LiveData Core Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">LiveData Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>LiveData Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Material Components for Android</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Material Components for Android</summary><div class="notice">
           <dt>Copyright &copy; 2015 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Parcelize Runtime</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Parcelize Runtime</summary><div class="notice">
           <dt>Copyright &copy; 20xx Kotlin Team</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Profile Installer</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Profile Installer</summary><div class="notice">
           <dt>Copyright &copy; 2021 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Room Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Room Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2019 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Room-Common</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Room-Common</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Room-Runtime</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Room-Runtime</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">RxAndroid</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>RxAndroid</summary><div class="notice">
           <dt>Copyright &copy; 20xx ReactiveX</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">RxJava</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>RxJava</summary><div class="notice">
           <dt>Copyright &copy; 2013 David Karnok</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Saved State</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Saved State</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">SavedState Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>SavedState Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2020 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">SQLite</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>SQLite</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">SQLite Framework Integration</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>SQLite Framework Integration</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">tbruyelle/RxPermissions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>tbruyelle/RxPermissions</summary><div class="notice">
           <dt>Copyright &copy; 2015 Thomas Bruyelle</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">ToastCompat</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>ToastCompat</summary><div class="notice">
           <dt>Copyright &copy; 20xx drakeet</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">Transition</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>Transition</summary><div class="notice">
           <dt>Copyright &copy; 2016 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">transport-api</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>transport-api</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">transport-backend-cct</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>transport-backend-cct</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">transport-runtime</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>transport-runtime</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">VersionedParcelable</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>VersionedParcelable</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">viewbinding</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>viewbinding</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">ViewPager2</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>ViewPager2</summary><div class="notice">
           <dt>Copyright &copy; 2017 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">WorkManager Kotlin Extensions</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>WorkManager Kotlin Extensions</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">WorkManager Multiprocess</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>WorkManager Multiprocess</summary><div class="notice">
           <dt>Copyright &copy; 2020 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">WorkManager Runtime</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>WorkManager Runtime</summary><div class="notice">
           <dt>Copyright &copy; 2018 The Android Open Source Project</dt>
           <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1934118923">ZXing Core</a>
-        <dl>
+        </div></details>
+<details class="package"><summary>ZXing Core</summary><div class="notice">
           <dt>Copyright &copy; 20xx The original author or authors</dt>
           <dd></dd>
-        </dl>
-      </li>
-    </ul>
-<a id="1934118923"></a>
-    <pre>                                 Apache License
+        </div></details></div><details class="license-text"><summary>View full license text</summary><pre>                                 Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
 
@@ -1086,19 +679,224 @@
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
-</pre>
-<br>
-    <hr>
-    <ul>
-      <li><a href="#2134416733">MMKV</a>
-        <dl>
+</pre></details></div></details>
+<details class="license-group"><summary>Apache License 2.0 (EditorKit) <span class="count">3</span></summary><div class="group-content"><p class="note">EditorKit uses Apache License 2.0. The full license text is shared with the Apache 2.0 group; EditorKit attribution remains separate.</p><div class="packages"><details class="package"><summary>editorkit</summary><div class="notice">
+          <dt>Copyright &copy; 20xx Dmitrii Rubtsov</dt>
+          <dd></dd>
+        </div></details>
+<details class="package"><summary>language-base</summary><div class="notice">
+          <dt>Copyright &copy; 20xx Dmitrii Rubtsov</dt>
+          <dd></dd>
+        </div></details>
+<details class="package"><summary>language-json</summary><div class="notice">
+          <dt>Copyright &copy; 20xx Dmitrii Rubtsov</dt>
+          <dd></dd>
+        </div></details></div><details class="license-text"><summary>View full license text</summary><pre>                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+</pre></details></div></details>
+<details class="license-group"><summary>BSD 3-Clause <span class="count">1</span></summary><div class="group-content"><p class="note">The Camera Core notice also references libyuv. Its upstream README identifies BSD-3-Clause; the existing bundled notice does not include a separate libyuv copyright line.</p><div class="packages"><details class="package"><summary>MMKV</summary><div class="notice">
           <dt>Copyright &copy; 20xx Tencent Wechat, Inc.</dt>
           <dd></dd>
-        </dl>
-      </li>
-    </ul>
-<a id="2134416733"></a>
-    <pre>BSD 3-Clause License
+        </div></details></div><details class="license-text"><summary>View full license text</summary><pre>BSD 3-Clause License
 
 Copyright (c) [year], [fullname]
 All rights reserved.
@@ -1127,137 +925,11 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-</pre>
-<br>
-    <hr>
-    <ul>
-      <li><a href="#1121107629">image</a>
-        <dl>
-          <dt>Copyright &copy; 20xx The original author or authors</dt>
-          <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1121107629">play-services-base</a>
-        <dl>
-          <dt>Copyright &copy; 20xx The original author or authors</dt>
-          <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1121107629">play-services-basement</a>
-        <dl>
-          <dt>Copyright &copy; 20xx The original author or authors</dt>
-          <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1121107629">play-services-oss-licenses</a>
-        <dl>
-          <dt>Copyright &copy; 20xx The original author or authors</dt>
-          <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1121107629">play-services-tasks</a>
-        <dl>
-          <dt>Copyright &copy; 20xx The original author or authors</dt>
-          <dd></dd>
-        </dl>
-      </li>
-    </ul>
-<a id="1121107629"></a>
-    <pre>Android Software Development Kit License
-<a href="https://developer.android.com/studio/terms.html">https://developer.android.com/studio/terms.html</a></pre>
-<br>
-    <hr>
-    <ul>
-      <li><a href="#-1837751947">barcode-scanning</a>
-        <dl>
-          <dt>Copyright &copy; 20xx The original author or authors</dt>
-          <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#-1837751947">barcode-scanning-common</a>
-        <dl>
-          <dt>Copyright &copy; 20xx The original author or authors</dt>
-          <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#-1837751947">common</a>
-        <dl>
-          <dt>Copyright &copy; 20xx The original author or authors</dt>
-          <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#-1837751947">play-services-mlkit-barcode-scanning</a>
-        <dl>
-          <dt>Copyright &copy; 20xx The original author or authors</dt>
-          <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#-1837751947">vision-common</a>
-        <dl>
-          <dt>Copyright &copy; 20xx The original author or authors</dt>
-          <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#-1837751947">vision-interfaces</a>
-        <dl>
-          <dt>Copyright &copy; 20xx The original author or authors</dt>
-          <dd></dd>
-        </dl>
-      </li>
-    </ul>
-<a id="-1837751947"></a>
-    <pre>ML Kit Terms of Service
-<a href="https://developers.google.com/ml-kit/terms">https://developers.google.com/ml-kit/terms</a></pre>
-<br>
-    <hr>
-    <ul>
-      <li><a href="#1258221018">editorkit</a>
-        <dl>
-          <dt>Copyright &copy; 20xx Dmitrii Rubtsov</dt>
-          <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1258221018">language-base</a>
-        <dl>
-          <dt>Copyright &copy; 20xx Dmitrii Rubtsov</dt>
-          <dd></dd>
-        </dl>
-      </li>
-      <li><a href="#1258221018">language-json</a>
-        <dl>
-          <dt>Copyright &copy; 20xx Dmitrii Rubtsov</dt>
-          <dd></dd>
-        </dl>
-      </li>
-    </ul>
-<a id="1258221018"></a>
-    <pre>Apache 2.0 License
-<a href="https://github.com/massivemadness/EditorKit/blob/master/LICENSE">https://github.com/massivemadness/EditorKit/blob/master/LICENSE</a></pre>
-<br>
-    <hr>
-    <ul>
-      <li><a href="#402152448">reactive-streams</a>
-        <dl>
-          <dt>Copyright &copy; 2014 Reactive Streams SIG</dt>
-          <dd></dd>
-        </dl>
-      </li>
-    </ul>
-<a id="402152448"></a>
-    <pre>MIT-0
-<a href="https://spdx.org/licenses/MIT-0.html">https://spdx.org/licenses/MIT-0.html</a></pre>
-<br>
-    <hr>
-    <ul>
-      <li><a href="#1783810846">quickie-bundled</a>
-        <dl>
+</pre></details></div></details>
+<details class="license-group"><summary>MIT License <span class="count">1</span></summary><div class="group-content"><div class="packages"><details class="package"><summary>quickie-bundled</summary><div class="notice">
           <dt>Copyright &copy; 20xx Thomas Wirth</dt>
           <dd></dd>
-        </dl>
-      </li>
-    </ul>
-<a id="1783810846"></a>
-    <pre>MIT License
+        </div></details></div><details class="license-text"><summary>View full license text</summary><pre>MIT License
 
 Copyright (c) [year] [fullname]
 
@@ -1278,8 +950,55 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-</pre>
-<br>
-    <hr>
-  </body>
+</pre></details></div></details>
+<details class="license-group"><summary>MIT-0 <span class="count">1</span></summary><div class="group-content"><div class="packages"><details class="package"><summary>reactive-streams</summary><div class="notice">
+          <dt>Copyright &copy; 2014 Reactive Streams SIG</dt>
+          <dd></dd>
+        </div></details></div><details class="license-text"><summary>View full license text</summary><pre>MIT-0
+<a href="https://spdx.org/licenses/MIT-0.html">https://spdx.org/licenses/MIT-0.html</a></pre></details></div></details>
+<details class="license-group"><summary>Android SDK License <span class="count">5</span></summary><div class="group-content"><div class="packages"><details class="package"><summary>image</summary><div class="notice">
+          <dt>Copyright &copy; 20xx The original author or authors</dt>
+          <dd></dd>
+        </div></details>
+<details class="package"><summary>play-services-base</summary><div class="notice">
+          <dt>Copyright &copy; 20xx The original author or authors</dt>
+          <dd></dd>
+        </div></details>
+<details class="package"><summary>play-services-basement</summary><div class="notice">
+          <dt>Copyright &copy; 20xx The original author or authors</dt>
+          <dd></dd>
+        </div></details>
+<details class="package"><summary>play-services-oss-licenses</summary><div class="notice">
+          <dt>Copyright &copy; 20xx The original author or authors</dt>
+          <dd></dd>
+        </div></details>
+<details class="package"><summary>play-services-tasks</summary><div class="notice">
+          <dt>Copyright &copy; 20xx The original author or authors</dt>
+          <dd></dd>
+        </div></details></div><p class="note">The bundled notice identifies these packages under provider terms, but does not contain the full terms text. The source address is shown for reference; this viewer does not open external pages.</p><p class="source">https://developer.android.com/studio/terms.html</p></div></details>
+<details class="license-group"><summary>ML Kit Terms of Service <span class="count">6</span></summary><div class="group-content"><div class="packages"><details class="package"><summary>barcode-scanning</summary><div class="notice">
+          <dt>Copyright &copy; 20xx The original author or authors</dt>
+          <dd></dd>
+        </div></details>
+<details class="package"><summary>barcode-scanning-common</summary><div class="notice">
+          <dt>Copyright &copy; 20xx The original author or authors</dt>
+          <dd></dd>
+        </div></details>
+<details class="package"><summary>common</summary><div class="notice">
+          <dt>Copyright &copy; 20xx The original author or authors</dt>
+          <dd></dd>
+        </div></details>
+<details class="package"><summary>play-services-mlkit-barcode-scanning</summary><div class="notice">
+          <dt>Copyright &copy; 20xx The original author or authors</dt>
+          <dd></dd>
+        </div></details>
+<details class="package"><summary>vision-common</summary><div class="notice">
+          <dt>Copyright &copy; 20xx The original author or authors</dt>
+          <dd></dd>
+        </div></details>
+<details class="package"><summary>vision-interfaces</summary><div class="notice">
+          <dt>Copyright &copy; 20xx The original author or authors</dt>
+          <dd></dd>
+        </div></details></div><p class="note">The bundled notice identifies these packages under provider terms, but does not contain the full terms text. The source address is shown for reference; this viewer does not open external pages.</p><p class="source">https://developers.google.com/ml-kit/terms</p></div></details>
+</body>
 </html>
