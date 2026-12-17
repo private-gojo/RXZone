@@ -20,6 +20,7 @@ import dev.rxzone.one.ui.TranslatorsActivity
 import dev.rxzone.one.ui.mobile.base.BaseComponentActivity
 import dev.rxzone.one.ui.mobile.compose.AppTopBar
 import dev.rxzone.one.ui.mobile.compose.NavigationBarsSpacer
+import dev.rxzone.one.ui.mobile.compose.PreferenceGroupHeader
 import dev.rxzone.one.ui.mobile.compose.SettingsMenuItem
 import dev.rxzone.one.ui.mobile.compose.VersionInfoBlock
 import dev.rxzone.one.vm.AboutViewModel
@@ -74,6 +75,7 @@ fun AboutScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
         ) {
+            PreferenceGroupHeader(title = stringResource(R.string.about_section_project))
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_source_code_24dp),
                 title = stringResource(R.string.title_source_code),
@@ -84,6 +86,7 @@ fun AboutScreen(
                 title = stringResource(R.string.title_pref_feedback),
                 onClick = { viewModel.openIssuesUrl(context) }
             )
+            PreferenceGroupHeader(title = stringResource(R.string.about_section_legal))
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_privacy_24dp),
                 title = stringResource(R.string.title_privacy_policy),
@@ -95,6 +98,7 @@ fun AboutScreen(
                 subtitle = stringResource(R.string.summary_third_party_licenses),
                 onClick = onOpenSourceLicensesClick
             )
+            PreferenceGroupHeader(title = stringResource(R.string.about_section_credits))
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_translate_24dp),
                 title = stringResource(R.string.title_translators),
