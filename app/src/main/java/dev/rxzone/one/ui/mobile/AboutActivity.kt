@@ -111,7 +111,7 @@ fun AboutScreen(
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_privacy_24dp),
                 title = stringResource(R.string.title_privacy_policy),
-                onClick = { viewModel.openPrivacyPolicyUrl(context) }
+                onClick = { context.startActivity(Intent(context, PrivacyPolicyActivity::class.java)) }
             )
             VersionInfoBlock(
                 versionText = viewModel.versionText,
