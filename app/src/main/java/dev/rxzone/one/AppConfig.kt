@@ -139,7 +139,7 @@ object AppConfig {
     const val APP_API_URL = "https://api.github.com/repos/private-gojo/RXZone/releases"
     const val APP_ISSUES_URL = "$APP_URL/issues"
     const val APP_WIKI_MODE = "$APP_URL/wiki/Mode"
-    const val APP_PRIVACY_POLICY = "$GITHUB_RAW_URL/2dust/v2rayNG/master/CR.md"
+    const val APP_PRIVACY_POLICY = "https://private-gojo.github.io/rxzone-legal/privacy.html"
     const val APP_PROMOTION_URL = ""
     const val TG_CHANNEL_URL = ""
     const val DELAY_TEST_URL = "https://www.gstatic.com/generate_204"
