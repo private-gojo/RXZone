@@ -28,6 +28,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.rxzone.one.R
 import dev.rxzone.one.ui.mobile.compose.AppDivider
+import dev.rxzone.one.ui.mobile.compose.colorDrawerHeader
+import dev.rxzone.one.ui.mobile.compose.colorDrawerHeaderContent
 import dev.rxzone.one.ui.mobile.compose.verticalScrollbar
 
 enum class MainDestination(@DrawableRes val iconRes: Int, @StringRes val labelRes: Int) {
@@ -76,7 +78,8 @@ fun MainDrawerContent(drawerState: DrawerState, onNavigate: (MainDestination) ->
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(180.dp)
+                    .height(180.dp),
+                color = colorDrawerHeader
             ) {
                 Column(
                     modifier = Modifier
@@ -93,7 +96,7 @@ fun MainDrawerContent(drawerState: DrawerState, onNavigate: (MainDestination) ->
                     Text(
                         text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = colorDrawerHeaderContent
                     )
                 }
             }
