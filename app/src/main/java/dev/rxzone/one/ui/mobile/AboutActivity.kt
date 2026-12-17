@@ -45,6 +45,9 @@ class AboutActivity : BaseComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.decorView.post {
+            if (!isFinishing) PrivacyPolicyActivity.prewarm(this)
+        }
     }
 
     @Composable
