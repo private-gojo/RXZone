@@ -111,6 +111,8 @@ val colorFabInactiveLight = Color(0xFF9C9C9C) // Gray
 val colorFabInactiveDark = Color(0xFF646464) // Dark Gray
 val dividerColorLight = Color(0xFFE0E0E0) // Light Gray
 val dividerColorDark = Color(0xFF424242) // Dark Gray
+val colorDrawerHeader = Color(0xFF000000)
+val colorDrawerHeaderContent = Color(0xFFFFFFFF)
 
 object ThemeManager {
     private val _themeMode = MutableStateFlow(
