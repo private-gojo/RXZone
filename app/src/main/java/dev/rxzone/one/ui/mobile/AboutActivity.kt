@@ -86,6 +86,11 @@ fun AboutScreen(
                 title = stringResource(R.string.title_pref_feedback),
                 onClick = { viewModel.openIssuesUrl(context) }
             )
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_telegram_24dp),
+                title = stringResource(R.string.title_tg_channel),
+                onClick = { viewModel.openTelegramChannelUrl(context) }
+            )
             PreferenceGroupHeader(title = stringResource(R.string.about_section_legal))
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_privacy_24dp),
