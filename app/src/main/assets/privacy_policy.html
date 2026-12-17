@@ -80,11 +80,15 @@
   /* Accordion */
 
   .accordion {
-    border-top: 1px solid var(--line);
+    display: grid;
+    gap: 6px;
   }
 
   .section {
-    border-bottom: 1px solid var(--line);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--bg);
+    overflow: hidden;
   }
 
   .section-header {
@@ -93,7 +97,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 17px 4px;
+    padding: 12px 10px;
+    background: var(--surface);
     border: 0;
     background: transparent;
     color: var(--fg);
@@ -140,7 +145,7 @@
   }
 
   .section-body {
-    padding: 0 4px 22px;
+    padding: 0 10px 12px;
     color: var(--fg);
   }
 
@@ -198,7 +203,7 @@
 
     .section-header {
       font-size: 0.94rem;
-      padding: 15px 2px;
+      padding: 12px 10px;
     }
 
     table {
@@ -233,11 +238,11 @@
 
 <div class="accordion" id="privacyAccordion">
 
-  <!-- Section 1: Expanded by default -->
+  <!-- Section 1: Collapsed by default -->
   <section class="section">
     <button class="section-header"
             type="button"
-            aria-expanded="true"
+            aria-expanded="false"
             aria-controls="section-1"
             id="header-1">
       <span>1. Introduction</span>
@@ -249,10 +254,11 @@
       </svg>
     </button>
 
-    <div class="section-content open"
+    <div class="section-content"
          id="section-1"
          role="region"
-         aria-labelledby="header-1">
+         aria-labelledby="header-1"
+         inert>
       <div class="section-inner">
         <div class="section-body">
           <p>RXZone ("the App") is an Android application that provides VPN connectivity and network proxy functionality. This Privacy Policy explains what information the App handles, which network connections it makes, and which third-party services may be contacted when you use it.</p>
