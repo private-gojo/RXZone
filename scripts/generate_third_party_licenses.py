@@ -115,6 +115,7 @@ def go_module_card(module: str, license_url: str, license_types: tuple[str, ...]
     anchors = {
         "Apache-2.0": "license-apache-2-0",
         "BSD-3-Clause": "license-bsd-3-clause",
+        "BSD-2-Clause": "built-on-license-bsd-2-clause",
         "MIT": "built-on-license-mit",
         "MPL-2.0": "built-on-license-mpl-2-0",
         "GPL-3.0-only": "built-on-license-gpl-3-0",
@@ -278,6 +279,7 @@ def main() -> None:
         "mpl-2.0": read_text("native/AndroidLibXrayLite/XRAY-LICENSE"),
         "mit": "\n".join(mit_notices) + "\n\nPermission is hereby granted" + mit_terms[1],
         "bsd-3-clause": read_text("native/hev-socks5-tunnel/third-part/lwip/LICENSE"),
+        "bsd-2-clause": read_text("native/AndroidLibXrayLite/GO-LICENSE-BSD-2-Clause"),
     }
 
     apache_text = license_texts.get("apache-2.0", "")
@@ -320,6 +322,7 @@ a{color:#087d55;text-decoration:underline;text-underline-offset:2px}.license-tex
         "mpl-2.0": "Full Mozilla Public License 2.0 (Xray-core)",
         "mit": "Full MIT License (HEV, HevTaskSystem, libyaml)",
         "bsd-3-clause": "Full BSD 3-Clause License (lwIP)",
+        "bsd-2-clause": "Full BSD 2-Clause License (Go modules)",
     }
     built_on_ids = {key: "built-on-license-" + slug(key) for key in built_on_text_titles}
     for key, title in built_on_text_titles.items():
