@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,10 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ToggleOff
-import androidx.compose.material.icons.filled.ToggleOn
-import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,8 +41,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -59,8 +59,6 @@ import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.ui.mobile.base.HelperBaseComponentActivity
 import dev.rxzone.one.util.Utils
 import kotlinx.coroutines.delay
-import java.net.InetSocketAddress
-import java.net.ServerSocket
 
 class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
@@ -155,40 +153,28 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         )
     }
 
-    private fun portAvailabilityError(ip: String, httpPort: Int, socksPort: Int): String? {
-        VpnHotspotSharingManager.validatePorts(httpPort, socksPort)?.let { return it }
-        val oldHttp = VpnHotspotSharingManager.httpPort()
-        val oldSocks = VpnHotspotSharingManager.socksPort()
-        listOf("HTTP" to httpPort, "SOCKS5" to socksPort).forEach { (label, port) ->
-            val alreadyOwned = sharingActive && (port == oldHttp || port == oldSocks)
-            if (!alreadyOwned) {
-                try {
-                    ServerSocket().use { socket ->
-                        socket.reuseAddress = false
-                        socket.bind(InetSocketAddress(ip, port))
-                    }
-                } catch (error: Exception) {
-                    return "$label port $port is unavailable: ${error.message ?: error.javaClass.simpleName}"
-                }
-            }
-        }
-        return null
-    }
-
     private fun savePorts(httpPort: Int, socksPort: Int, onComplete: (Boolean, String?) -> Unit) {
         val validation = VpnHotspotSharingManager.validatePorts(httpPort, socksPort)
         if (validation != null) {
             onComplete(false, validation)
             return
         }
-        val ip = hotspotIp ?: "0.0.0.0"
-        val collision = portAvailabilityError(ip, httpPort, socksPort)
-        if (collision != null) {
-            onComplete(false, collision)
-            return
-        }
         val oldHttp = VpnHotspotSharingManager.httpPort()
         val oldSocks = VpnHotspotSharingManager.socksPort()
+        val ip = hotspotIp
+        if (ip != null) {
+            val ignoredPorts = buildSet {
+                if (sharingActive && httpPort == oldHttp) add(oldHttp)
+                if (sharingActive && socksPort == oldSocks) add(oldSocks)
+            }
+            val collision = VpnHotspotSharingManager.validateBindings(
+                ip, httpPort, socksPort, ignoredPorts
+            )
+            if (collision != null) {
+                onComplete(false, collision)
+                return
+            }
+        }
         VpnHotspotSharingManager.savePorts(httpPort, socksPort)
         if (!sharingActive || (oldHttp == httpPort && oldSocks == socksPort)) {
             onComplete(true, getString(R.string.hotspot_ports_saved))
@@ -293,7 +279,7 @@ private fun VpnHotspotSharingScreen(
     onStartSharing: (Int, Int) -> Unit,
     onStopSharing: () -> Unit
 ) {
-    var expanded by rememberSaveable { mutableStateOf(true) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     var httpPort by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.httpPort().toString()) }
     var socksPort by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.socksPort().toString()) }
     var saveMessage by rememberSaveable { mutableStateOf("") }
@@ -323,14 +309,6 @@ private fun VpnHotspotSharingScreen(
                         Icon(Icons.Filled.ArrowBack, contentDescription = context.getString(R.string.action_back))
                     }
                 },
-                actions = {
-                    Icon(
-                        Icons.Filled.WifiTethering,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 16.dp)
-                    )
-                }
             )
         }
     ) { padding ->
@@ -340,24 +318,28 @@ private fun VpnHotspotSharingScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier.padding(14.dp).animateContentSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Hotspot Sharing", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            if (!expanded && sharingActive) {
-                                Text("Running", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                        IconButton(onClick = { expanded = !expanded }) {
-                            Icon(
-                                if (expanded) Icons.Filled.ToggleOn else Icons.Filled.ToggleOff,
-                                contentDescription = if (expanded) "Hide hotspot settings" else "Show hotspot settings",
-                                tint = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            Text(
+                                if (sharingActive) "Running" else "Stopped",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (sharingActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        Icon(
+                            painter = painterResource(R.drawable.ic_expand_more_24dp),
+                            contentDescription = if (expanded) "Hide hotspot settings" else "Show hotspot settings",
+                            tint = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(32.dp).rotate(if (expanded) 180f else 0f)
+                        )
                     }
                     if (expanded) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -385,7 +367,7 @@ private fun VpnHotspotSharingScreen(
                                     Text(hotspotIp ?: "Waiting for hotspot…", style = MaterialTheme.typography.bodyLarge)
                                 }
                                 IconButton(enabled = hotspotIp != null, onClick = { hotspotIp?.let(onCopy) }) {
-                                    Icon(Icons.Filled.ContentCopy, contentDescription = "Copy hotspot IP")
+                                    Icon(painterResource(R.drawable.ic_content_copy_24dp), contentDescription = "Copy hotspot IP")
                                 }
                             }
                         }
@@ -467,20 +449,19 @@ private fun VpnHotspotSharingScreen(
                         if (statusMessage.isNotBlank()) {
                             Text(statusMessage, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
                         }
+                        androidx.compose.material3.HorizontalDivider()
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Guide", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("1. Enable your phone’s Wi-Fi hotspot.", style = MaterialTheme.typography.bodySmall)
+                            Text("2. Wait until the hotspot is detected.", style = MaterialTheme.typography.bodySmall)
+                            Text("3. Start Hotshare.", style = MaterialTheme.typography.bodySmall)
+                            Text("4. Connect another device to your Wi-Fi hotspot.", style = MaterialTheme.typography.bodySmall)
+                            Text("5. Set the device proxy using the displayed IP address and port.", style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
 
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Guide", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text("1. Enable your phone’s Wi-Fi hotspot.", style = MaterialTheme.typography.bodySmall)
-                    Text("2. Wait until the hotspot is detected.", style = MaterialTheme.typography.bodySmall)
-                    Text("3. Start Hotshare.", style = MaterialTheme.typography.bodySmall)
-                    Text("4. Connect another device to your Wi-Fi hotspot.", style = MaterialTheme.typography.bodySmall)
-                    Text("5. Set the device proxy using the displayed IP address and port.", style = MaterialTheme.typography.bodySmall)
-                }
-            }
         }
     }
 }
