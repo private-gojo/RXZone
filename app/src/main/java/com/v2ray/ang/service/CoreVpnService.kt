@@ -22,6 +22,7 @@ import com.v2ray.ang.contracts.Tun2SocksControl
 import com.v2ray.ang.core.CoreServiceManager
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.MessageHelper
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.hotspot.HotspotAddressResolver
@@ -59,6 +60,8 @@ class CoreVpnService : VpnService(), ServiceControl {
                     LogUtil.i(AppConfig.TAG, "VPN hotspot interface changed; reloading proxy listeners")
                     if (!CoreServiceManager.reloadCoreForHotspotSharing()) {
                         VpnHotspotSharingManager.disable()
+                    } else {
+                        MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, currentIp.orEmpty())
                     }
                 }
             }
