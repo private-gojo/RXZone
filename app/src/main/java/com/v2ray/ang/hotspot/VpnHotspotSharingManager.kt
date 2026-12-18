@@ -100,10 +100,11 @@ object VpnHotspotSharingManager {
         MmkvManager.encodeSettings(PREF_HOTSPOT_IP, "")
     }
 
-    private fun isIpv4(value: String): Boolean =
-        runCatching {
-            val address = java.net.InetAddress.getByName(value) as? Inet4Address ?: return false
-            address.isSiteLocalAddress && !address.isLoopbackAddress &&
-                !address.isLinkLocalAddress && !address.isAnyLocalAddress
-        }.getOrDefault(false)
+    private fun isIpv4(value: String): Boolean {
+        val address = runCatching {
+            java.net.InetAddress.getByName(value) as? Inet4Address
+        }.getOrNull() ?: return false
+        return address.isSiteLocalAddress && !address.isLoopbackAddress &&
+            !address.isLinkLocalAddress && !address.isAnyLocalAddress
+    }
 }
