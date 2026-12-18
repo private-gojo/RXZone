@@ -328,16 +328,16 @@ private fun VpnHotspotSharingScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Hotspot Sharing", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(context.getString(R.string.hotspot_sharing_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (sharingActive) "Running" else "Stopped",
+                                context.getString(if (sharingActive) R.string.hotspot_sharing_running_status else R.string.hotspot_sharing_stopped_status),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (sharingActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Icon(
                             painter = painterResource(R.drawable.ic_expand_more_24dp),
-                            contentDescription = if (expanded) "Hide hotspot settings" else "Show hotspot settings",
+                            contentDescription = context.getString(if (expanded) R.string.hotspot_hide_settings else R.string.hotspot_show_settings),
                             tint = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(32.dp).rotate(if (expanded) 180f else 0f)
                         )
@@ -426,7 +426,7 @@ private fun VpnHotspotSharingScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Text("Hotshare Service", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                if (sharingActive) "Running" else "Stopped",
+                                context.getString(if (sharingActive) R.string.hotspot_sharing_running_status else R.string.hotspot_sharing_stopped_status),
                                 color = if (sharingActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelMedium
                             )
@@ -452,12 +452,12 @@ private fun VpnHotspotSharingScreen(
                         }
                         androidx.compose.material3.HorizontalDivider()
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Guide", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text("1. Enable your phone’s Wi-Fi hotspot.", style = MaterialTheme.typography.bodySmall)
-                            Text("2. Wait until the hotspot is detected.", style = MaterialTheme.typography.bodySmall)
-                            Text("3. Start Hotshare.", style = MaterialTheme.typography.bodySmall)
-                            Text("4. Connect another device to your Wi-Fi hotspot.", style = MaterialTheme.typography.bodySmall)
-                            Text("5. Set the device proxy using the displayed IP address and port.", style = MaterialTheme.typography.bodySmall)
+                            Text(context.getString(R.string.hotspot_guide_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(context.getString(R.string.hotspot_guide_step_1), style = MaterialTheme.typography.bodySmall)
+                            Text(context.getString(R.string.hotspot_guide_step_2), style = MaterialTheme.typography.bodySmall)
+                            Text(context.getString(R.string.hotspot_guide_step_3), style = MaterialTheme.typography.bodySmall)
+                            Text(context.getString(R.string.hotspot_guide_step_4), style = MaterialTheme.typography.bodySmall)
+                            Text(context.getString(R.string.hotspot_guide_step_5), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
