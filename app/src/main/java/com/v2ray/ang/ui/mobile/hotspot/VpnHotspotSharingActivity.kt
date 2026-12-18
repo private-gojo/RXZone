@@ -59,6 +59,8 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             when (intent?.getIntExtra("key", 0)) {
                 AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS ->
                     vpnConnected = SettingsManager.isVpnMode() && !SettingsManager.isRootMode()
+                AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED ->
+                    hotspotIp = intent?.getStringExtra("content")?.takeIf { it.isNotBlank() }
                 AppConfig.MSG_STATE_NOT_RUNNING,
                 AppConfig.MSG_STATE_STOP_SUCCESS -> {
                     vpnConnected = false
