@@ -609,7 +609,8 @@ object CoreConfigManager {
         includeVpnHotspotSharing: Boolean,
     ) {
         if (!includeVpnHotspotSharing || !SettingsManager.isVpnMode() || SettingsManager.isRootMode() || !VpnHotspotSharingManager.isEnabled()) return
-        val ip = VpnHotspotSharingManager.hotspotIp() ?: return
+        val ip = VpnHotspotSharingManager.hotspotIp()
+            ?: error("VPN hotspot sharing is enabled but hotspot IPv4 address is unavailable.")
         val httpPort = VpnHotspotSharingManager.httpPort()
         val socksPort = VpnHotspotSharingManager.socksPort()
         VpnHotspotSharingManager.validatePorts(httpPort, socksPort)?.let {
@@ -665,7 +666,8 @@ object CoreConfigManager {
         includeVpnHotspotSharing: Boolean,
     ) {
         if (!includeVpnHotspotSharing || !SettingsManager.isVpnMode() || SettingsManager.isRootMode() || !VpnHotspotSharingManager.isEnabled()) return
-        val ip = VpnHotspotSharingManager.hotspotIp() ?: return
+        val ip = VpnHotspotSharingManager.hotspotIp()
+            ?: error("VPN hotspot sharing is enabled but hotspot IPv4 address is unavailable.")
         val httpPort = VpnHotspotSharingManager.httpPort()
         val socksPort = VpnHotspotSharingManager.socksPort()
         VpnHotspotSharingManager.validatePorts(httpPort, socksPort)?.let {
