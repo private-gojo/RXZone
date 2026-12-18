@@ -34,7 +34,11 @@ object CoreConfigManager {
     /**
      * Build the runtime configuration for normal startup.
      */
-    fun getV2rayConfig(context: Context, guid: String): ConfigResult {
+    fun getV2rayConfig(
+        context: Context,
+        guid: String,
+        includeVpnHotspotSharing: Boolean = false,
+    ): ConfigResult {
         try {
             val configContext = CoreConfigContextBuilder.build(context, guid)
                 ?: return ConfigResult(
@@ -43,9 +47,9 @@ object CoreConfigManager {
                     errorMessage = "Failed to build config context"
                 )
             if (configContext.isCustom) {
-                return buildV2rayCustomConfig(configContext)
+                return buildV2rayCustomConfig(configContext, includeVpnHotspotSharing)
             }
-            return toConfigResult(configContext, buildUnifiedConfig(configContext))
+            return toConfigResult(configContext, buildUnifiedConfig(configContext, includeVpnHotspotSharing))
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
             return ConfigResult(
@@ -89,7 +93,10 @@ object CoreConfigManager {
     /**
      * Build configuration for custom profiles.
      */
-    private fun buildV2rayCustomConfig(configContext: CoreConfigContext): ConfigResult {
+    private fun buildV2rayCustomConfig(
+        configContext: CoreConfigContext,
+        includeVpnHotspotSharing: Boolean = false,
+    ): ConfigResult {
         val context = configContext.context
         val raw = MmkvManager.decodeServerRaw(configContext.guid)
             ?: return ConfigResult(
@@ -150,7 +157,7 @@ object CoreConfigManager {
         // check if tun inbound exists
         val inboundsJson = json.get("inbounds")?.takeIf { it.isJsonArray }?.asJsonArray
             ?: JsonArray().also { json.add("inbounds", it) }
-        applyVpnHotspotSharingToCustomConfig(json, inboundsJson)
+        applyVpnHotspotSharingToCustomConfig(json, inboundsJson, includeVpnHotspotSharing)
         val tunNotExists = inboundsJson.none { elem ->
             elem.isJsonObject && elem.asJsonObject.get("protocol")
                 ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
@@ -175,7 +182,10 @@ object CoreConfigManager {
      * The analyzed outbound plan is consumed in order and converted to concrete
      * outbounds before routing, DNS, and runtime extras are assembled.
      */
-    private fun buildUnifiedConfig(configContext: CoreConfigContext): V2rayConfig {
+    private fun buildUnifiedConfig(
+        configContext: CoreConfigContext,
+        includeVpnHotspotSharing: Boolean = false,
+    ): V2rayConfig {
         require(configContext.resolvedOutbounds.isNotEmpty()) { "resolvedOutbounds must not be empty for a non-CUSTOM context" }
         val primaryResolvedOutbound = configContext.resolvedOutbounds.first()
 
@@ -183,7 +193,7 @@ object CoreConfigManager {
         v2rayConfig.log.loglevel = MmkvManager.decodeSettingsString(AppConfig.PREF_LOGLEVEL) ?: "warning"
         v2rayConfig.remarks = primaryResolvedOutbound.entry.profile.remarks
 
-        configureInbounds(v2rayConfig)
+        configureInbounds(v2rayConfig, includeVpnHotspotSharing)
 
         if (v2rayConfig.outbounds.isNotEmpty()) {
             v2rayConfig.outbounds.removeAt(0)
@@ -210,7 +220,7 @@ object CoreConfigManager {
         configureFakeDns(v2rayConfig)
         configureDns(configContext, v2rayConfig, policyGroupBalancerTags)
         configureLocalDns(configContext, v2rayConfig)
-        configureVpnHotspotInboundRouting(v2rayConfig)
+        configureVpnHotspotInboundRouting(v2rayConfig, includeVpnHotspotSharing)
         configureRootModeDns(v2rayConfig)
 
         // (added by getDns / getCustomLocalDns) to use the balancer, then add
@@ -519,7 +529,10 @@ object CoreConfigManager {
     /**
      * Configure inbound listeners and related runtime options.
      */
-    private fun configureInbounds(v2rayConfig: V2rayConfig) {
+    private fun configureInbounds(
+        v2rayConfig: V2rayConfig,
+        includeVpnHotspotSharing: Boolean = false,
+    ) {
         val vpn = SettingsManager.isVpnMode()
         val useHev = SettingsManager.isUsingHevTun()
         val forcedByHev = vpn && useHev
@@ -587,14 +600,15 @@ object CoreConfigManager {
             inboundTun?.sniffing = inbound1.sniffing
         }
 
-        configureVpnHotspotInbounds(v2rayConfig, inbound1)
+        configureVpnHotspotInbounds(v2rayConfig, inbound1, includeVpnHotspotSharing)
     }
 
     private fun configureVpnHotspotInbounds(
         v2rayConfig: V2rayConfig,
         template: V2rayConfig.InboundBean,
+        includeVpnHotspotSharing: Boolean,
     ) {
-        if (!SettingsManager.isVpnMode() || SettingsManager.isRootMode() || !VpnHotspotSharingManager.isEnabled()) return
+        if (!includeVpnHotspotSharing || !SettingsManager.isVpnMode() || SettingsManager.isRootMode() || !VpnHotspotSharingManager.isEnabled()) return
         val ip = VpnHotspotSharingManager.hotspotIp() ?: return
         val httpPort = VpnHotspotSharingManager.httpPort()
         val socksPort = VpnHotspotSharingManager.socksPort()
@@ -631,8 +645,11 @@ object CoreConfigManager {
         v2rayConfig.inbounds.add(http)
     }
 
-    private fun configureVpnHotspotInboundRouting(v2rayConfig: V2rayConfig) {
-        if (!VpnHotspotSharingManager.isEnabled()) return
+    private fun configureVpnHotspotInboundRouting(
+        v2rayConfig: V2rayConfig,
+        includeVpnHotspotSharing: Boolean,
+    ) {
+        if (!includeVpnHotspotSharing || !VpnHotspotSharingManager.isEnabled()) return
         v2rayConfig.routing.rules.forEach { rule ->
             val tags = rule.inboundTag ?: return@forEach
             if ("socks" in tags) {
@@ -645,8 +662,9 @@ object CoreConfigManager {
     private fun applyVpnHotspotSharingToCustomConfig(
         json: JsonObject,
         inbounds: JsonArray,
+        includeVpnHotspotSharing: Boolean,
     ) {
-        if (!SettingsManager.isVpnMode() || SettingsManager.isRootMode() || !VpnHotspotSharingManager.isEnabled()) return
+        if (!includeVpnHotspotSharing || !SettingsManager.isVpnMode() || SettingsManager.isRootMode() || !VpnHotspotSharingManager.isEnabled()) return
         val ip = VpnHotspotSharingManager.hotspotIp() ?: return
         val httpPort = VpnHotspotSharingManager.httpPort()
         val socksPort = VpnHotspotSharingManager.socksPort()
