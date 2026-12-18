@@ -58,7 +58,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.getIntExtra("key", 0)) {
                 AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS ->
-                    vpnConnected = SettingsManager.isVpnMode()
+                    vpnConnected = SettingsManager.isVpnMode() && !SettingsManager.isRootMode()
                 AppConfig.MSG_STATE_NOT_RUNNING,
                 AppConfig.MSG_STATE_STOP_SUCCESS -> {
                     vpnConnected = false
@@ -120,7 +120,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     private fun startSharing(httpText: String, socksText: String) {
         statusMessage = ""
-        if (!vpnConnected || !SettingsManager.isVpnMode()) {
+        if (!vpnConnected || !SettingsManager.isVpnMode() || SettingsManager.isRootMode()) {
             statusMessage = getString(R.string.hotspot_vpn_required)
             return
         }
