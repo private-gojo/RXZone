@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import dev.rxzone.one.AppConfig
 import dev.rxzone.one.R
 import dev.rxzone.one.enums.PermissionType
@@ -59,15 +60,34 @@ import dev.rxzone.one.hotspot.HotspotAddressResolver
 import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.ui.mobile.base.HelperBaseComponentActivity
 import dev.rxzone.one.util.Utils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
+
+    private companion object {
+        const val WIFI_AP_STATE_DISABLED = 11
+    }
 
     private var vpnConnected by mutableStateOf(false)
     private var sharingActive by mutableStateOf(false)
     private var sharingBusy by mutableStateOf(false)
     private var hotspotIp by mutableStateOf<String?>(null)
     private var statusMessage by mutableStateOf("")
+    private var hotspotCardExpanded = false
+    private var hotspotPollJob: Job? = null
+    private var hotspotRefreshJob: Job? = null
+
+    private val hotspotStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val apDisabled = intent?.getIntExtra("wifi_state", -1) == WIFI_AP_STATE_DISABLED
+            scheduleHotspotRefresh(apDisabled)
+        }
+    }
 
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -101,6 +121,14 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             IntentFilter(AppConfig.BROADCAST_ACTION_ACTIVITY),
             Utils.receiverFlags()
         )
+        val hotspotFilter = IntentFilter().apply {
+            addAction("android.net.wifi.WIFI_AP_STATE_CHANGED")
+            addAction("android.net.conn.TETHER_STATE_CHANGED")
+        }
+        ContextCompat.registerReceiver(
+            this, hotspotStateReceiver, hotspotFilter, Utils.receiverFlags()
+        )
+        startHotspotPolling()
         MessageHelper.sendMsg2Service(this, AppConfig.MSG_REGISTER_CLIENT, "")
         sharingActive = VpnHotspotSharingManager.isEnabled()
     }
@@ -108,23 +136,57 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     override fun onResume() {
         super.onResume()
         vpnConnected = SettingsManager.isVpnMode() && !SettingsManager.isRootMode()
-        refreshHotspotState()
+        scheduleHotspotRefresh()
     }
 
     override fun onStop() {
+        hotspotPollJob?.cancel()
+        hotspotRefreshJob?.cancel()
+        runCatching { unregisterReceiver(hotspotStateReceiver) }
         MessageHelper.sendMsg2Service(this, AppConfig.MSG_UNREGISTER_CLIENT, "")
         runCatching { unregisterReceiver(serviceReceiver) }
         super.onStop()
     }
 
-    private fun refreshHotspotState() {
-        val detectedIp = HotspotAddressResolver.findHotspotIpv4()
+    private suspend fun refreshHotspotState() {
+        val detectedIp = withContext(Dispatchers.IO) {
+            HotspotAddressResolver.findHotspotIpv4()
+        }
         hotspotIp = detectedIp
         if (sharingActive && detectedIp != null && detectedIp != VpnHotspotSharingManager.hotspotIp()) {
             if (VpnHotspotSharingManager.updateHotspotIp(detectedIp)) {
                 MessageHelper.sendMsg2Service(this, AppConfig.MSG_STATE_RELOAD_CORE, "")
             }
         }
+    }
+
+    private fun scheduleHotspotRefresh(apDisabled: Boolean = false) {
+        hotspotRefreshJob?.cancel()
+        hotspotRefreshJob = lifecycleScope.launch {
+            repeat(9) { attempt ->
+                refreshHotspotState()
+                if (apDisabled) {
+                    hotspotIp = null
+                    return@launch
+                }
+                if (hotspotIp != null) return@launch
+                if (attempt < 8) delay(300)
+            }
+        }
+    }
+
+    private fun startHotspotPolling() {
+        if (hotspotPollJob?.isActive == true) return
+        hotspotPollJob = lifecycleScope.launch {
+            while (isActive) {
+                refreshHotspotState()
+                delay(if (hotspotCardExpanded) 500 else 1500)
+            }
+        }
+    }
+
+    private fun onHotspotCardExpandedChanged(expanded: Boolean) {
+        hotspotCardExpanded = expanded
     }
 
     private fun openHotspotSettings() {
@@ -147,7 +209,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             onBack = { finish() },
             onCopy = { Utils.setClipboard(this, it) },
             onOpenHotspotSettings = ::openHotspotSettings,
-            onRefreshHotspot = ::refreshHotspotState,
+            onCardExpandedChanged = ::onHotspotCardExpandedChanged,
             onSavePorts = ::savePorts,
             onStartSharing = ::startSharing,
             onStopSharing = ::stopSharing
@@ -275,7 +337,7 @@ private fun VpnHotspotSharingScreen(
     onBack: () -> Unit,
     onCopy: (String) -> Unit,
     onOpenHotspotSettings: () -> Unit,
-    onRefreshHotspot: () -> Unit,
+    onCardExpandedChanged: (Boolean) -> Unit,
     onSavePorts: (Int, Int, (Boolean, String?) -> Unit) -> Unit,
     onStartSharing: (Int, Int) -> Unit,
     onStopSharing: () -> Unit
@@ -293,13 +355,6 @@ private fun VpnHotspotSharingScreen(
         else -> VpnHotspotSharingManager.validatePorts(httpValue, socksValue)
     }
     val wifiEnabled = hotspotIp != null
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            onRefreshHotspot()
-            delay(1500)
-        }
-    }
 
     Scaffold(
         topBar = {
@@ -324,7 +379,10 @@ private fun VpnHotspotSharingScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            expanded = !expanded
+                            onCardExpandedChanged(expanded)
+                        },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
