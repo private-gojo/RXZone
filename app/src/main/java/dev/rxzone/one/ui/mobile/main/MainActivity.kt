@@ -23,6 +23,7 @@ import dev.rxzone.one.ui.mobile.AboutActivity
 import dev.rxzone.one.ui.mobile.BackupActivity
 import dev.rxzone.one.ui.mobile.CheckUpdateActivity
 import dev.rxzone.one.ui.mobile.LogcatActivity
+import dev.rxzone.one.ui.mobile.hotspot.VpnHotspotSharingActivity
 import dev.rxzone.one.ui.mobile.PerAppProxyActivity
 import dev.rxzone.one.ui.mobile.RoutingSettingActivity
 import dev.rxzone.one.ui.mobile.SettingsActivity
@@ -151,6 +152,7 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainDestination.Subscriptions -> Intent(this, SubSettingActivity::class.java)
             MainDestination.PerAppProxy -> Intent(this, PerAppProxyActivity::class.java)
             MainDestination.Routing -> Intent(this, RoutingSettingActivity::class.java)
+            MainDestination.VpnHotspotSharing -> Intent(this, VpnHotspotSharingActivity::class.java)
             MainDestination.UserAssets -> Intent(this, UserAssetActivity::class.java)
             MainDestination.Settings -> Intent(this, SettingsActivity::class.java)
             MainDestination.Logcat -> Intent(this, LogcatActivity::class.java)
