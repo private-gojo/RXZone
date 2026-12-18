@@ -57,7 +57,8 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.getIntExtra("key", 0)) {
-                AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS -> vpnConnected = true
+                AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS ->
+                    vpnConnected = SettingsManager.isVpnMode()
                 AppConfig.MSG_STATE_NOT_RUNNING,
                 AppConfig.MSG_STATE_STOP_SUCCESS,
                 AppConfig.MSG_STATE_START_FAILURE -> {
