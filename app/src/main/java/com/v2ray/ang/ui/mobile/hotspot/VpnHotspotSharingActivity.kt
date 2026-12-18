@@ -60,10 +60,15 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                 AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS ->
                     vpnConnected = SettingsManager.isVpnMode()
                 AppConfig.MSG_STATE_NOT_RUNNING,
-                AppConfig.MSG_STATE_STOP_SUCCESS,
+                AppConfig.MSG_STATE_STOP_SUCCESS -> {
+                    vpnConnected = false
+                    sharingActive = false
+                }
                 AppConfig.MSG_STATE_START_FAILURE -> {
                     vpnConnected = false
                     sharingActive = false
+                    statusMessage = intent.getStringExtra("content")
+                        ?: getString(R.string.hotspot_sharing_start_failed)
                 }
             }
         }
@@ -113,6 +118,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     }
 
     private fun startSharing(httpText: String, socksText: String) {
+        statusMessage = ""
         if (!vpnConnected || !SettingsManager.isVpnMode()) {
             statusMessage = getString(R.string.hotspot_vpn_required)
             return
@@ -149,7 +155,9 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                                 } else {
                                     VpnHotspotSharingManager.disable()
                                     sharingActive = false
-                                    statusMessage = getString(R.string.hotspot_sharing_start_failed)
+                                    if (statusMessage.isBlank()) {
+                                        statusMessage = getString(R.string.hotspot_sharing_start_failed)
+                                    }
                                 }
                             }
                         }
@@ -168,6 +176,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     }
 
     private fun stopSharing() {
+        statusMessage = ""
         VpnHotspotSharingManager.disable()
         if (!vpnConnected) {
             sharingActive = false
@@ -181,10 +190,10 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         ) { handled ->
             runOnUiThread {
                 sharingActive = false
-                statusMessage = if (handled) {
-                    getString(R.string.hotspot_sharing_stopped)
-                } else {
-                    getString(R.string.hotspot_sharing_stop_reload_failed)
+                if (handled) {
+                    statusMessage = getString(R.string.hotspot_sharing_stopped)
+                } else if (statusMessage.isBlank()) {
+                    statusMessage = getString(R.string.hotspot_sharing_stop_reload_failed)
                 }
             }
         }
