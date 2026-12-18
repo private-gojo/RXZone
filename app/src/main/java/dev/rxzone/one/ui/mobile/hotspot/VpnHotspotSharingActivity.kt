@@ -356,6 +356,10 @@ private fun VpnHotspotSharingScreen(
     }
     val wifiEnabled = hotspotIp != null
 
+    LaunchedEffect(expanded) {
+        onCardExpandedChanged(expanded)
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -379,10 +383,7 @@ private fun VpnHotspotSharingScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            expanded = !expanded
-                            onCardExpandedChanged(expanded)
-                        },
+                        modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
