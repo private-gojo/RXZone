@@ -23,6 +23,7 @@ import dev.rxzone.one.extension.isNotNullEmpty
 import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.NotificationManager
 import dev.rxzone.one.handler.SettingsManager
+import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.handler.SpeedtestManager
 import dev.rxzone.one.helper.MessageHelper
 import dev.rxzone.one.service.DialerNativeService
@@ -131,7 +132,7 @@ object CoreServiceManager {
         val config = MmkvManager.decodeServerConfig(guid) ?: error("Failed to decode server config")
 
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
-        val result = CoreConfigManager.getV2rayConfig(service, guid)
+        val result = CoreConfigManager.getV2rayConfig(service, guid, includeVpnHotspotSharing = true)
         LogUtil.d(AppConfig.TAG, result.content)
         if (!result.status) {
             error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
@@ -252,6 +253,10 @@ object CoreServiceManager {
      *
      * @return True if the core is running again.
      */
+    @Synchronized
+    internal fun reloadCoreForHotspotSharing(): Boolean = reloadCore()
+
+    @Synchronized
     private fun reloadCore(): Boolean {
         if (isReloading) return false
         val service = getService() ?: return false
@@ -497,6 +502,21 @@ object CoreServiceManager {
                 AppConfig.MSG_STATE_STOP -> {
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Stop service")
                     serviceControl.stopService()
+                }
+
+                AppConfig.MSG_STATE_RELOAD_CORE -> {
+                    val pendingResult = if (isOrderedBroadcast) goAsync() else null
+                    CoroutineScope(Dispatchers.IO).launch {
+                        try {
+                            val reloaded = reloadCoreForHotspotSharing()
+                            if (!reloaded) VpnHotspotSharingManager.disable()
+                            pendingResult?.setResultCode(
+                                if (reloaded) Activity.RESULT_OK else Activity.RESULT_CANCELED
+                            )
+                        } finally {
+                            pendingResult?.finish()
+                        }
+                    }
                 }
 
                 AppConfig.MSG_STATE_RESTART -> {
