@@ -303,7 +303,7 @@ private fun VpnHotspotSharingScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         trailingIcon = {
                             TextButton(
-                                enabled = hotspotIp != null,
+                                enabled = hotspotIp != null && httpValue != null && httpValue in VpnHotspotSharingManager.MIN_PORT..VpnHotspotSharingManager.MAX_PORT,
                                 onClick = { hotspotIp?.let { onCopy("$it:$httpPort") } }
                             ) { Text(context.getString(R.string.hotspot_copy_address)) }
                         }
@@ -327,7 +327,7 @@ private fun VpnHotspotSharingScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         trailingIcon = {
                             TextButton(
-                                enabled = hotspotIp != null,
+                                enabled = hotspotIp != null && socksValue != null && socksValue in VpnHotspotSharingManager.MIN_PORT..VpnHotspotSharingManager.MAX_PORT,
                                 onClick = { hotspotIp?.let { onCopy("$it:$socksPort") } }
                             ) { Text(context.getString(R.string.hotspot_copy_address)) }
                         }
