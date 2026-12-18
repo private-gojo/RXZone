@@ -3,6 +3,8 @@ package dev.rxzone.one.service
 import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Network
@@ -11,6 +13,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.StrictMode
+import androidx.core.content.ContextCompat
 import dev.rxzone.one.AppConfig
 import dev.rxzone.one.AppConfig.LOOPBACK
 import dev.rxzone.one.BuildConfig
@@ -21,11 +24,21 @@ import dev.rxzone.one.handler.AppLocaleManager
 import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.NotificationManager
 import dev.rxzone.one.handler.SettingsManager
+import dev.rxzone.one.helper.MessageHelper
+import dev.rxzone.one.hotspot.HotspotAddressResolver
+import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.root.RootLanSharing
 import dev.rxzone.one.util.LogUtil
 import dev.rxzone.one.util.Utils
 import java.lang.ref.SoftReference
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @SuppressLint("VpnServicePolicy")
 class CoreVpnService : VpnService(), ServiceControl {
@@ -33,6 +46,28 @@ class CoreVpnService : VpnService(), ServiceControl {
     private var isRunning = false
     private var tun2SocksService: Tun2SocksControl? = null
     private val isStartingLock = AtomicBoolean(false)
+    private val hotspotMonitorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var hotspotMonitorJob: Job? = null
+    private var hotspotReceiverRegistered = false
+    private val hotspotStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (!VpnHotspotSharingManager.isEnabled()) return
+            hotspotMonitorJob?.cancel()
+            hotspotMonitorJob = hotspotMonitorScope.launch {
+                delay(600L)
+                val currentIp = HotspotAddressResolver.findHotspotIpv4()
+                if (VpnHotspotSharingManager.updateHotspotIp(currentIp)) {
+                    LogUtil.i(AppConfig.TAG, "VPN hotspot interface changed; reloading proxy listeners")
+                    if (!CoreServiceManager.reloadCoreForHotspotSharing()) {
+                        VpnHotspotSharingManager.disable()
+                    } else {
+                        MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, currentIp.orEmpty())
+                    }
+                }
+            }
+        }
+    }
+
 
     override fun onCreate() {
         super.onCreate()
@@ -40,6 +75,95 @@ class CoreVpnService : VpnService(), ServiceControl {
         val policy = StrictMode.ThreadPolicy.Builder().permitAll().build()
         StrictMode.setThreadPolicy(policy)
         CoreServiceManager.serviceControl = SoftReference(this)
+        VpnHotspotSharingManager.disable()
+                    } else {
+                        MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, currentIp.orEmpty())
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service created")
+        val policy = StrictMode.ThreadPolicy.Builder().permitAll().build()
+        StrictMode.setThreadPolicy(policy)
+        CoreServiceManager.serviceControl = SoftReference(this)
+        VpnHotspotSharingManager.disable()
+        try {
+            val filter = IntentFilter().apply {
+                addAction("android.net.conn.TETHER_STATE_CHANGED")
+                addAction("android.net.wifi.WIFI_AP_STATE_CHANGED")
+            }
+            ContextCompat.registerReceiver(this, hotspotStateReceiver, filter, Utils.receiverFlags())
+            hotspotReceiverRegistered = true
+        } catch (e: Exception) {
+            LogUtil.w(AppConfig.TAG, "Failed to register hotspot state receiver", e)
+        }    }
+
+    override fun onRevoke() {
+        LogUtil.w(AppConfig.TAG, "StartCore-VPN: Permission revoked")
+        stopAllService()
+    }
+
+//    override fun onLowMemory() {
+//        stopV2Ray()
+//        super.onLowMemory()
+//    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service destroyed")
+
+        // Ensure VPN interface is properly closed when the service is destroyed without
+        // going through stopAllService() (e.g. when killed unexpectedly). isRunning is
+        // set to false at the start of stopAllService(), so this guard prevents a double-close.
+        if (isRunning) {
+            try {
+                if (::mInterface.isInitialized) {
+                    mInterface.close()
+                    LogUtil.i(AppConfig.TAG, "StartCore-VPN: VPN interface closed in onDestroy")
+                }
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to close interface in onDestroy", e)
+            }
+        }
+
+        unlockStart()
+        hotspotMonitorJob?.cancel()
+            hotspotMonitorJob = hotspotMonitorScope.launch {
+                delay(600L)
+                val currentIp = HotspotAddressResolver.findHotspotIpv4()
+                if (VpnHotspotSharingManager.updateHotspotIp(currentIp)) {
+                    LogUtil.i(AppConfig.TAG, "VPN hotspot interface changed; reloading proxy listeners")
+                    if (!CoreServiceManager.reloadCoreForHotspotSharing()) {
+                        VpnHotspotSharingManager.disable()
+                    } else {
+                        MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, currentIp.orEmpty())
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service created")
+        val policy = StrictMode.ThreadPolicy.Builder().permitAll().build()
+        StrictMode.setThreadPolicy(policy)
+        CoreServiceManager.serviceControl = SoftReference(this)
+        VpnHotspotSharingManager.disable()
+        try {
+            val filter = IntentFilter().apply {
+                addAction("android.net.conn.TETHER_STATE_CHANGED")
+                addAction("android.net.wifi.WIFI_AP_STATE_CHANGED")
+            }
+            ContextCompat.registerReceiver(this, hotspotStateReceiver, filter, Utils.receiverFlags())
+            hotspotReceiverRegistered = true
+        } catch (e: Exception) {
+            LogUtil.w(AppConfig.TAG, "Failed to register hotspot state receiver", e)
+        }
     }
 
     override fun onRevoke() {
@@ -71,6 +195,13 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
 
         unlockStart()
+        hotspotMonitorJob?.cancel()
+        hotspotMonitorScope.cancel()
+        if (hotspotReceiverRegistered) {
+            runCatching { unregisterReceiver(hotspotStateReceiver) }
+            hotspotReceiverRegistered = false
+        }
+        VpnHotspotSharingManager.disable()
         NotificationManager.cancelNotification()
     }
 
@@ -87,6 +218,9 @@ class CoreVpnService : VpnService(), ServiceControl {
             return START_NOT_STICKY
         }
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service command received, systemVpnStart=$isSystemVpnStart")
+        if (VpnHotspotSharingManager.isEnabled()) {
+            VpnHotspotSharingManager.updateHotspotIp(HotspotAddressResolver.findHotspotIpv4())
+        }
         if (!setupVpnService()) {
             unlockStart()
             // Stop service if setup fails to avoid infinite restart loops (START_STICKY)
@@ -329,6 +463,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         tun2SocksService = null
 
         RootLanSharing.stopClientSharing(this)
+        VpnHotspotSharingManager.disable()
 
         CoreServiceManager.stopCoreLoop()
 
