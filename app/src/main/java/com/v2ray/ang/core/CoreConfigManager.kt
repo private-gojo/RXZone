@@ -636,8 +636,8 @@ object CoreConfigManager {
         v2rayConfig.routing.rules.forEach { rule ->
             val tags = rule.inboundTag ?: return@forEach
             if ("socks" in tags) {
-                if (VpnHotspotSharingManager.TAG_SOCKS !in tags) tags.add(VpnHotspotSharingManager.TAG_SOCKS)
-                if (VpnHotspotSharingManager.TAG_HTTP !in tags) tags.add(VpnHotspotSharingManager.TAG_HTTP)
+                rule.inboundTag = (tags + VpnHotspotSharingManager.TAG_SOCKS +
+                    VpnHotspotSharingManager.TAG_HTTP).distinct()
             }
         }
     }
@@ -654,9 +654,13 @@ object CoreConfigManager {
             error("Invalid VPN hotspot proxy ports: $it")
         }
 
-        inbounds.removeAll { element ->
-            element.isJsonObject && element.asJsonObject.get("tag")?.asString in
+        for (index in inbounds.size() - 1 downTo 0) {
+            val element = inbounds[index]
+            if (element.isJsonObject && element.asJsonObject.get("tag")?.asString in
                 setOf(VpnHotspotSharingManager.TAG_HTTP, VpnHotspotSharingManager.TAG_SOCKS)
+            ) {
+                inbounds.remove(index)
+            }
         }
         val sniffing = JsonObject().apply {
             addProperty("enabled", true)
