@@ -122,39 +122,39 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             return
         }
 
-        val ip = HotspotAddressResolver.findHotspotIpv4()
-        if (ip == null) {
-            hotspotIp = null
-            statusMessage = getString(R.string.hotspot_enable_wifi_hotspot)
-            return
-        }
-        VpnHotspotSharingManager.validateBindings(ip, httpPort, socksPort)?.let {
-            statusMessage = it
-            return
-        }
-
         val enable = {
-            try {
-                VpnHotspotSharingManager.enable(ip, httpPort, socksPort)
-                MessageHelper.sendMsg2ServiceForResult(
-                    this,
-                    AppConfig.MSG_STATE_RELOAD_CORE,
-                    ""
-                ) { handled ->
-                    runOnUiThread {
-                        if (handled) {
-                            sharingActive = true
-                            hotspotIp = ip
-                            statusMessage = getString(R.string.hotspot_sharing_started)
-                        } else {
-                            VpnHotspotSharingManager.disable()
-                            sharingActive = false
-                            statusMessage = getString(R.string.hotspot_sharing_start_failed)
+            val ip = HotspotAddressResolver.findHotspotIpv4()
+            if (ip == null) {
+                hotspotIp = null
+                statusMessage = getString(R.string.hotspot_enable_wifi_hotspot)
+            } else {
+                VpnHotspotSharingManager.validateBindings(ip, httpPort, socksPort)?.let {
+                    statusMessage = it
+                    return@let
+                } ?: run {
+                    try {
+                        VpnHotspotSharingManager.enable(ip, httpPort, socksPort)
+                        MessageHelper.sendMsg2ServiceForResult(
+                            this,
+                            AppConfig.MSG_STATE_RELOAD_CORE,
+                            ""
+                        ) { handled ->
+                            runOnUiThread {
+                                if (handled) {
+                                    sharingActive = true
+                                    hotspotIp = ip
+                                    statusMessage = getString(R.string.hotspot_sharing_started)
+                                } else {
+                                    VpnHotspotSharingManager.disable()
+                                    sharingActive = false
+                                    statusMessage = getString(R.string.hotspot_sharing_start_failed)
+                                }
+                            }
                         }
+                    } catch (error: Exception) {
+                        statusMessage = error.message ?: getString(R.string.hotspot_sharing_start_failed)
                     }
                 }
-            } catch (error: Exception) {
-                statusMessage = error.message ?: getString(R.string.hotspot_sharing_start_failed)
             }
         }
 
