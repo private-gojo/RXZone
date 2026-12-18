@@ -594,7 +594,7 @@ object CoreConfigManager {
         v2rayConfig: V2rayConfig,
         template: V2rayConfig.InboundBean,
     ) {
-        if (!SettingsManager.isVpnMode() || !VpnHotspotSharingManager.isEnabled()) return
+        if (!SettingsManager.isVpnMode() || SettingsManager.isRootMode() || !VpnHotspotSharingManager.isEnabled()) return
         val ip = VpnHotspotSharingManager.hotspotIp() ?: return
         val httpPort = VpnHotspotSharingManager.httpPort()
         val socksPort = VpnHotspotSharingManager.socksPort()
