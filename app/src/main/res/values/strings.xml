@@ -33,6 +33,17 @@
     <string name="hotspot_stop_sharing">Stop Sharing</string>
     <string name="hotspot_sharing_busy">Applying...</string>
     <string name="hotspot_client_instructions">Connect the second device to this Wi-Fi hotspot, then set its proxy to the IP address above and the HTTP or SOCKS5 port.</string>
+    <string name="hotspot_sharing_running_status">Running</string>
+    <string name="hotspot_sharing_stopped_status">Stopped</string>
+    <string name="hotspot_sharing_title">Hotspot Sharing</string>
+    <string name="hotspot_hide_settings">Hide hotspot settings</string>
+    <string name="hotspot_show_settings">Show hotspot settings</string>
+    <string name="hotspot_guide_title">Guide</string>
+    <string name="hotspot_guide_step_1">1. Enable your phone’s Wi-Fi hotspot.</string>
+    <string name="hotspot_guide_step_2">2. Wait until the hotspot is detected.</string>
+    <string name="hotspot_guide_step_3">3. Start Hotshare.</string>
+    <string name="hotspot_guide_step_4">4. Connect another device to your Wi-Fi hotspot.</string>
+    <string name="hotspot_guide_step_5">5. Set the device proxy using the displayed IP address and port.</string>
 
     <!-- Notifications -->
     <string name="notification_channel_service">RXZone service</string>
