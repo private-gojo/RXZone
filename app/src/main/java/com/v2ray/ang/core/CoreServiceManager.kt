@@ -23,6 +23,7 @@ import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.hotspot.VpnHotspotSharingManager
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.service.DialerNativeService
@@ -506,6 +507,7 @@ object CoreServiceManager {
                     CoroutineScope(Dispatchers.IO).launch {
                         try {
                             val reloaded = reloadCoreForHotspotSharing()
+                            if (!reloaded) VpnHotspotSharingManager.disable()
                             pendingResult?.setResultCode(
                                 if (reloaded) Activity.RESULT_OK else Activity.RESULT_CANCELED
                             )
