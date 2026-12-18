@@ -252,6 +252,8 @@ object CoreServiceManager {
      *
      * @return True if the core is running again.
      */
+    internal fun reloadCoreForHotspotSharing(): Boolean = reloadCore()
+
     private fun reloadCore(): Boolean {
         if (isReloading) return false
         val service = getService() ?: return false
@@ -497,6 +499,20 @@ object CoreServiceManager {
                 AppConfig.MSG_STATE_STOP -> {
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Stop service")
                     serviceControl.stopService()
+                }
+
+                AppConfig.MSG_STATE_RELOAD_CORE -> {
+                    val pendingResult = if (isOrderedBroadcast) goAsync() else null
+                    CoroutineScope(Dispatchers.IO).launch {
+                        try {
+                            val reloaded = reloadCoreForHotspotSharing()
+                            pendingResult?.setResultCode(
+                                if (reloaded) Activity.RESULT_OK else Activity.RESULT_CANCELED
+                            )
+                        } finally {
+                            pendingResult?.finish()
+                        }
+                    }
                 }
 
                 AppConfig.MSG_STATE_RESTART -> {
