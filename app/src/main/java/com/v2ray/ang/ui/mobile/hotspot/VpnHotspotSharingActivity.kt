@@ -51,6 +51,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     private var vpnConnected by mutableStateOf(false)
     private var sharingActive by mutableStateOf(false)
+    private var sharingBusy by mutableStateOf(false)
     private var hotspotIp by mutableStateOf<String?>(null)
     private var statusMessage by mutableStateOf("")
 
@@ -65,10 +66,12 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                 AppConfig.MSG_STATE_STOP_SUCCESS -> {
                     vpnConnected = false
                     sharingActive = false
+                    sharingBusy = false
                 }
                 AppConfig.MSG_STATE_START_FAILURE -> {
                     vpnConnected = false
                     sharingActive = false
+                    sharingBusy = false
                     VpnHotspotSharingManager.disable()
                     statusMessage = intent?.getStringExtra("content")
                         ?: getString(R.string.hotspot_sharing_start_failed)
@@ -111,6 +114,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         VpnHotspotSharingScreen(
             vpnConnected = vpnConnected,
             sharingActive = sharingActive,
+            sharingBusy = sharingBusy,
             hotspotIp = hotspotIp,
             statusMessage = statusMessage,
             onBack = { finish() },
@@ -143,6 +147,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                 if (bindError != null) {
                     statusMessage = bindError
                 } else {
+                    sharingBusy = true
                     try {
                         VpnHotspotSharingManager.enable(ip, httpPort, socksPort)
                         MessageHelper.sendMsg2ServiceForResult(
@@ -151,6 +156,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                             ""
                         ) { handled ->
                             runOnUiThread {
+                                sharingBusy = false
                                 if (handled) {
                                     sharingActive = true
                                     hotspotIp = ip
@@ -165,6 +171,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                             }
                         }
                     } catch (error: Exception) {
+                        sharingBusy = false
                         statusMessage = error.message ?: getString(R.string.hotspot_sharing_start_failed)
                     }
                 }
@@ -180,9 +187,11 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     private fun stopSharing() {
         statusMessage = ""
+        sharingBusy = true
         VpnHotspotSharingManager.disable()
         if (!vpnConnected) {
             sharingActive = false
+            sharingBusy = false
             statusMessage = getString(R.string.hotspot_sharing_stopped)
             return
         }
@@ -193,6 +202,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         ) { handled ->
             runOnUiThread {
                 sharingActive = false
+                sharingBusy = false
                 if (handled) {
                     statusMessage = getString(R.string.hotspot_sharing_stopped)
                 } else if (statusMessage.isBlank()) {
@@ -208,6 +218,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 private fun VpnHotspotSharingScreen(
     vpnConnected: Boolean,
     sharingActive: Boolean,
+    sharingBusy: Boolean,
     hotspotIp: String?,
     statusMessage: String,
     onBack: () -> Unit,
@@ -286,7 +297,7 @@ private fun VpnHotspotSharingScreen(
                             ) VpnHotspotSharingManager.savePorts(h, s)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !sharingActive,
+                        enabled = !sharingActive && !sharingBusy,
                         singleLine = true,
                         label = { Text(context.getString(R.string.hotspot_port)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -333,7 +344,7 @@ private fun VpnHotspotSharingScreen(
 
             Button(
                 modifier = Modifier.fillMaxWidth(),
-                enabled = if (sharingActive) true else vpnConnected && hotspotIp != null && portError == null,
+                enabled = !sharingBusy && (sharingActive || vpnConnected && hotspotIp != null && portError == null),
                 onClick = {
                     if (sharingActive) onStopSharing()
                     else onStartSharing(httpPort, socksPort)
@@ -341,8 +352,11 @@ private fun VpnHotspotSharingScreen(
             ) {
                 Text(
                     context.getString(
-                        if (sharingActive) R.string.hotspot_stop_sharing
-                        else R.string.hotspot_start_sharing
+                        when {
+                            sharingBusy -> R.string.hotspot_sharing_busy
+                            sharingActive -> R.string.hotspot_stop_sharing
+                            else -> R.string.hotspot_start_sharing
+                        }
                     )
                 )
             }
