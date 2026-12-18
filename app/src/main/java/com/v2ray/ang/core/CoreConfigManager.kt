@@ -649,7 +649,7 @@ object CoreConfigManager {
         v2rayConfig: V2rayConfig,
         includeVpnHotspotSharing: Boolean,
     ) {
-        if (!includeVpnHotspotSharing || !VpnHotspotSharingManager.isEnabled()) return
+        if (!includeVpnHotspotSharing || !SettingsManager.isVpnMode() || SettingsManager.isRootMode() || !VpnHotspotSharingManager.isEnabled()) return
         v2rayConfig.routing.rules.forEach { rule ->
             val tags = rule.inboundTag ?: return@forEach
             if ("socks" in tags) {
