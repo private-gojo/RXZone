@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -215,7 +214,7 @@ private fun VpnHotspotSharingScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource = context.getString(R.string.title_vpn_hotspot_sharing)) },
+                title = { Text(text = context.getString(R.string.title_vpn_hotspot_sharing)) },
                 navigationIcon = {
                     TextButton(onClick = onBack) { Text(context.getString(R.string.action_back)) }
                 }
