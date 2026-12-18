@@ -57,7 +57,9 @@ class CoreVpnService : VpnService(), ServiceControl {
                 val currentIp = HotspotAddressResolver.findHotspotIpv4()
                 if (VpnHotspotSharingManager.updateHotspotIp(currentIp)) {
                     LogUtil.i(AppConfig.TAG, "VPN hotspot interface changed; reloading proxy listeners")
-                    CoreServiceManager.reloadCoreForHotspotSharing()
+                    if (!CoreServiceManager.reloadCoreForHotspotSharing()) {
+                        VpnHotspotSharingManager.disable()
+                    }
                 }
             }
         }
