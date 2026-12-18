@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -181,13 +182,11 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             onComplete(false, validation)
             return
         }
-        val ip = hotspotIp
-        if (ip != null) {
-            val collision = portAvailabilityError(ip, httpPort, socksPort)
-            if (collision != null) {
-                onComplete(false, collision)
-                return
-            }
+        val ip = hotspotIp ?: "0.0.0.0"
+        val collision = portAvailabilityError(ip, httpPort, socksPort)
+        if (collision != null) {
+            onComplete(false, collision)
+            return
         }
         val oldHttp = VpnHotspotSharingManager.httpPort()
         val oldSocks = VpnHotspotSharingManager.socksPort()
