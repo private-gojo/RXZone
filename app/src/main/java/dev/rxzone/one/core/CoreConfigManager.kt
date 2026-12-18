@@ -599,6 +599,8 @@ object CoreConfigManager {
             inboundTun?.settings?.mtu = SettingsManager.getVpnMtu()
             inboundTun?.sniffing = inbound1.sniffing
         }
+
+        configureVpnHotspotInbounds(v2rayConfig, inbound1, includeVpnHotspotSharing)
     }
 
     private fun configureVpnHotspotInbounds(
