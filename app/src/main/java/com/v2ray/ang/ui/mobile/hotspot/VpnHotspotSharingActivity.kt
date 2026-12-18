@@ -129,10 +129,10 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                 hotspotIp = null
                 statusMessage = getString(R.string.hotspot_enable_wifi_hotspot)
             } else {
-                VpnHotspotSharingManager.validateBindings(ip, httpPort, socksPort)?.let {
-                    statusMessage = it
-                    return@let
-                } ?: run {
+                val bindError = VpnHotspotSharingManager.validateBindings(ip, httpPort, socksPort)
+                if (bindError != null) {
+                    statusMessage = bindError
+                } else {
                     try {
                         VpnHotspotSharingManager.enable(ip, httpPort, socksPort)
                         MessageHelper.sendMsg2ServiceForResult(
