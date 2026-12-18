@@ -69,6 +69,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         val policy = StrictMode.ThreadPolicy.Builder().permitAll().build()
         StrictMode.setThreadPolicy(policy)
         CoreServiceManager.serviceControl = SoftReference(this)
+        VpnHotspotSharingManager.disable()
         try {
             val filter = IntentFilter().apply {
                 addAction("android.net.conn.TETHER_STATE_CHANGED")
