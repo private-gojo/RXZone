@@ -253,8 +253,10 @@ object CoreServiceManager {
      *
      * @return True if the core is running again.
      */
+    @Synchronized
     internal fun reloadCoreForHotspotSharing(): Boolean = reloadCore()
 
+    @Synchronized
     private fun reloadCore(): Boolean {
         if (isReloading) return false
         val service = getService() ?: return false
