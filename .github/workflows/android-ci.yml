@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - identity/rxzone-package
+      - develop
   pull_request:
     branches:
       - identity/rxzone-package
+      - develop
   workflow_dispatch:
 
 permissions:
