@@ -56,14 +56,21 @@ object VpnHotspotSharingManager {
      * Verifies that each listener can bind to the selected hotspot address.
      * The actual Xray bind remains authoritative; this catches common collisions early.
      */
-    fun validateBindings(ip: String, httpPort: Int, socksPort: Int): String? {
+    fun validateBindings(
+        ip: String,
+        httpPort: Int,
+        socksPort: Int,
+        ignoredPorts: Set<Int> = emptySet(),
+    ): String? {
         validatePorts(httpPort, socksPort)?.let { return it }
         if (!isIpv4(ip)) return "Hotspot IPv4 address is unavailable."
 
         listOf("HTTP" to httpPort, "SOCKS5" to socksPort).forEach { (name, port) ->
+            if (port in ignoredPorts) return@forEach
             try {
                 ServerSocket().use { socket ->
-                    socket.reuseAddress = false
+                    // Match the address-reuse behavior used by Go-based core listeners.
+                    socket.reuseAddress = true
                     socket.bind(InetSocketAddress(ip, port))
                 }
             } catch (error: Exception) {
