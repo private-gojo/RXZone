@@ -24,6 +24,8 @@
     <string name="hotspot_copy_address">Copy address</string>
     <string name="hotspot_invalid_ports">Use different ports from 1024 to 65535.</string>
     <string name="hotspot_sharing_started">VPN hotspot sharing started.</string>
+    <string name="hotspot_ports_saved">Proxy ports saved.</string>
+    <string name="hotspot_ports_save_failed">Could not apply the new ports. Previous settings were restored.</string>
     <string name="hotspot_sharing_start_failed">Could not start sharing. Check the VPN connection and ports.</string>
     <string name="hotspot_sharing_stopped">VPN hotspot sharing stopped.</string>
     <string name="hotspot_sharing_stop_reload_failed">Sharing stopped, but the core did not confirm its reload.</string>
