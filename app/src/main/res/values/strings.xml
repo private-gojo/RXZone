@@ -29,6 +29,7 @@
     <string name="hotspot_sharing_stop_reload_failed">Sharing stopped, but the core did not confirm its reload.</string>
     <string name="hotspot_start_sharing">Start Sharing</string>
     <string name="hotspot_stop_sharing">Stop Sharing</string>
+    <string name="hotspot_sharing_busy">Applying...</string>
     <string name="hotspot_client_instructions">Connect the second device to this Wi-Fi hotspot, then set its proxy to the IP address above and the HTTP or SOCKS5 port.</string>
 
     <!-- Notifications -->
