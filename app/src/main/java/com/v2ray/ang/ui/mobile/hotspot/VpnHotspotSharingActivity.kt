@@ -321,7 +321,7 @@ private fun VpnHotspotSharingScreen(
                             ) VpnHotspotSharingManager.savePorts(h, s)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !sharingActive,
+                        enabled = !sharingActive && !sharingBusy,
                         singleLine = true,
                         label = { Text(context.getString(R.string.hotspot_port)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
