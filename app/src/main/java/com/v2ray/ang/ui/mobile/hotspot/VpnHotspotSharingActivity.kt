@@ -67,7 +67,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                 AppConfig.MSG_STATE_START_FAILURE -> {
                     vpnConnected = false
                     sharingActive = false
-                    statusMessage = intent.getStringExtra("content")
+                    statusMessage = intent?.getStringExtra("content")
                         ?: getString(R.string.hotspot_sharing_start_failed)
                 }
             }
