@@ -696,7 +696,7 @@ object CoreConfigManager {
             add("settings", JsonObject().apply {
                 addProperty("auth", "noauth")
                 addProperty("udp", true)
-                addProperty("userLevel", 8)
+                addProperty("userLevel", 0)
             })
             add("sniffing", sniffing.deepCopy())
         })
@@ -705,7 +705,7 @@ object CoreConfigManager {
             addProperty("port", httpPort)
             addProperty("listen", ip)
             addProperty("protocol", "http")
-            add("settings", JsonObject().apply { addProperty("userLevel", 8) })
+            add("settings", JsonObject().apply { addProperty("userLevel", 0) })
             add("sniffing", sniffing.deepCopy())
         })
 
