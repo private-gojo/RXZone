@@ -1,6 +1,5 @@
 package com.v2ray.ang.hotspot
 
-import com.v2ray.ang.AppConfig
 import com.v2ray.ang.handler.MmkvManager
 import java.net.Inet4Address
 import java.net.InetSocketAddress
@@ -102,5 +101,9 @@ object VpnHotspotSharingManager {
     }
 
     private fun isIpv4(value: String): Boolean =
-        runCatching { java.net.InetAddress.getByName(value) is Inet4Address }.getOrDefault(false)
+        runCatching {
+            val address = java.net.InetAddress.getByName(value) as? Inet4Address ?: return false
+            address.isSiteLocalAddress && !address.isLoopbackAddress &&
+                !address.isLinkLocalAddress && !address.isAnyLocalAddress
+        }.getOrDefault(false)
 }
