@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RXZone Privacy Policy</title>
+
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1b1f24;
+    --muted: #59636e;
+    --line: #d8dee4;
+    --accent: #1f6feb;
+    --surface: #f6f8fa;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1318;
+      --fg: #e6edf3;
+      --muted: #9aa4af;
+      --line: #2a313a;
+      --accent: #58a6ff;
+      --surface: #171d24;
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.65 system-ui, -apple-system, "Segoe UI",
+          Roboto, sans-serif;
+  }
+
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 28px 18px 64px;
+  }
+
+  h1 {
+    font-size: 1.75rem;
+    line-height: 1.3;
+    margin: 0 0 4px;
+  }
+
+  .meta {
+    color: var(--muted);
+    margin: 0 0 24px;
+    font-size: 0.9rem;
+  }
+
+  p {
+    margin: 10px 0;
+  }
+
+  ul {
+    padding-left: 1.2rem;
+  }
+
+  li {
+    margin: 4px 0;
+  }
+
+  code {
+    font: 0.9em ui-monospace, Menlo, Consolas, monospace;
+    background: rgba(127,127,127,.15);
+    padding: 1px 5px;
+    border-radius: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  /* Accordion */
+
+  .accordion {
+    display: grid;
+    gap: 6px;
+  }
+
+  .section {
+    display: grid;
+    gap: 6px;
+  }
+
+  .section-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--fg);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .section-header:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 9px;
+  }
+
+  .chevron {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+    transition: transform 0.25s ease;
+  }
+
+  .section-header[aria-expanded="true"] .chevron {
+    transform: rotate(90deg);
+    color: var(--accent);
+  }
+
+  .section-content {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.3s ease;
+  }
+
+  .section-content.open {
+    grid-template-rows: 1fr;
+  }
+
+  .section-inner {
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--bg);
+  }
+
+  .section-body {
+    padding: 8px;
+    color: var(--fg);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .section-body p {
+    margin: 8px 0;
+  }
+
+  /* Section 3 service sub-cards */
+
+  .service-list {
+    display: grid;
+    gap: 5px;
+    margin: 14px 0;
+  }
+
+  .service-card {
+    padding: 7px 8px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--surface);
+  }
+
+  .service-card h3 {
+    margin: 0 0 5px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .service-card dl {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .service-card dt {
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .03em;
+  }
+
+  .service-card dd {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  /* Responsive table */
+
+  .tablewrap {
+    width: 100%;
+    overflow: hidden;
+    margin: 14px 0;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 0.82rem;
+  }
+
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 9px 8px;
+    border: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+
+  th:nth-child(1),
+  td:nth-child(1) {
+    width: 36%;
+  }
+
+  th:nth-child(2),
+  td:nth-child(2) {
+    width: 32%;
+  }
+
+  th:nth-child(3),
+  td:nth-child(3) {
+    width: 32%;
+  }
+
+  @media (max-width: 480px) {
+    main {
+      padding: 22px 14px 48px;
+    }
+
+    h1 {
+      font-size: 1.55rem;
+    }
+
+    table {
+      font-size: 0.76rem;
+      line-height: 1.45;
+    }
+
+    th, td {
+      padding: 7px 5px;
+    }
+
+    code {
+      font-size: 0.88em;
+      padding: 1px 2px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chevron,
+    .section-content {
+      transition: none;
+    }
+  }
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>RXZone Privacy Policy</h1>
+<p class="meta">Effective date: December 17, 2026 &middot; Last updated: December 18, 2026</p>
+
+<div class="accordion" id="privacyAccordion">
+
+  <!-- Section 1: Collapsed by default -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-1"
+            id="header-1">
+      <span>1. Introduction</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-1"
+         role="region"
+         aria-labelledby="header-1"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <p>RXZone ("the App") is an Android application that provides VPN connectivity and network proxy functionality. This Privacy Policy explains what information the App handles, which network connections it makes, and which third-party services may be contacted when you use it.</p>
+
+          <p>RXZone works primarily on your device. It does not require an RXZone account, sign-up, or any personal information to use its core features. The App contains no advertising, analytics, or crash-reporting services.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2 -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-2"
+            id="header-2">
+      <span>2. Information the App Handles</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-2"
+         role="region"
+         aria-labelledby="header-2"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <p>The App stores the following on your device only, in order to function:</p>
+          <ul>
+            <li>VPN and proxy profiles you add, including server addresses and credentials you enter.</li>
+            <li>Subscription URLs and the configurations downloaded from them.</li>
+            <li>Routing rules, DNS settings, and other preferences.</li>
+            <li>Connection status, latency test results, and diagnostic logs.</li>
+          </ul>
+          <p>RXZone does not transmit this information to the developers.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3 -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-3"
+            id="header-3">
+      <span>3. Network Connections and Third-Party Services</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-3"
+         role="region"
+         aria-labelledby="header-3"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <p>Besides the servers you configure, the App may connect to the following services. Where noted, the address can be changed in the App's settings.</p>
+
+          <div class="service-list">
+            <article class="service-card">
+              <h3>Current connection information (public IP and location lookup)</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd><code>api.ip.sb</code> (changeable in Settings)</dd></div>
+                <div><dt>WHEN</dt><dd>When you use the connection info feature</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Real-delay (latency) test</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd><code>www.gstatic.com</code> / <code>www.google.com</code> (changeable in Settings)</dd></div>
+                <div><dt>WHEN</dt><dd>When you run a latency test</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Remote DNS</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>Cloudflare DNS over HTTPS (<code>cloudflare-dns.com</code>, <code>1.1.1.1</code>) (changeable in Settings)</dd></div>
+                <div><dt>WHEN</dt><dd>While connected, depending on your DNS settings</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Update check</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>GitHub (<code>api.github.com</code>)</dd></div>
+                <div><dt>WHEN</dt><dd>When you check for updates</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Per-app proxy package list</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>GitHub (<code>raw.githubusercontent.com</code>)</dd></div>
+                <div><dt>WHEN</dt><dd>When you use the per-app proxy list download</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Geo data files (routing rules)</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>GitHub (<code>github.com</code>, <code>raw.githubusercontent.com</code>), or URLs you provide</dd></div>
+                <div><dt>WHEN</dt><dd>When you download or update geo files</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>DNS for direct traffic</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>AliDNS (<code>223.5.5.5</code>) (changeable in Settings)</dd></div>
+                <div><dt>WHEN</dt><dd>While connected, depending on your routing and DNS settings</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Backup and restore (optional)</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>A WebDAV server you provide</dd></div>
+                <div><dt>WHEN</dt><dd>Only if you configure it</dd></div>
+              </dl>
+            </article>
+            <article class="service-card">
+              <h3>Subscription updates</h3>
+              <dl>
+                <div><dt>DEFAULT SERVICE</dt><dd>The URLs you provide</dd></div>
+                <div><dt>WHEN</dt><dd>When you update subscriptions</dd></div>
+              </dl>
+            </article>
+          </div>
+
+          <p>These services may receive technical information that is part of any network request, such as your IP address, timestamps, and request metadata. They operate under their own privacy policies, and RXZone does not control their data collection or retention.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4 -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-4"
+            id="header-4">
+      <span>4. VPN Connections and Your Servers</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-4"
+         role="region"
+         aria-labelledby="header-4"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <p>When you connect, your traffic is handled according to the profile you selected. RXZone does not provide, operate, or preload any VPN servers or subscriptions. The operators of the servers or subscription providers you choose can see connection information, including your IP address and traffic metadata, according to their own policies. You are responsible for choosing servers you trust.</p>
+
+          <p>The App may use third-party network services and transport protocols as configured by the user. Such services may process connection-related information according to their respective privacy policies and terms.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5 -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-5"
+            id="header-5">
+      <span>5. Permissions</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-5"
+         role="region"
+         aria-labelledby="header-5"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <ul>
+            <li><strong>VPN service:</strong> required to create the VPN tunnel.</li>
+            <li><strong>Internet and network state:</strong> required to connect and to monitor connectivity.</li>
+            <li><strong>Local network access:</strong> used for local proxy and LAN-related functions.</li>
+            <li><strong>Camera:</strong> used only to scan QR codes for importing profiles. No images are stored or uploaded.</li>
+            <li><strong>Installed apps list:</strong> used only to show the app picker for per-app proxy. The list is not transmitted.</li>
+            <li><strong>Notifications and foreground service:</strong> used to show connection status.</li>
+            <li><strong>Start at boot:</strong> used to restore the connection or service state after restart, if enabled.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 6 -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-6"
+            id="header-6">
+      <span>6. Local Proxy Sharing</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-6"
+         role="region"
+         aria-labelledby="header-6"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <p>The App includes an optional setting that allows other devices on your local network to connect to its local proxy. It is controlled by you. Enable it only on networks you trust.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 7 -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-7"
+            id="header-7">
+      <span>7. Logs</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-7"
+         role="region"
+         aria-labelledby="header-7"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <p>The App may keep diagnostic logs on your device to help identify connection problems. Logs may contain technical details such as server addresses. Review logs before sharing them with anyone. Logs are not uploaded by the App.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 8 -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-8"
+            id="header-8">
+      <span>8. Information Sharing</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-8"
+         role="region"
+         aria-labelledby="header-8"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <p>RXZone does not sell personal information and does not run a central database of user data. Information leaves your device only through the connections described in sections 3 and 4, or when you choose to export or share it yourself.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 9 -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-9"
+            id="header-9">
+      <span>9. Retention and Deletion</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-9"
+         role="region"
+         aria-labelledby="header-9"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <p>Data stored by the App remains on your device until you change or delete it, clear the App's storage, or uninstall the App. Data held by third-party services or your server operators is subject to their own retention policies.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 10 -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-10"
+            id="header-10">
+      <span>10. Security</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-10"
+         role="region"
+         aria-labelledby="header-10"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <p>RXZone relies on Android platform security and the supported networking technologies it includes. No application or network transmission method can guarantee absolute security. Keep the App and your device updated and use trusted servers.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 11 -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-11"
+            id="header-11">
+      <span>11. Children's Privacy</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-11"
+         role="region"
+         aria-labelledby="header-11"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <p>RXZone is not directed at children and does not knowingly collect personal information from anyone.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 12 -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-12"
+            id="header-12">
+      <span>12. Changes to This Policy</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-12"
+         role="region"
+         aria-labelledby="header-12"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <p>This policy may be updated when the App's functionality or data handling changes. The current version is always available at this page, and the effective date above will be updated.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 13 -->
+  <section class="section">
+    <button class="section-header"
+            type="button"
+            aria-expanded="false"
+            aria-controls="section-13"
+            id="header-13">
+      <span>13. Developer</span>
+      <svg class="chevron" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+
+    <div class="section-content"
+         id="section-13"
+         role="region"
+         aria-labelledby="header-13"
+         inert>
+      <div class="section-inner">
+        <div class="section-body">
+          <p>RXZone is developed and maintained by an independent developer. For questions, concerns, or inquiries regarding the App or this Privacy Policy, users may contact the developer through available communication channels.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const accordion = document.getElementById("privacyAccordion");
+  const headers = accordion.querySelectorAll(".section-header");
+
+  headers.forEach(function (header) {
+    header.addEventListener("click", function () {
+      const isExpanded =
+        header.getAttribute("aria-expanded") === "true";
+
+      headers.forEach(function (item) {
+        const panelId = item.getAttribute("aria-controls");
+        const panel = document.getElementById(panelId);
+
+        item.setAttribute("aria-expanded", "false");
+        panel.classList.remove("open");
+        panel.setAttribute("inert", "");
+      });
+
+      if (!isExpanded) {
+        const panelId = header.getAttribute("aria-controls");
+        const panel = document.getElementById(panelId);
+
+        header.setAttribute("aria-expanded", "true");
+        panel.classList.add("open");
+        panel.removeAttribute("inert");
+      }
+    });
+  });
+})();
+</script>
+
+</body>
+</html>
