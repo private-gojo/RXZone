@@ -11,7 +11,7 @@ import java.net.NetworkInterface
  * interfaces with an ordinary DHCP client address.
  */
 object HotspotAddressResolver {
-    private data class Candidate(val address: String, val priority: Int, val interfaceName: String)
+    private data class Candidate(val address: String, val priority: Int)
 
     fun findHotspotIpv4(): String? {
         val candidates = mutableListOf<Candidate>()
@@ -43,11 +43,19 @@ object HotspotAddressResolver {
 
                     val host = address.hostAddress ?: continue
                     val gatewayLike = host.substringAfterLast('.').toIntOrNull() == 1
-                    val priority = interfacePriority * 10 + if (gatewayLike) 5 else 0
-                    // wlan0 is also commonly the Wi-Fi client interface. Accept it only
-                    // when it has the usual SoftAP gateway address.
-                    if (name == "wlan0" && !gatewayLike) continue
-                    candidates += Candidate(host, priority, name)
+                    // Prefer an AP gateway address over an ordinary Wi-Fi client
+                    // address when the device uses concurrent Wi-Fi and hotspot interfaces.
+                    val priority = when {
+                        name.startsWith("softap") || name.startsWith("ap") || name.startsWith("swlan") ->
+                            100 + if (gatewayLike) 10 else 0
+                        name.matches(Regex("wlan[1-9][0-9]*")) ->
+                            if (gatewayLike) 90 else 60
+                        name == "wlan0" ->
+                            if (gatewayLike) 80 else 0
+                        else -> 0
+                    }
+                    if (priority == 0) continue
+                    candidates += Candidate(host, priority)
                 }
             }
         } catch (error: Exception) {
