@@ -137,6 +137,9 @@
         <activity
             android:name=".ui.mobile.SettingsActivity"
             android:exported="false" />
+        <activity
+            android:name=".ui.mobile.hotspot.VpnHotspotSharingActivity"
+            android:exported="false" />
 
         <activity
             android:name=".ui.tv.settings.TvSettingsActivity"
