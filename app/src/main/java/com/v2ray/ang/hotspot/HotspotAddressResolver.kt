@@ -7,8 +7,8 @@ import java.net.NetworkInterface
 
 /**
  * Best-effort SoftAP IPv4 discovery for Android versions where the public tethering
- * interface callback is unavailable. Never falls back to cellular, VPN, or Wi-Fi client
- * interfaces with an ordinary DHCP client address.
+ * interface callback is unavailable. It prioritizes AP-named interfaces and common
+ * hotspot gateway addresses because OEM interface naming varies.
  */
 object HotspotAddressResolver {
     private data class Candidate(val address: String, val priority: Int)
