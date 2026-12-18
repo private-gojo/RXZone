@@ -344,7 +344,7 @@ private fun VpnHotspotSharingScreen(
 
             Button(
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !sharingBusy && (sharingActive || vpnConnected && hotspotIp != null && portError == null),
+                enabled = !sharingBusy && (sharingActive || vpnConnected && portError == null),
                 onClick = {
                     if (sharingActive) onStopSharing()
                     else onStartSharing(httpPort, socksPort)
