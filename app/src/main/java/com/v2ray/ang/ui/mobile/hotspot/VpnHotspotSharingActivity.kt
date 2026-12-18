@@ -40,7 +40,7 @@ import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.enums.PermissionType
-import com.v2ray.ang.handler.MessageHelper
+import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.hotspot.HotspotAddressResolver
 import com.v2ray.ang.hotspot.VpnHotspotSharingManager
