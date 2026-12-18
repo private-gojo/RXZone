@@ -18,6 +18,7 @@ import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.hotspot.VpnHotspotSharingManager
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
@@ -149,6 +150,7 @@ object CoreConfigManager {
         // check if tun inbound exists
         val inboundsJson = json.get("inbounds")?.takeIf { it.isJsonArray }?.asJsonArray
             ?: JsonArray().also { json.add("inbounds", it) }
+        applyVpnHotspotSharingToCustomConfig(json, inboundsJson)
         val tunNotExists = inboundsJson.none { elem ->
             elem.isJsonObject && elem.asJsonObject.get("protocol")
                 ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
@@ -208,6 +210,7 @@ object CoreConfigManager {
         configureFakeDns(v2rayConfig)
         configureDns(configContext, v2rayConfig, policyGroupBalancerTags)
         configureLocalDns(configContext, v2rayConfig)
+        configureVpnHotspotInboundRouting(v2rayConfig)
         configureRootModeDns(v2rayConfig)
 
         // (added by getDns / getCustomLocalDns) to use the balancer, then add
@@ -582,6 +585,119 @@ object CoreConfigManager {
             val inboundTun = v2rayConfig.inbounds.firstOrNull { e -> e.tag == "tun" }
             inboundTun?.settings?.mtu = SettingsManager.getVpnMtu()
             inboundTun?.sniffing = inbound1.sniffing
+        }
+
+        configureVpnHotspotInbounds(v2rayConfig, inbound1)
+    }
+
+    private fun configureVpnHotspotInbounds(
+        v2rayConfig: V2rayConfig,
+        template: V2rayConfig.InboundBean,
+    ) {
+        if (!SettingsManager.isVpnMode() || !VpnHotspotSharingManager.isEnabled()) return
+        val ip = VpnHotspotSharingManager.hotspotIp() ?: return
+        val httpPort = VpnHotspotSharingManager.httpPort()
+        val socksPort = VpnHotspotSharingManager.socksPort()
+        VpnHotspotSharingManager.validatePorts(httpPort, socksPort)?.let {
+            error("Invalid VPN hotspot proxy ports: $it")
+        }
+
+        val socks = JsonUtil.fromJson(
+            JsonUtil.toJson(template),
+            V2rayConfig.InboundBean::class.java
+        ) ?: error("Failed to clone SOCKS inbound for VPN hotspot sharing")
+        socks.tag = VpnHotspotSharingManager.TAG_SOCKS
+        socks.protocol = "socks"
+        socks.listen = ip
+        socks.port = socksPort
+        socks.settings = V2rayConfig.InboundBean.InSettingsBean(
+            auth = "noauth",
+            udp = true,
+            userLevel = 8,
+        )
+        v2rayConfig.inbounds.removeAll { it.tag == socks.tag }
+        v2rayConfig.inbounds.add(socks)
+
+        val http = JsonUtil.fromJson(
+            JsonUtil.toJson(template),
+            V2rayConfig.InboundBean::class.java
+        ) ?: error("Failed to clone HTTP inbound for VPN hotspot sharing")
+        http.tag = VpnHotspotSharingManager.TAG_HTTP
+        http.protocol = "http"
+        http.listen = ip
+        http.port = httpPort
+        http.settings = V2rayConfig.InboundBean.InSettingsBean(userLevel = 8)
+        v2rayConfig.inbounds.removeAll { it.tag == http.tag }
+        v2rayConfig.inbounds.add(http)
+    }
+
+    private fun configureVpnHotspotInboundRouting(v2rayConfig: V2rayConfig) {
+        if (!VpnHotspotSharingManager.isEnabled()) return
+        v2rayConfig.routing.rules.forEach { rule ->
+            val tags = rule.inboundTag ?: return@forEach
+            if ("socks" in tags) {
+                if (VpnHotspotSharingManager.TAG_SOCKS !in tags) tags.add(VpnHotspotSharingManager.TAG_SOCKS)
+                if (VpnHotspotSharingManager.TAG_HTTP !in tags) tags.add(VpnHotspotSharingManager.TAG_HTTP)
+            }
+        }
+    }
+
+    private fun applyVpnHotspotSharingToCustomConfig(
+        json: JsonObject,
+        inbounds: JsonArray,
+    ) {
+        if (!SettingsManager.isVpnMode() || !VpnHotspotSharingManager.isEnabled()) return
+        val ip = VpnHotspotSharingManager.hotspotIp() ?: return
+        val httpPort = VpnHotspotSharingManager.httpPort()
+        val socksPort = VpnHotspotSharingManager.socksPort()
+        VpnHotspotSharingManager.validatePorts(httpPort, socksPort)?.let {
+            error("Invalid VPN hotspot proxy ports: $it")
+        }
+
+        inbounds.removeAll { element ->
+            element.isJsonObject && element.asJsonObject.get("tag")?.asString in
+                setOf(VpnHotspotSharingManager.TAG_HTTP, VpnHotspotSharingManager.TAG_SOCKS)
+        }
+        val sniffing = JsonObject().apply {
+            addProperty("enabled", true)
+            add("destOverride", JsonArray().apply {
+                add("http")
+                add("tls")
+                add("quic")
+            })
+        }
+        inbounds.add(JsonObject().apply {
+            addProperty("tag", VpnHotspotSharingManager.TAG_SOCKS)
+            addProperty("port", socksPort)
+            addProperty("listen", ip)
+            addProperty("protocol", "socks")
+            add("settings", JsonObject().apply {
+                addProperty("auth", "noauth")
+                addProperty("udp", true)
+                addProperty("userLevel", 8)
+            })
+            add("sniffing", sniffing.deepCopy())
+        })
+        inbounds.add(JsonObject().apply {
+            addProperty("tag", VpnHotspotSharingManager.TAG_HTTP)
+            addProperty("port", httpPort)
+            addProperty("listen", ip)
+            addProperty("protocol", "http")
+            add("settings", JsonObject().apply { addProperty("userLevel", 8) })
+            add("sniffing", sniffing.deepCopy())
+        })
+
+        json.getAsJsonObject("routing")?.getAsJsonArray("rules")?.forEach { element ->
+            val rule = element.takeIf { it.isJsonObject }?.asJsonObject ?: return@forEach
+            val tags = rule.get("inboundTag")?.takeIf { it.isJsonArray }?.asJsonArray ?: return@forEach
+            if (tags.any { it.isJsonPrimitive && it.asString == "socks" }) {
+                if (tags.none { it.isJsonPrimitive && it.asString == VpnHotspotSharingManager.TAG_SOCKS }) {
+                    tags.add(VpnHotspotSharingManager.TAG_SOCKS)
+                }
+                if (tags.none { it.isJsonPrimitive && it.asString == VpnHotspotSharingManager.TAG_HTTP }) {
+                    tags.add(VpnHotspotSharingManager.TAG_HTTP)
+                }
+            }
         }
     }
 
