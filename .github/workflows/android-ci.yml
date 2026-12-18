@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - identity/rxzone-package
+      - feature/vpn-hotspot-sharing
   pull_request:
     branches:
       - identity/rxzone-package
+      - main
   workflow_dispatch:
 
 permissions:
