@@ -83,9 +83,10 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        hotspotIp = HotspotAddressResolver.findHotspotIpv4()
-        if (sharingActive && hotspotIp != VpnHotspotSharingManager.hotspotIp()) {
-            if (VpnHotspotSharingManager.updateHotspotIp(hotspotIp)) {
+        val detectedIp = HotspotAddressResolver.findHotspotIpv4()
+        hotspotIp = detectedIp ?: if (sharingActive) VpnHotspotSharingManager.hotspotIp() else null
+        if (sharingActive && detectedIp != null && detectedIp != VpnHotspotSharingManager.hotspotIp()) {
+            if (VpnHotspotSharingManager.updateHotspotIp(detectedIp)) {
                 MessageHelper.sendMsg2Service(this, AppConfig.MSG_STATE_RELOAD_CORE, "")
             }
         }
