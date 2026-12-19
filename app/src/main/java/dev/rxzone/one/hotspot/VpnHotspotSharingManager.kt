@@ -49,7 +49,7 @@ object VpnHotspotSharingManager {
         MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_PASSPHRASE) ?: DEFAULT_WIFI_DIRECT_PASSPHRASE
 
     fun saveWifiDirectCredentials(ssid: String, passphrase: String): String? {
-        if (!ssid.matches(Regex("DIRECT-[A-Za-z0-9]{2}.{0,28}"))) {
+        if (!ssid.matches(Regex("DIRECT-[A-Za-z0-9]{2}[A-Za-z0-9_-]{0,23}"))) {
             return "Wi-Fi Direct network name must start with DIRECT-xy."
         }
         if (passphrase.length !in 8..63 || !passphrase.all { it.code in 32..126 }) {
