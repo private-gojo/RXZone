@@ -206,10 +206,11 @@ class CoreVpnService : VpnService(), ServiceControl {
         ) return
         wifiDirectProvider?.stop()
         wifiDirectProvider = WifiDirectHotspotProvider(this) { snapshot ->
-            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
             when {
                 snapshot.state == HotspotProviderState.ACTIVE && snapshot.ipv4Address != null && !wifiDirectApplying -> {
                     wifiDirectApplying = true
+                    MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
+                        snapshot.copy(state = HotspotProviderState.STARTING))
                     hotspotMonitorScope.launch {
                         try {
                             val ip = snapshot.ipv4Address
@@ -223,7 +224,9 @@ class CoreVpnService : VpnService(), ServiceControl {
                             } else {
                                 VpnHotspotSharingManager.enable(ip, httpPort, socksPort)
                                 val reloaded = CoreServiceManager.reloadCoreForHotspotSharing()
-                                if (!reloaded) {
+                                if (reloaded) {
+                                    MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
+                                } else {
                                     VpnHotspotSharingManager.disable()
                                     MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
                                         snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -7))
@@ -240,6 +243,9 @@ class CoreVpnService : VpnService(), ServiceControl {
                         hotspotMonitorScope.launch { CoreServiceManager.reloadCoreForHotspotSharing() }
                     }
                 }
+            }
+            if (snapshot.state != HotspotProviderState.ACTIVE || snapshot.ipv4Address == null) {
+                MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
             }
         }
         wifiDirectProvider?.start()
