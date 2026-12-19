@@ -227,6 +227,7 @@ class CoreVpnService : VpnService(), ServiceControl {
                                 VpnHotspotSharingManager.disable()
                                 MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
                                     snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -6))
+                                wifiDirectProvider?.stop()
                             } else {
                                 VpnHotspotSharingManager.enable(ip, httpPort, socksPort)
                                 val reloaded = CoreServiceManager.reloadCoreForHotspotSharing()
@@ -236,6 +237,7 @@ class CoreVpnService : VpnService(), ServiceControl {
                                     VpnHotspotSharingManager.disable()
                                     MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
                                         snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -7))
+                                    wifiDirectProvider?.stop()
                                 }
                             }
                         } finally {
@@ -244,6 +246,7 @@ class CoreVpnService : VpnService(), ServiceControl {
                     }
                 }
                 snapshot.state == HotspotProviderState.FAILED -> {
+                    if (snapshot.failureReason == -8) wifiDirectProvider?.stop()
                     if (VpnHotspotSharingManager.isEnabled()) {
                         VpnHotspotSharingManager.disable()
                         hotspotMonitorScope.launch { CoreServiceManager.reloadCoreForHotspotSharing() }
