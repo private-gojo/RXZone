@@ -695,6 +695,7 @@ private fun VpnHotspotSharingScreen(
             }
 
             var wifiDirectExpanded by rememberSaveable { mutableStateOf(false) }
+            var selectedWifiDirectBand by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectBand()) }
             var wifiDirectSsid by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectSsid()) }
             var wifiDirectPassphrase by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectPassphrase()) }
             var wifiDirectSaveMessage by rememberSaveable { mutableStateOf("") }
@@ -744,6 +745,52 @@ private fun VpnHotspotSharingScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            Text("Wi-Fi band", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "2.4 GHz is the default for wider device compatibility. Select 5 GHz only when all client devices support it.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f).clickable(enabled = !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE) {
+                                        selectedWifiDirectBand = VpnHotspotSharingManager.WIFI_DIRECT_BAND_24GHZ
+                                        VpnHotspotSharingManager.saveWifiDirectBand(selectedWifiDirectBand)
+                                    },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(
+                                        selected = selectedWifiDirectBand == VpnHotspotSharingManager.WIFI_DIRECT_BAND_24GHZ,
+                                        enabled = !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE,
+                                        onClick = {
+                                            selectedWifiDirectBand = VpnHotspotSharingManager.WIFI_DIRECT_BAND_24GHZ
+                                            VpnHotspotSharingManager.saveWifiDirectBand(selectedWifiDirectBand)
+                                        }
+                                    )
+                                    Text("2.4 GHz")
+                                }
+                                Row(
+                                    modifier = Modifier.weight(1f).clickable(enabled = !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE) {
+                                        selectedWifiDirectBand = VpnHotspotSharingManager.WIFI_DIRECT_BAND_5GHZ
+                                        VpnHotspotSharingManager.saveWifiDirectBand(selectedWifiDirectBand)
+                                    },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(
+                                        selected = selectedWifiDirectBand == VpnHotspotSharingManager.WIFI_DIRECT_BAND_5GHZ,
+                                        enabled = !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE,
+                                        onClick = {
+                                            selectedWifiDirectBand = VpnHotspotSharingManager.WIFI_DIRECT_BAND_5GHZ
+                                            VpnHotspotSharingManager.saveWifiDirectBand(selectedWifiDirectBand)
+                                        }
+                                    )
+                                    Text("5 GHz")
+                                }
+                            }
                             OutlinedTextField(
                                 value = wifiDirectSsid,
                                 onValueChange = { wifiDirectSsid = it.take(32); wifiDirectSaveMessage = "" },
