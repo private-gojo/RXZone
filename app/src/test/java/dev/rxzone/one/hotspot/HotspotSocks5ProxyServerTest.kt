@@ -118,6 +118,24 @@ class HotspotSocks5ProxyServerTest {
         }
     }
 
+
+    @Test
+    fun httpClientBytesAreRejectedBySocks5Listener() {
+        val port = freePort()
+        HotspotSocks5ProxyServer().use { proxy ->
+            proxy.start(java.net.InetAddress.getLoopbackAddress(), port)
+            java.net.Socket("127.0.0.1", port).use { client ->
+                client.soTimeout = 3_000
+                client.getOutputStream().write(
+                    "GET http://example.com/ HTTP/1.1\\r\\n\\r\\n".toByteArray(Charsets.US_ASCII)
+                )
+                client.getOutputStream().flush()
+                assertEquals(5, client.getInputStream().read())
+                assertEquals(HotspotSocks5ProxyServer.METHOD_UNACCEPTABLE, client.getInputStream().read())
+            }
+        }
+    }
+
     private fun freePort(): Int = java.net.ServerSocket(0).use { it.localPort }
 
 }
