@@ -17,6 +17,7 @@ import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 import dev.rxzone.one.helper.MessageHelper
 import dev.rxzone.one.hotspot.SystemHotspotProvider
+import dev.rxzone.one.hotspot.HotspotAddressResolver
 import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.hotspot.WifiDirectHotspotProvider
 import dev.rxzone.one.hotspot.HotspotProviderSnapshot
