@@ -60,12 +60,20 @@ class WifiDirectHotspotProvider(
             return
         }
 
-        manager.createGroup(channel!!, config, object : WifiP2pManager.ActionListener {
-            override fun onSuccess() = refreshGroupInfo()
-            override fun onFailure(reason: Int) {
-                publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = reason))
-            }
-        })
+        try {
+            manager.createGroup(channel!!, config, object : WifiP2pManager.ActionListener {
+                override fun onSuccess() = refreshGroupInfo()
+                override fun onFailure(reason: Int) {
+                    publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = reason))
+                }
+            })
+        } catch (error: SecurityException) {
+            publish(HotspotProviderSnapshot(
+                HotspotProviderState.FAILED,
+                failureReason = -9,
+                failureMessage = error.message
+            ))
+        }
     }
 
     fun refreshGroupInfo() {
