@@ -69,6 +69,7 @@ class HotspotManagerService : android.app.Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val apDisabled = intent?.action == "android.net.wifi.WIFI_AP_STATE_CHANGED" &&
                 intent.getIntExtra("wifi_state", -1) == 11
+            if (VpnHotspotSharingManager.providerMode() != VpnHotspotSharingManager.MODE_SYSTEM) return
             if (apDisabled) {
                 cancelSystemHotspotRetry()
                 closeListeners()

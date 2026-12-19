@@ -154,9 +154,13 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         startHotspotPolling()
         MessageHelper.sendMsg2Service(this, AppConfig.MSG_REGISTER_CLIENT, "")
         sharingActive = false
-        if (VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_SYSTEM &&
-            VpnHotspotSharingManager.isEnabled()
-        ) HotspotManagerService.reconfigure(this)
+        if (VpnHotspotSharingManager.isEnabled()) {
+            if (VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_SYSTEM) {
+                HotspotManagerService.reconfigure(this)
+            } else {
+                HotspotManagerService.publishWifiDirectStatus(this)
+            }
+        }
     }
 
     override fun onResume() {
