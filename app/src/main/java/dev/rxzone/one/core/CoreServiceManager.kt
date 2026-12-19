@@ -24,7 +24,9 @@ import dev.rxzone.one.extension.isNotNullEmpty
 import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.NotificationManager
 import dev.rxzone.one.handler.SettingsManager
+import dev.rxzone.one.hotspot.HotspotBackendRegistry
 import dev.rxzone.one.hotspot.VpnHotspotSharingManager
+import dev.rxzone.one.hotspot.XrayHotspotBackend
 import dev.rxzone.one.handler.SpeedtestManager
 import dev.rxzone.one.helper.MessageHelper
 import dev.rxzone.one.service.DialerNativeService
@@ -55,6 +57,7 @@ object CoreServiceManager {
     private var browserDialer: IDialerService? = null
     private var networkMonitor: NetworkMonitor? = null
     private val connectionTestScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var xrayHotspotRegistration: HotspotBackendRegistry.Registration? = null
 
     @Volatile
     private var isReloading = false
@@ -107,6 +110,7 @@ object CoreServiceManager {
             return true
         } catch (e: Exception) {
             val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
+            unregisterXrayHotspotBackend()
             LogUtil.e(AppConfig.TAG, "StartCore-Manager: $message", e)
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)
             NotificationManager.cancelNotification()
@@ -160,6 +164,7 @@ object CoreServiceManager {
         if (!isRunning()) {
             error("Core failed to start")
         }
+        registerXrayHotspotBackend()
 
         if (browserDialer != null) {
             browserDialer!!.stop()
@@ -192,6 +197,7 @@ object CoreServiceManager {
      * @return True if the core was stopped successfully, false otherwise.
      */
     fun stopCoreLoop(): Boolean {
+        unregisterXrayHotspotBackend()
         connectionTestScope.coroutineContext.cancelChildren()
         val service = getService() ?: return false
 
@@ -226,6 +232,17 @@ object CoreServiceManager {
         }
 
         return true
+    }
+
+    private fun registerXrayHotspotBackend() {
+        unregisterXrayHotspotBackend()
+        xrayHotspotRegistration = HotspotBackendRegistry.register("xray", XrayHotspotBackend)
+    }
+
+    private fun unregisterXrayHotspotBackend() {
+        val registration = xrayHotspotRegistration ?: return
+        xrayHotspotRegistration = null
+        HotspotBackendRegistry.unregister(registration)
     }
 
     /**
@@ -270,6 +287,7 @@ object CoreServiceManager {
             connectionTestScope.coroutineContext.cancelChildren()
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
 
+            unregisterXrayHotspotBackend()
             coreController.stopLoop()
             launchCore(service, tunFd, isReload = true)
 
