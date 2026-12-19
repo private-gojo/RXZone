@@ -305,7 +305,11 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     private fun selectProviderMode(mode: String) {
         if (mode == selectedProviderMode || sharingBusy) return
-        if (!sharingActive) {
+        val currentProviderActive = sharingActive || (
+            selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT &&
+                wifiDirectSnapshot.state in setOf(HotspotProviderState.ACTIVE, HotspotProviderState.STARTING)
+        )
+        if (!currentProviderActive) {
             selectedProviderMode = mode
             VpnHotspotSharingManager.saveProviderMode(mode)
             statusMessage = ""
