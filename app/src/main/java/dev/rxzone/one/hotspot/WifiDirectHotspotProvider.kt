@@ -51,9 +51,15 @@ class WifiDirectHotspotProvider(
             publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -3))
         }
         val config = try {
+            val operatingBand = when (VpnHotspotSharingManager.wifiDirectBand()) {
+                VpnHotspotSharingManager.BAND_2_4_GHZ -> WifiP2pConfig.GROUP_OWNER_BAND_2GHZ
+                VpnHotspotSharingManager.BAND_5_GHZ -> WifiP2pConfig.GROUP_OWNER_BAND_5GHZ
+                else -> WifiP2pConfig.GROUP_OWNER_BAND_AUTO
+            }
             WifiP2pConfig.Builder()
                 .setNetworkName(VpnHotspotSharingManager.wifiDirectSsid())
                 .setPassphrase(VpnHotspotSharingManager.wifiDirectPassphrase())
+                .setGroupOperatingBand(operatingBand)
                 .build()
         } catch (_: IllegalArgumentException) {
             publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -4))
@@ -114,7 +120,8 @@ class WifiDirectHotspotProvider(
             passphrase = group.passphrase,
             interfaceName = iface,
             ipv4Address = address,
-            clientCount = group.clientList?.size ?: 0
+            clientCount = group.clientList?.size ?: 0,
+            frequencyMhz = group.frequency.takeIf { it > 0 }
         )
     }
 
