@@ -676,6 +676,7 @@ private fun VpnHotspotSharingScreen(
                     ) {
                         RadioButton(
                             selected = selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT,
+                            enabled = wifiDirectSupported,
                             onClick = { onSelectProviderMode(VpnHotspotSharingManager.MODE_WIFI_DIRECT) }
                         )
                         Column(modifier = Modifier.weight(1f)) {
@@ -728,6 +729,42 @@ private fun VpnHotspotSharingScreen(
                                     ) ?: "Wi-Fi Direct credentials saved."
                                 }
                             ) { Text("Save Wi-Fi details") }
+                            if (wifiDirectSaveMessage.isNotBlank()) {
+                                Text(wifiDirectSaveMessage, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("Proxy Configuration", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedTextField(
+                                    value = httpPort,
+                                    onValueChange = { httpPort = it.filter(Char::isDigit).take(5); wifiDirectSaveMessage = "" },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !sharingBusy,
+                                    singleLine = true,
+                                    label = { Text("HTTP port") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                )
+                                OutlinedTextField(
+                                    value = socksPort,
+                                    onValueChange = { socksPort = it.filter(Char::isDigit).take(5); wifiDirectSaveMessage = "" },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !sharingBusy,
+                                    singleLine = true,
+                                    label = { Text("SOCKS5 port") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                )
+                            }
+                            if (portError != null) {
+                                Text(portError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !sharingBusy && portError == null,
+                                onClick = {
+                                    onSavePorts(httpValue!!, socksValue!!) { success, message ->
+                                        wifiDirectSaveMessage = message.orEmpty()
+                                    }
+                                }
+                            ) { Text("Save proxy ports") }
                             if (wifiDirectSaveMessage.isNotBlank()) {
                                 Text(wifiDirectSaveMessage, style = MaterialTheme.typography.bodySmall)
                             }
