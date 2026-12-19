@@ -65,7 +65,13 @@ class WifiDirectHotspotProvider(
             WifiP2pConfig.Builder()
                 .setNetworkName(VpnHotspotSharingManager.wifiDirectSsid())
                 .setPassphrase(VpnHotspotSharingManager.wifiDirectPassphrase())
-                .setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_AUTO)
+                .setGroupOperatingBand(
+                    if (VpnHotspotSharingManager.wifiDirectBand() == VpnHotspotSharingManager.WIFI_DIRECT_BAND_5GHZ) {
+                        WifiP2pConfig.GROUP_OWNER_BAND_5GHZ
+                    } else {
+                        WifiP2pConfig.GROUP_OWNER_BAND_2GHZ
+                    }
+                )
                 .build()
         } catch (_: IllegalArgumentException) {
             publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -4))
