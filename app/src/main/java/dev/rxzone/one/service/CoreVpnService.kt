@@ -222,11 +222,17 @@ class CoreVpnService : VpnService(), ServiceControl {
             if (snapshot.state == HotspotProviderState.STOPPED && wifiDirectStopping) {
                 finishWifiDirectStop()
             } else when {
-                snapshot.state == HotspotProviderState.ACTIVE && snapshot.ipv4Address != null && !wifiDirectApplying -> {
-                    wifiDirectApplying = true
-                    MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
-                        snapshot.copy(state = HotspotProviderState.STARTING))
-                    hotspotMonitorScope.launch {
+                snapshot.state == HotspotProviderState.ACTIVE && snapshot.ipv4Address != null -> {
+                    if (VpnHotspotSharingManager.isEnabled() &&
+                        VpnHotspotSharingManager.hotspotIp() == snapshot.ipv4Address
+                    ) {
+                        // Client-count or credential-state updates do not require an Xray core restart.
+                        MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
+                    } else if (!wifiDirectApplying) {
+                        wifiDirectApplying = true
+                        MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
+                            snapshot.copy(state = HotspotProviderState.STARTING))
+                        hotspotMonitorScope.launch {
                         try {
                             val ip = snapshot.ipv4Address
                             val httpPort = VpnHotspotSharingManager.httpPort()
@@ -251,6 +257,7 @@ class CoreVpnService : VpnService(), ServiceControl {
                             }
                         } finally {
                             wifiDirectApplying = false
+                        }
                         }
                     }
                 }
