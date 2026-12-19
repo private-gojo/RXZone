@@ -210,7 +210,7 @@ class HotspotHttpProxyServer(
             if (separator <= 0) throw HttpRequestException("Malformed HTTP header.")
             val name = line.substring(0, separator).trim()
             val value = line.substring(separator + 1).trim()
-            if (name.isEmpty() || name.any { it <= ' ' || it >= 127 }) {
+            if (name.isEmpty() || name.any { it <= ' ' || it >= '\u007f' }) {
                 throw HttpRequestException("Invalid HTTP header name.")
             }
             headers += name to value
