@@ -200,6 +200,9 @@ object AppConfig {
     const val MSG_STATE_RESTART = 5
     const val MSG_STATE_RELOAD_CORE = 9
     const val MSG_STATE_HOTSPOT_IP_CHANGED = 91
+    const val MSG_START_WIFI_DIRECT_HOTSPOT = 92
+    const val MSG_STOP_WIFI_DIRECT_HOTSPOT = 93
+    const val MSG_STATE_WIFI_DIRECT_STATUS = 94
     const val MSG_MEASURE_DELAY = 6
     const val MSG_MEASURE_DELAY_RESULT = 61
     const val MSG_MEASURE_DELAY_CANCEL = 62
