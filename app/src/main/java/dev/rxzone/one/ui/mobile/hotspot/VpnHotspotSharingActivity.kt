@@ -245,7 +245,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             statusMessage = statusMessage,
             selectedProviderMode = selectedProviderMode,
             wifiDirectSnapshot = wifiDirectSnapshot,
-            wifiDirectSupported = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_DIRECT),
+            wifiDirectSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_DIRECT),
             onBack = { finish() },
             onCopy = { Utils.setClipboard(this, it) },
             onOpenHotspotSettings = ::openHotspotSettings,
