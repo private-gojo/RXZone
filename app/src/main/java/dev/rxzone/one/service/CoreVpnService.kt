@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Network
 import android.net.ProxyInfo
 import android.net.VpnService
+import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.StrictMode
@@ -17,6 +18,9 @@ import androidx.core.content.ContextCompat
 import dev.rxzone.one.helper.MessageHelper
 import dev.rxzone.one.hotspot.HotspotAddressResolver
 import dev.rxzone.one.hotspot.VpnHotspotSharingManager
+import dev.rxzone.one.hotspot.WifiDirectHotspotProvider
+import dev.rxzone.one.hotspot.HotspotProviderSnapshot
+import dev.rxzone.one.hotspot.HotspotProviderState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,6 +53,17 @@ class CoreVpnService : VpnService(), ServiceControl {
     private val hotspotMonitorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var hotspotMonitorJob: Job? = null
     private var hotspotReceiverRegistered = false
+    private var wifiDirectProvider: WifiDirectHotspotProvider? = null
+    private var wifiP2pReceiverRegistered = false
+    private var wifiDirectApplying = false
+    private val wifiP2pStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION) {
+                wifiDirectProvider?.refreshGroupInfo()
+            }
+        }
+    }
+
     private val hotspotStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (!VpnHotspotSharingManager.isEnabled()) return
@@ -83,6 +98,12 @@ class CoreVpnService : VpnService(), ServiceControl {
             }
             ContextCompat.registerReceiver(this, hotspotStateReceiver, filter, Utils.receiverFlags())
             hotspotReceiverRegistered = true
+            ContextCompat.registerReceiver(
+                this, wifiP2pStateReceiver,
+                IntentFilter(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION),
+                Utils.receiverFlags()
+            )
+            wifiP2pReceiverRegistered = true
         } catch (e: Exception) {
             LogUtil.w(AppConfig.TAG, "Failed to register hotspot state receiver", e)
         }
@@ -119,6 +140,12 @@ class CoreVpnService : VpnService(), ServiceControl {
         unlockStart()
         hotspotMonitorJob?.cancel()
         hotspotMonitorScope.cancel()
+        if (wifiP2pReceiverRegistered) {
+            runCatching { unregisterReceiver(wifiP2pStateReceiver) }
+            wifiP2pReceiverRegistered = false
+        }
+        wifiDirectProvider?.stop()
+        wifiDirectProvider = null
         if (hotspotReceiverRegistered) {
             runCatching { unregisterReceiver(hotspotStateReceiver) }
             hotspotReceiverRegistered = false
@@ -151,6 +178,68 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
         startService()
         return START_STICKY
+    }
+
+    fun startWifiDirectHotspot() {
+        if (!isRunning || SettingsManager.isRootMode() || !SettingsManager.isVpnMode()) {
+            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
+                HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -5))
+            return
+        }
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)) {
+            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
+                HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -2))
+            return
+        }
+        wifiDirectProvider?.stop()
+        wifiDirectProvider = WifiDirectHotspotProvider(this) { snapshot ->
+            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
+            when {
+                snapshot.state == HotspotProviderState.ACTIVE && snapshot.ipv4Address != null && !wifiDirectApplying -> {
+                    wifiDirectApplying = true
+                    hotspotMonitorScope.launch {
+                        try {
+                            val ip = snapshot.ipv4Address
+                            val httpPort = VpnHotspotSharingManager.httpPort()
+                            val socksPort = VpnHotspotSharingManager.socksPort()
+                            val bindError = VpnHotspotSharingManager.validateBindings(ip, httpPort, socksPort)
+                            if (bindError != null) {
+                                VpnHotspotSharingManager.disable()
+                                MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
+                                    snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -6))
+                            } else {
+                                VpnHotspotSharingManager.enable(ip, httpPort, socksPort)
+                                val reloaded = CoreServiceManager.reloadCoreForHotspotSharing()
+                                if (!reloaded) {
+                                    VpnHotspotSharingManager.disable()
+                                    MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
+                                        snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -7))
+                                }
+                            }
+                        } finally {
+                            wifiDirectApplying = false
+                        }
+                    }
+                }
+                snapshot.state == HotspotProviderState.FAILED -> {
+                    if (VpnHotspotSharingManager.isEnabled()) {
+                        VpnHotspotSharingManager.disable()
+                        hotspotMonitorScope.launch { CoreServiceManager.reloadCoreForHotspotSharing() }
+                    }
+                }
+            }
+        }
+        wifiDirectProvider?.start()
+    }
+
+    fun stopWifiDirectHotspot() {
+        val wasEnabled = VpnHotspotSharingManager.isEnabled()
+        wifiDirectProvider?.stop()
+        wifiDirectProvider = null
+        VpnHotspotSharingManager.disable()
+        if (wasEnabled) {
+            hotspotMonitorScope.launch { CoreServiceManager.reloadCoreForHotspotSharing() }
+        }
     }
 
     override fun getService(): Service {
@@ -385,6 +474,8 @@ class CoreVpnService : VpnService(), ServiceControl {
         tun2SocksService = null
 
         RootLanSharing.stopClientSharing(this)
+        wifiDirectProvider?.stop()
+        wifiDirectProvider = null
         VpnHotspotSharingManager.disable()
 
         CoreServiceManager.stopCoreLoop()
