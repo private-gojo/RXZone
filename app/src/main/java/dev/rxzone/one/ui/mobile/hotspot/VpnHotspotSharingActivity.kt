@@ -687,6 +687,7 @@ private fun VpnHotspotSharingScreen(
             var wifiDirectExpanded by rememberSaveable { mutableStateOf(false) }
             var wifiDirectSsid by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectSsid()) }
             var wifiDirectPassphrase by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectPassphrase()) }
+            var wifiDirectBand by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectBand()) }
             var wifiDirectSaveMessage by rememberSaveable { mutableStateOf("") }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -755,6 +756,33 @@ private fun VpnHotspotSharingScreen(
                             if (wifiDirectSaveMessage.isNotBlank()) {
                                 Text(wifiDirectSaveMessage, style = MaterialTheme.typography.bodySmall)
                             }
+                            Text("Wi-Fi Band", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            listOf(
+                                VpnHotspotSharingManager.BAND_AUTO to "Auto",
+                                VpnHotspotSharingManager.BAND_2_4_GHZ to "2.4 GHz",
+                                VpnHotspotSharingManager.BAND_5_GHZ to "5 GHz"
+                            ).forEach { (band, label) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(
+                                        selected = wifiDirectBand == band,
+                                        enabled = !sharingBusy && wifiDirectSnapshot.state == HotspotProviderState.STOPPED,
+                                        onClick = {
+                                            wifiDirectBand = band
+                                            VpnHotspotSharingManager.saveWifiDirectBand(band)
+                                            wifiDirectSaveMessage = ""
+                                        }
+                                    )
+                                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                            Text(
+                                "The selected band applies the next time App-managed Hotspot starts.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Text("Proxy Configuration", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedTextField(
@@ -800,6 +828,19 @@ private fun VpnHotspotSharingScreen(
                                     Text("Proxy Host", style = MaterialTheme.typography.labelMedium)
                                     Text(wifiDirectSnapshot.ipv4Address ?: "Waiting for Wi-Fi Direct interface…", style = MaterialTheme.typography.bodyLarge)
                                     Text("Interface: ${wifiDirectSnapshot.interfaceName ?: "—"}", style = MaterialTheme.typography.labelSmall)
+                                    val frequency = wifiDirectSnapshot.frequencyMhz
+                                    val actualBand = when {
+                                        frequency == null -> null
+                                        frequency in 2400..2500 -> "2.4 GHz"
+                                        frequency in 4900..5900 -> "5 GHz"
+                                        frequency in 5925..7125 -> "6 GHz"
+                                        else -> null
+                                    }
+                                    Text(
+                                        "Operating band: ${actualBand ?: if (frequency != null) "Unknown" else "Detecting"}" +
+                                            (frequency?.let { " ($it MHz)" } ?: ""),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
                                     Text("HTTP: ${httpValue ?: "—"}    SOCKS5: ${socksValue ?: "—"}", style = MaterialTheme.typography.bodyMedium)
                                     Text("Connected devices: ${wifiDirectSnapshot.clientCount}", style = MaterialTheme.typography.bodyMedium)
                                 }
