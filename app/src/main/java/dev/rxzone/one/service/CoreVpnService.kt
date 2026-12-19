@@ -255,6 +255,11 @@ class CoreVpnService : VpnService(), ServiceControl {
                     }
                 }
                 snapshot.state == HotspotProviderState.FAILED -> {
+                    if (wifiDirectStopping) {
+                        wifiDirectStopping = false
+                        wifiDirectRestartAfterStop = false
+                        wifiDirectStopNeedsReload = false
+                    }
                     if (snapshot.failureReason == -8) wifiDirectProvider?.stop()
                     if (VpnHotspotSharingManager.isEnabled()) {
                         VpnHotspotSharingManager.disable()
