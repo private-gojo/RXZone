@@ -125,7 +125,7 @@ class HotspotHttpProxyServerTest {
                         matched = if (value.toByte() == terminator[matched]) matched + 1 else if (value == 13) 1 else 0
                     }
                     received.set(request.toString(StandardCharsets.ISO_8859_1))
-                    output.write("HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nOK".toByteArray(StandardCharsets.ISO_8859_1))
+                    output.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK".toByteArray(StandardCharsets.ISO_8859_1))
                     output.flush()
                 }
             } catch (error: Throwable) {
@@ -145,7 +145,7 @@ class HotspotHttpProxyServerTest {
                 java.net.Socket("127.0.0.1", proxyPort).use { client ->
                     client.soTimeout = 3_000
                     client.getOutputStream().write(
-                        "GET http://example.com/resource HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n"
+                        "GET http://example.com/resource HTTP/1.1\r\nHost: example.com\r\n\r\n"
                             .toByteArray(StandardCharsets.ISO_8859_1)
                     )
                     client.getOutputStream().flush()
