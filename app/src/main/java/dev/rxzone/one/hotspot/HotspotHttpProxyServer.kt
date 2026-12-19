@@ -299,7 +299,7 @@ class HotspotHttpProxyServer(
     }
 }
 
-private object Socks5Handshake {
+internal object Socks5Handshake {
     fun connect(socket: Socket, destinationHost: String, destinationPort: Int, username: String?, password: String?) {
         val input = socket.getInputStream()
         val output = socket.getOutputStream()
