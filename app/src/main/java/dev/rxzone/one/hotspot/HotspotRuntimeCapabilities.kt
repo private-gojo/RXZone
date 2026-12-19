@@ -11,25 +11,31 @@ import android.os.Build
  */
 data class HotspotRuntimeCapabilities(
     val wifiDirectSupported: Boolean,
-    val band24GhzSupported: Boolean,
+    val band24GhzSupported: Boolean?
     val band5GhzSupported: Boolean,
-    val band6GhzSupported: Boolean,
-    val staApConcurrencySupported: Boolean,
-    val bridgedApConcurrencySupported: Boolean
+    val band6GhzSupported: Boolean?
+    val staApConcurrencySupported: Boolean?
+    val bridgedApConcurrencySupported: Boolean?
 ) {
     val summary: String
         get() = buildList {
-            add("Wi-Fi Direct: ${if (wifiDirectSupported) "supported" else "not reported"}")
-            add("2.4 GHz: ${if (band24GhzSupported) "supported" else "not reported"}")
-            add("5 GHz: ${if (band5GhzSupported) "supported" else "not reported"}")
+            add("Wi-Fi Direct: ${if (wifiDirectSupported) "supported" else "not supported"}")
+            add("2.4 GHz: ${band24GhzSupported.asCapability()}")
+            add("5 GHz: ${if (band5GhzSupported) "supported" else "not supported"}")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                add("6 GHz: ${if (band6GhzSupported) "supported" else "not reported"}")
+                add("6 GHz: ${band6GhzSupported.asCapability()}")
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                add("STA + AP: ${if (staApConcurrencySupported) "supported" else "not reported"}")
-                add("Bridged AP: ${if (bridgedApConcurrencySupported) "supported" else "not reported"}")
+                add("STA + AP: ${staApConcurrencySupported.asCapability()}")
+                add("Bridged AP: ${bridgedApConcurrencySupported.asCapability()}")
             }
         }.joinToString(" · ")
+
+    private fun Boolean?.asCapability(): String = when (this) {
+        true -> "supported"
+        false -> "not supported"
+        null -> "unknown"
+    }
 
     companion object {
         fun read(context: Context): HotspotRuntimeCapabilities {
@@ -40,17 +46,18 @@ data class HotspotRuntimeCapabilities(
             return HotspotRuntimeCapabilities(
                 wifiDirectSupported = packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT),
                 band24GhzSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    wifiManager?.is24GHzBandSupported == true
-                } else {
-                    true
-                },
+                    wifiManager?.is24GHzBandSupported
+                } else null,
                 band5GhzSupported = wifiManager?.is5GHzBandSupported == true,
-                band6GhzSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                    wifiManager?.is6GHzBandSupported == true,
-                staApConcurrencySupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                    wifiManager?.isStaApConcurrencySupported == true,
-                bridgedApConcurrencySupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    wifiManager?.isBridgedApConcurrencySupported == true
+                band6GhzSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    wifiManager?.is6GHzBandSupported
+                } else null,
+                staApConcurrencySupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    wifiManager?.isStaApConcurrencySupported
+                } else null,
+                bridgedApConcurrencySupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    wifiManager?.isBridgedApConcurrencySupported
+                } else null
             )
         }
     }
