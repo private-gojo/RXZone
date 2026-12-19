@@ -49,6 +49,9 @@
     <string name="notification_channel_service">RXZone service</string>
     <string name="notification_channel_subscription_updates">Subscription updates</string>
     <string name="notification_channel_connection_checks">Connection checks</string>
+    <string name="notification_channel_hotspot_sharing">Hotspot Sharing</string>
+    <string name="notification_hotspot_sharing">RXZone Hotspot Sharing</string>
+    <string name="notification_hotspot_sharing_active">HTTP and SOCKS5 proxy listeners are active.</string>
     <string name="notification_action_stop_v2ray">Stop</string>
     <string name="toast_permission_denied">Permission denied</string>
     <string name="toast_permission_denied_notification">Notification permission denied</string>
