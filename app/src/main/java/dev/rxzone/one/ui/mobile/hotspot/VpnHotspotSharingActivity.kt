@@ -124,6 +124,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                             pendingProviderMode = null
                         }
                         if (snapshot.state == HotspotProviderState.FAILED) {
+                            pendingProviderMode = null
                             sharingActive = false
                             sharingBusy = false
                             statusMessage = snapshot.failureMessage ?: "Wi-Fi Direct failed (reason ${snapshot.failureReason ?: "unknown"})."
