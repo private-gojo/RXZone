@@ -24,7 +24,6 @@ import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.NotificationManager
 import dev.rxzone.one.handler.SettingsManager
 import dev.rxzone.one.hotspot.HotspotBackendRegistry
-import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.hotspot.XrayHotspotBackend
 import dev.rxzone.one.handler.SpeedtestManager
 import dev.rxzone.one.helper.MessageHelper
@@ -261,18 +260,6 @@ object CoreServiceManager {
             onHandover = { reloadCore() },
         ).also { it.register() }
     }
-
-    /**
-     * Restarts the core in place after the upstream network changed: the service, the notification
-     * and the VPN interface all stay up, so nothing of this is visible.
-     *
-     * The config is rebuilt on purpose, outbound server domains are resolved while building it and
-     * an address resolved on a network that is gone can be unusable on the new one.
-     *
-     * @return True if the core is running again.
-     */
-    @Synchronized
-    internal fun reloadCoreForHotspotSharing(): Boolean = reloadCore()
 
     @Synchronized
     private fun reloadCore(): Boolean {
@@ -533,22 +520,6 @@ object CoreServiceManager {
                 AppConfig.MSG_STOP_WIFI_DIRECT_HOTSPOT -> {
                     HotspotManagerService.stopWifiDirect(serviceControl.getService())
                     if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
-                }
-
-                AppConfig.MSG_STATE_RELOAD_CORE -> {
-                    val pendingResult = if (isOrderedBroadcast) goAsync() else null
-                    CoroutineScope(Dispatchers.IO).launch {
-                        try {
-                            val reloaded = reloadCoreForHotspotSharing()
-                            if (!reloaded) VpnHotspotSharingManager.disable()
-                            else HotspotManagerService.reconfigure(serviceControl.getService())
-                            pendingResult?.setResultCode(
-                                if (reloaded) Activity.RESULT_OK else Activity.RESULT_CANCELED
-                            )
-                        } finally {
-                            pendingResult?.finish()
-                        }
-                    }
                 }
 
                 AppConfig.MSG_STATE_RESTART -> {
