@@ -490,6 +490,7 @@ object CoreServiceManager {
                     } else {
                         MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_NOT_RUNNING, "")
                     }
+                    (serviceControl.getService() as? CoreVpnService)?.publishWifiDirectStatus()
                 }
 
                 AppConfig.MSG_UNREGISTER_CLIENT -> {
