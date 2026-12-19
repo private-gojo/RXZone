@@ -72,8 +72,11 @@ class WifiDirectHotspotProvider(
         val activeChannel = channel ?: return
         manager.requestGroupInfo(activeChannel) { group ->
             if (group == null) {
-                if (current.state == HotspotProviderState.ACTIVE) {
-                    publish(HotspotProviderSnapshot(HotspotProviderState.STARTING))
+                if (addressRetryCount < 8) {
+                    addressRetryCount++
+                    handler.postDelayed({ refreshGroupInfo() }, 300L)
+                } else {
+                    publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -8))
                 }
             } else {
                 val snapshot = snapshotFor(group)
@@ -83,6 +86,8 @@ class WifiDirectHotspotProvider(
                     handler.postDelayed({ refreshGroupInfo() }, 300L)
                 } else if (snapshot.ipv4Address != null) {
                     addressRetryCount = 0
+                } else {
+                    publish(snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -8))
                 }
             }
         }
