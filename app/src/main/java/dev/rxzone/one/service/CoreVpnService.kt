@@ -223,7 +223,7 @@ class CoreVpnService : VpnService(), ServiceControl {
                 finishWifiDirectStop()
             } else when {
                 snapshot.state == HotspotProviderState.ACTIVE && snapshot.ipv4Address != null -> {
-                    if (VpnHotspotSharingManager.isEnabled() &&
+                    if (!wifiDirectApplying && VpnHotspotSharingManager.isEnabled() &&
                         VpnHotspotSharingManager.hotspotIp() == snapshot.ipv4Address
                     ) {
                         // Client-count or credential-state updates do not require an Xray core restart.
