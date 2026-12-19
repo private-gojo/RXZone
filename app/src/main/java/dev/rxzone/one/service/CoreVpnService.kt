@@ -274,7 +274,9 @@ class CoreVpnService : VpnService(), ServiceControl {
                     }
                 }
             }
-            if (snapshot.state != HotspotProviderState.ACTIVE || snapshot.ipv4Address == null) {
+            if (!(snapshot.state == HotspotProviderState.STOPPED && wifiDirectStopping) &&
+                (snapshot.state != HotspotProviderState.ACTIVE || snapshot.ipv4Address == null)
+            ) {
                 MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
             }
         }
