@@ -9,6 +9,7 @@ class SystemHotspotProvider : HotspotProvider {
     override val passphrase: String? = null
     override val interfaceName: String? = null
     override val clientCount: Int = 0
+    override val ipv4Address: String? get() = HotspotAddressResolver.findHotspotIpv4()
     override fun start() = Unit
     override fun stop() = Unit
 }
