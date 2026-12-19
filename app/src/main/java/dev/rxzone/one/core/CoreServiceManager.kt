@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import dev.rxzone.one.AppConfig
 import dev.rxzone.one.contracts.IDialerService
 import dev.rxzone.one.contracts.ServiceControl
+import dev.rxzone.one.service.CoreVpnService
 import dev.rxzone.one.dto.ConnectionTestResult
 import dev.rxzone.one.dto.OutboundTrafficStat
 import dev.rxzone.one.dto.entities.ProfileItem
@@ -502,6 +503,16 @@ object CoreServiceManager {
                 AppConfig.MSG_STATE_STOP -> {
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Stop service")
                     serviceControl.stopService()
+                }
+
+                AppConfig.MSG_START_WIFI_DIRECT_HOTSPOT -> {
+                    (serviceControl.getService() as? CoreVpnService)?.startWifiDirectHotspot()
+                    if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
+                }
+
+                AppConfig.MSG_STOP_WIFI_DIRECT_HOTSPOT -> {
+                    (serviceControl.getService() as? CoreVpnService)?.stopWifiDirectHotspot()
+                    if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
                 }
 
                 AppConfig.MSG_STATE_RELOAD_CORE -> {
