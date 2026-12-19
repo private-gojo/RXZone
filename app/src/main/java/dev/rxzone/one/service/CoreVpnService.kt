@@ -184,6 +184,12 @@ class CoreVpnService : VpnService(), ServiceControl {
         return START_STICKY
     }
 
+    fun publishWifiDirectStatus() {
+        wifiDirectProvider?.currentSnapshot()?.let {
+            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, it)
+        }
+    }
+
     fun startWifiDirectHotspot() {
         if (!isRunning || SettingsManager.isRootMode() || !SettingsManager.isVpnMode()) {
             MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
