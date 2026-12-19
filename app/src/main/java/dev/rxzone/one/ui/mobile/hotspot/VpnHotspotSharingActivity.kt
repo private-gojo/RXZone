@@ -229,6 +229,12 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         hotspotCardExpanded = expanded
     }
 
+    private fun openWifiSettingsPanel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching { startActivity(Intent(Settings.Panel.ACTION_WIFI)) }
+        }
+    }
+
     private fun openHotspotSettings() {
         val tetherIntent = Intent("android.settings.TETHER_SETTINGS")
         val wifiIntent = Intent(Settings.ACTION_WIRELESS_SETTINGS)
@@ -252,6 +258,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             onBack = { finish() },
             onCopy = { Utils.setClipboard(this, it) },
             onOpenHotspotSettings = ::openHotspotSettings,
+            onOpenWifiSettingsPanel = ::openWifiSettingsPanel,
             onCardExpandedChanged = ::onHotspotCardExpandedChanged,
             onSavePorts = ::savePorts,
             onStartSharing = ::startSharing,
@@ -490,6 +497,7 @@ private fun VpnHotspotSharingScreen(
     onBack: () -> Unit,
     onCopy: (String) -> Unit,
     onOpenHotspotSettings: () -> Unit,
+    onOpenWifiSettingsPanel: () -> Unit,
     onCardExpandedChanged: (Boolean) -> Unit,
     onSavePorts: (Int, Int, (Boolean, String?) -> Unit) -> Unit,
     onStartSharing: (Int, Int) -> Unit,
@@ -687,7 +695,6 @@ private fun VpnHotspotSharingScreen(
             var wifiDirectExpanded by rememberSaveable { mutableStateOf(false) }
             var wifiDirectSsid by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectSsid()) }
             var wifiDirectPassphrase by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectPassphrase()) }
-            var wifiDirectBand by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectBand()) }
             var wifiDirectSaveMessage by rememberSaveable { mutableStateOf("") }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -705,6 +712,7 @@ private fun VpnHotspotSharingScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text("App-managed Hotspot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Experimental", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                             Text(
                                 when (wifiDirectSnapshot.state) {
                                     HotspotProviderState.ACTIVE -> "Wi-Fi Direct group active"
@@ -728,6 +736,11 @@ private fun VpnHotspotSharingScreen(
                         if (!wifiDirectSupported) {
                             Text("This device does not report Wi-Fi Direct support.", color = MaterialTheme.colorScheme.error)
                         } else {
+                            Text(
+                                "Internet speed may drop while this phone is connected to Wi-Fi. Works best with mobile data. If it is slow, use System Hotspot.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             OutlinedTextField(
                                 value = wifiDirectSsid,
                                 onValueChange = { wifiDirectSsid = it.take(32); wifiDirectSaveMessage = "" },
@@ -756,34 +769,6 @@ private fun VpnHotspotSharingScreen(
                             if (wifiDirectSaveMessage.isNotBlank()) {
                                 Text(wifiDirectSaveMessage, style = MaterialTheme.typography.bodySmall)
                             }
-                            Text("Wi-Fi Band", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            listOf(
-                                VpnHotspotSharingManager.BAND_AUTO to "Auto",
-                                VpnHotspotSharingManager.BAND_2_4_GHZ to "2.4 GHz",
-                                VpnHotspotSharingManager.BAND_5_GHZ to "5 GHz"
-                            ).forEach { (band, label) ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    RadioButton(
-                                        selected = wifiDirectBand == band,
-                                        enabled = !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE &&
-                                            wifiDirectSnapshot.state != HotspotProviderState.STARTING,
-                                        onClick = {
-                                            wifiDirectBand = band
-                                            VpnHotspotSharingManager.saveWifiDirectBand(band)
-                                            wifiDirectSaveMessage = ""
-                                        }
-                                    )
-                                    Text(label, style = MaterialTheme.typography.bodyMedium)
-                                }
-                            }
-                            Text(
-                                "The selected band applies the next time App-managed Hotspot starts.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                             Text("Proxy Configuration", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 OutlinedTextField(
@@ -888,12 +873,18 @@ private fun VpnHotspotSharingScreen(
                             if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT && statusMessage.isNotBlank()) {
                                 Text(statusMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                             }
-                            if (wifiDirectSnapshot.failureReason != null) {
+                            if (wifiDirectSnapshot.failureReason != null && wifiDirectSnapshot.failureReason != 2) {
                                 Text(
                                     "Wi-Fi Direct failure reason: ${wifiDirectSnapshot.failureReason}",
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodySmall
                                 )
+                            }
+                            if (wifiDirectSnapshot.failureReason == -10) {
+                                Button(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = onOpenWifiSettingsPanel
+                                ) { Text("Open Wi-Fi settings") }
                             }
                         }
                     }
