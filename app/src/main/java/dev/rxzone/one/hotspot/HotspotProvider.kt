@@ -21,7 +21,8 @@ data class HotspotProviderSnapshot(
     val interfaceName: String? = null,
     val ipv4Address: String? = null,
     val clientCount: Int = 0,
-    val failureReason: Int? = null
+    val failureReason: Int? = null,
+    val failureMessage: String? = null
 ) : java.io.Serializable
 
 fun interface HotspotProviderListener {
