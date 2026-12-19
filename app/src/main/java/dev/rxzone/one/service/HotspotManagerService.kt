@@ -151,7 +151,14 @@ class HotspotManagerService : android.app.Service() {
     private fun publishWifiDirectStatus() {
         val snapshot = wifiDirectProvider?.currentSnapshot()
             ?: HotspotProviderSnapshot(HotspotProviderState.STOPPED)
-        MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
+        val ready = snapshot.state == HotspotProviderState.ACTIVE &&
+            snapshot.ipv4Address != null &&
+            boundIp == snapshot.ipv4Address &&
+            httpServer != null && socksServer != null
+        val published = if (snapshot.state == HotspotProviderState.ACTIVE && !ready) {
+            snapshot.copy(state = HotspotProviderState.STARTING)
+        } else snapshot
+        MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, published)
     }
 
     private fun reconfigure() {
