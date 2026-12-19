@@ -1,0 +1,119 @@
+package dev.rxzone.one.hotspot
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.wifi.p2p.WifiP2pConfig
+import android.net.wifi.p2p.WifiP2pManager
+import android.os.Build
+import android.os.Looper
+
+/**
+ * Creates a Wi-Fi Direct group with this device as Group Owner.
+ * The owning Service forwards connection broadcasts to refreshGroupInfo().
+ */
+class WifiDirectHotspotProvider(
+    context: Context,
+    private val listener: HotspotProviderListener
+) : HotspotProvider {
+    private val appContext = context.applicationContext
+    private val manager = appContext.getSystemService(Context.WIFI_P2P_SERVICE) as WifiP2pManager
+    private var channel: WifiP2pManager.Channel? = null
+    private var current = HotspotProviderSnapshot(HotspotProviderState.STOPPED)
+
+    override val state: HotspotProviderState get() = current.state
+    override val ssid: String? get() = current.ssid
+    override val passphrase: String? get() = current.passphrase
+    override val interfaceName: String? get() = current.interfaceName
+    override val clientCount: Int get() = current.clientCount
+
+    fun isSupported(): Boolean =
+        appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)
+
+    override fun start() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -1))
+            return
+        }
+        if (!isSupported()) {
+            publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -2))
+            return
+        }
+        if (current.state == HotspotProviderState.STARTING || current.state == HotspotProviderState.ACTIVE) return
+
+        publish(HotspotProviderSnapshot(HotspotProviderState.STARTING))
+        channel = manager.initialize(appContext, Looper.getMainLooper()) {
+            publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -3))
+        }
+        val config = try {
+            WifiP2pConfig.Builder()
+                .setNetworkName(DEFAULT_NETWORK_NAME)
+                .setPassphrase(DEFAULT_PASSPHRASE)
+                .build()
+        } catch (_: IllegalArgumentException) {
+            publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -4))
+            return
+        }
+
+        manager.createGroup(channel!!, config, object : WifiP2pManager.ActionListener {
+            override fun onSuccess() = refreshGroupInfo()
+            override fun onFailure(reason: Int) {
+                publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = reason))
+            }
+        })
+    }
+
+    fun refreshGroupInfo() {
+        val activeChannel = channel ?: return
+        manager.requestGroupInfo(activeChannel) { group ->
+            if (group == null) {
+                if (current.state == HotspotProviderState.ACTIVE) {
+                    publish(HotspotProviderSnapshot(HotspotProviderState.STARTING))
+                }
+            } else {
+                publish(snapshotFor(group))
+            }
+        }
+    }
+
+    private fun snapshotFor(group: android.net.wifi.p2p.WifiP2pGroup): HotspotProviderSnapshot {
+        val iface = group.getInterface()
+        val address = iface?.let(HotspotAddressResolver::findIpv4ForInterface)
+        return HotspotProviderSnapshot(
+            state = HotspotProviderState.ACTIVE,
+            ssid = group.networkName,
+            passphrase = group.passphrase,
+            interfaceName = iface,
+            ipv4Address = address,
+            clientCount = group.clientList?.size ?: 0
+        )
+    }
+
+    override fun stop() {
+        val activeChannel = channel
+        if (activeChannel == null) {
+            publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
+            return
+        }
+        manager.removeGroup(activeChannel, object : WifiP2pManager.ActionListener {
+            override fun onSuccess() {
+                channel = null
+                publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
+            }
+            override fun onFailure(reason: Int) {
+                channel = null
+                publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = reason))
+            }
+        })
+    }
+
+    private fun publish(snapshot: HotspotProviderSnapshot) {
+        current = snapshot
+        listener.onStateChanged(snapshot)
+    }
+
+    companion object {
+        // Wi-Fi Direct requires the DIRECT-xy group-name prefix.
+        const val DEFAULT_NETWORK_NAME = "DIRECT-RXZone"
+        const val DEFAULT_PASSPHRASE = "RXZoneWiFi2026"
+    }
+}
