@@ -62,8 +62,8 @@ import dev.rxzone.one.AppConfig
 import dev.rxzone.one.R
 import dev.rxzone.one.enums.PermissionType
 import dev.rxzone.one.helper.MessageHelper
-import dev.rxzone.one.handler.SettingsManager
 import dev.rxzone.one.hotspot.SystemHotspotProvider
+import dev.rxzone.one.service.HotspotManagerService
 import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.hotspot.HotspotProviderSnapshot
 import dev.rxzone.one.hotspot.HotspotProviderState
@@ -86,7 +86,6 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     }
 
     private val systemHotspotProvider = SystemHotspotProvider()
-    private var vpnConnected by mutableStateOf(false)
     private var sharingActive by mutableStateOf(false)
     private var sharingBusy by mutableStateOf(false)
     private var hotspotIp by mutableStateOf<String?>(null)
@@ -108,8 +107,6 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.getIntExtra("key", 0)) {
-                AppConfig.MSG_STATE_RUNNING, AppConfig.MSG_STATE_START_SUCCESS ->
-                    vpnConnected = SettingsManager.isVpnMode() && !SettingsManager.isRootMode()
                 AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED ->
                     hotspotIp = intent.getStringExtra("content")?.takeIf { it.isNotBlank() }
                 AppConfig.MSG_STATE_WIFI_DIRECT_STATUS -> {
@@ -131,24 +128,6 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                             statusMessage = snapshot.failureMessage ?: "Wi-Fi Direct failed (reason ${snapshot.failureReason ?: "unknown"})."
                         }
                     }
-                }
-                AppConfig.MSG_STATE_NOT_RUNNING,
-                AppConfig.MSG_STATE_STOP_SUCCESS -> {
-                    vpnConnected = false
-                    sharingActive = false
-                    sharingBusy = false
-                    wifiDirectSnapshot = HotspotProviderSnapshot(HotspotProviderState.STOPPED)
-                    pendingProviderMode = null
-                }
-                AppConfig.MSG_STATE_START_FAILURE -> {
-                    vpnConnected = false
-                    sharingActive = false
-                    sharingBusy = false
-                    VpnHotspotSharingManager.disable()
-                    wifiDirectSnapshot = HotspotProviderSnapshot(HotspotProviderState.STOPPED)
-                    pendingProviderMode = null
-                    statusMessage = intent.getStringExtra("content")
-                        ?: getString(R.string.hotspot_sharing_start_failed)
                 }
             }
         }
@@ -175,7 +154,6 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        vpnConnected = SettingsManager.isVpnMode() && !SettingsManager.isRootMode()
         scheduleHotspotRefresh()
     }
 
@@ -194,11 +172,6 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             systemHotspotProvider.ipv4Address
         }
         hotspotIp = detectedIp
-        if (sharingActive && detectedIp != null && detectedIp != VpnHotspotSharingManager.hotspotIp()) {
-            if (VpnHotspotSharingManager.updateHotspotIp(detectedIp)) {
-                MessageHelper.sendMsg2Service(this, AppConfig.MSG_STATE_RELOAD_CORE, "")
-            }
-        }
     }
 
     private fun scheduleHotspotRefresh(apDisabled: Boolean = false) {
@@ -248,7 +221,6 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     @Composable
     override fun ScreenContent() {
         VpnHotspotSharingScreen(
-            vpnConnected = vpnConnected,
             sharingActive = sharingActive,
             sharingBusy = sharingBusy,
             hotspotIp = hotspotIp,
@@ -301,18 +273,9 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             return
         }
         sharingBusy = true
-        MessageHelper.sendMsg2ServiceForResult(this, AppConfig.MSG_STATE_RELOAD_CORE, "") { handled ->
-            runOnUiThread {
-                sharingBusy = false
-                if (handled) {
-                    onComplete(true, getString(R.string.hotspot_ports_saved))
-                } else {
-                    VpnHotspotSharingManager.savePorts(oldHttp, oldSocks)
-                    MessageHelper.sendMsg2Service(this, AppConfig.MSG_STATE_RELOAD_CORE, "")
-                    onComplete(false, getString(R.string.hotspot_ports_save_failed))
-                }
-            }
-        }
+        HotspotManagerService.reconfigure(this)
+        sharingBusy = false
+        onComplete(true, getString(R.string.hotspot_ports_saved))
     }
 
     private fun selectProviderMode(mode: String) {
@@ -331,21 +294,16 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         sharingBusy = true
         if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
             pendingProviderMode = mode
-            MessageHelper.sendMsg2Service(this, AppConfig.MSG_STOP_WIFI_DIRECT_HOTSPOT, "")
+            HotspotManagerService.stopWifiDirect(this)
         } else {
             VpnHotspotSharingManager.disable()
-            MessageHelper.sendMsg2ServiceForResult(this, AppConfig.MSG_STATE_RELOAD_CORE, "") { handled ->
-                runOnUiThread {
-                    sharingActive = false
-                    sharingBusy = false
-                    if (handled) {
-                        selectedProviderMode = mode
-                        VpnHotspotSharingManager.saveProviderMode(mode)
-                        if (mode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) hotspotIp = null
-                        statusMessage = ""
-                    } else statusMessage = getString(R.string.hotspot_sharing_stop_reload_failed)
-                }
-            }
+            HotspotManagerService.reconfigure(this)
+            sharingActive = false
+            sharingBusy = false
+            selectedProviderMode = mode
+            VpnHotspotSharingManager.saveProviderMode(mode)
+            if (mode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) hotspotIp = null
+            statusMessage = ""
         }
     }
 
@@ -354,10 +312,6 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     private fun startWifiDirectSharing(httpPort: Int, socksPort: Int) {
         statusMessage = ""
-        if (!vpnConnected || !SettingsManager.isVpnMode() || SettingsManager.isRootMode()) {
-            statusMessage = getString(R.string.hotspot_vpn_required)
-            return
-        }
         val portError = VpnHotspotSharingManager.validatePorts(httpPort, socksPort)
         if (portError != null) {
             statusMessage = portError
@@ -368,7 +322,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             VpnHotspotSharingManager.saveProviderMode(VpnHotspotSharingManager.MODE_WIFI_DIRECT)
             selectedProviderMode = VpnHotspotSharingManager.MODE_WIFI_DIRECT
             sharingBusy = true
-            MessageHelper.sendMsg2Service(this, AppConfig.MSG_START_WIFI_DIRECT_HOTSPOT, "")
+            HotspotManagerService.startWifiDirect(this)
         }
         val startAfterPermissions = {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
@@ -413,15 +367,11 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     private fun stopWifiDirectSharing() {
         sharingBusy = true
-        MessageHelper.sendMsg2Service(this, AppConfig.MSG_STOP_WIFI_DIRECT_HOTSPOT, "")
+        HotspotManagerService.stopWifiDirect(this)
     }
 
     private fun startSharing(httpPort: Int, socksPort: Int) {
         statusMessage = ""
-        if (!vpnConnected || !SettingsManager.isVpnMode() || SettingsManager.isRootMode()) {
-            statusMessage = getString(R.string.hotspot_vpn_required)
-            return
-        }
         val enable = {
             val ip = systemHotspotProvider.ipv4Address
             if (ip == null) {
@@ -435,20 +385,11 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                     sharingBusy = true
                     try {
                         VpnHotspotSharingManager.enable(ip, httpPort, socksPort)
-                        MessageHelper.sendMsg2ServiceForResult(this, AppConfig.MSG_STATE_RELOAD_CORE, "") { handled ->
-                            runOnUiThread {
-                                sharingBusy = false
-                                if (handled) {
-                                    sharingActive = true
-                                    hotspotIp = ip
-                                    statusMessage = getString(R.string.hotspot_sharing_started)
-                                } else {
-                                    VpnHotspotSharingManager.disable()
-                                    sharingActive = false
-                                    statusMessage = getString(R.string.hotspot_sharing_start_failed)
-                                }
-                            }
-                        }
+                        HotspotManagerService.reconfigure(this)
+                        sharingBusy = false
+                        sharingActive = true
+                        hotspotIp = ip
+                        statusMessage = getString(R.string.hotspot_sharing_started)
                     } catch (error: Exception) {
                         sharingBusy = false
                         statusMessage = error.message ?: getString(R.string.hotspot_sharing_start_failed)
@@ -465,29 +406,16 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         statusMessage = ""
         sharingBusy = true
         VpnHotspotSharingManager.disable()
-        if (!vpnConnected) {
-            sharingActive = false
-            sharingBusy = false
-            statusMessage = getString(R.string.hotspot_sharing_stopped)
-            return
-        }
-        MessageHelper.sendMsg2ServiceForResult(this, AppConfig.MSG_STATE_RELOAD_CORE, "") { handled ->
-            runOnUiThread {
-                sharingActive = false
-                sharingBusy = false
-                statusMessage = getString(
-                    if (handled) R.string.hotspot_sharing_stopped
-                    else R.string.hotspot_sharing_stop_reload_failed
-                )
-            }
-        }
+        HotspotManagerService.reconfigure(this)
+        sharingActive = false
+        sharingBusy = false
+        statusMessage = getString(R.string.hotspot_sharing_stopped)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VpnHotspotSharingScreen(
-    vpnConnected: Boolean,
     sharingActive: Boolean,
     sharingBusy: Boolean,
     hotspotIp: String?,
@@ -664,7 +592,7 @@ private fun VpnHotspotSharingScreen(
                         }
                         Button(
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM && !sharingBusy && (systemSharingActive || vpnConnected && wifiEnabled && portError == null),
+                            enabled = selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM && !sharingBusy && (systemSharingActive || wifiEnabled && portError == null),
                             onClick = {
                                 if (systemSharingActive) onStopSharing()
                                 else onStartSharing(httpValue!!, socksValue!!)
@@ -901,7 +829,7 @@ private fun VpnHotspotSharingScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT && !sharingBusy && (
                                     wifiDirectSnapshot.state == HotspotProviderState.ACTIVE ||
-                                    vpnConnected && portError == null
+                                    portError == null
                                 ),
                                 onClick = {
                                     if (wifiDirectSnapshot.state == HotspotProviderState.ACTIVE) onStopWifiDirect()
