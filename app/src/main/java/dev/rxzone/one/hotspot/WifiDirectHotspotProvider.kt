@@ -30,6 +30,7 @@ class WifiDirectHotspotProvider(
     override val passphrase: String? get() = current.passphrase
     override val interfaceName: String? get() = current.interfaceName
     override val clientCount: Int get() = current.clientCount
+    override val ipv4Address: String? get() = current.ipv4Address
 
     fun isSupported(): Boolean =
         appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)
