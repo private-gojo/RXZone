@@ -27,7 +27,11 @@ class PermissionHelper(private val activity: ComponentActivity) {
      * @param permissionType the type of permission
      * @param onGranted called when permission is granted (called immediately if already granted)
      */
-    fun request(permissionType: PermissionType, onGranted: () -> Unit) {
+    fun request(
+        permissionType: PermissionType,
+        onGranted: () -> Unit,
+        onDenied: ((permanentlyDenied: Boolean) -> Unit)? = null
+    ) {
         val permission = permissionType.getPermission()
         if (ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED) {
             onGranted()
@@ -36,6 +40,7 @@ class PermissionHelper(private val activity: ComponentActivity) {
                 if (isGranted) {
                     onGranted()
                 } else {
+                    onDenied?.invoke(!activity.shouldShowRequestPermissionRationale(permission))
                     val message = activity.getString(
                         R.string.toast_permission_denied_for,
                         activity.getString(permissionType.getLabelRes())
