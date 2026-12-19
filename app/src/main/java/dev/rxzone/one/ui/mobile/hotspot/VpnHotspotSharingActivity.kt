@@ -126,7 +126,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                         if (snapshot.state == HotspotProviderState.FAILED) {
                             sharingActive = false
                             sharingBusy = false
-                            statusMessage = "Wi-Fi Direct failed (reason ${snapshot.failureReason ?: "unknown"})."
+                            statusMessage = snapshot.failureMessage ?: "Wi-Fi Direct failed (reason ${snapshot.failureReason ?: "unknown"})."
                         }
                     }
                 }
@@ -307,7 +307,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         if (mode == selectedProviderMode || sharingBusy) return
         val currentProviderActive = sharingActive || (
             selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT &&
-                wifiDirectSnapshot.state in setOf(HotspotProviderState.ACTIVE, HotspotProviderState.STARTING)
+                wifiDirectSnapshot.state != HotspotProviderState.STOPPED
         )
         if (!currentProviderActive) {
             selectedProviderMode = mode
