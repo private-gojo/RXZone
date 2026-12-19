@@ -804,7 +804,11 @@ private fun VpnHotspotSharingScreen(
                                 ),
                                 onClick = {
                                     if (wifiDirectSnapshot.state == HotspotProviderState.ACTIVE) onStopWifiDirect()
-                                    else onStartWifiDirect(httpValue!!, socksValue!!)
+                                    else {
+                                        val credentialError = onSaveWifiDirectCredentials(wifiDirectSsid, wifiDirectPassphrase)
+                                        if (credentialError != null) wifiDirectSaveMessage = credentialError
+                                        else onStartWifiDirect(httpValue!!, socksValue!!)
+                                    }
                                 }
                             ) {
                                 Text(
