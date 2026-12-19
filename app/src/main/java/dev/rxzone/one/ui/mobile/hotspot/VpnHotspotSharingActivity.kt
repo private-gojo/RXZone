@@ -63,7 +63,7 @@ import dev.rxzone.one.R
 import dev.rxzone.one.enums.PermissionType
 import dev.rxzone.one.helper.MessageHelper
 import dev.rxzone.one.handler.SettingsManager
-import dev.rxzone.one.hotspot.HotspotAddressResolver
+import dev.rxzone.one.hotspot.SystemHotspotProvider
 import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.hotspot.HotspotProviderSnapshot
 import dev.rxzone.one.hotspot.HotspotProviderState
@@ -84,6 +84,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         const val WIFI_AP_STATE_DISABLED = 11
     }
 
+    private val systemHotspotProvider = SystemHotspotProvider()
     private var vpnConnected by mutableStateOf(false)
     private var sharingActive by mutableStateOf(false)
     private var sharingBusy by mutableStateOf(false)
@@ -187,7 +188,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             return
         }
         val detectedIp = withContext(Dispatchers.IO) {
-            HotspotAddressResolver.findHotspotIpv4()
+            systemHotspotProvider.ipv4Address
         }
         hotspotIp = detectedIp
         if (sharingActive && detectedIp != null && detectedIp != VpnHotspotSharingManager.hotspotIp()) {
