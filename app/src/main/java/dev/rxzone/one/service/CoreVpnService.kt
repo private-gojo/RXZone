@@ -205,10 +205,15 @@ class CoreVpnService : VpnService(), ServiceControl {
                 HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -2))
             return
         }
-        if (wifiDirectProvider?.state == HotspotProviderState.ACTIVE ||
-            wifiDirectProvider?.state == HotspotProviderState.STARTING
-        ) return
-        wifiDirectProvider?.stop()
+        val existingProvider = wifiDirectProvider
+        if (existingProvider != null && existingProvider.state != HotspotProviderState.STOPPED) {
+            if (!wifiDirectStopping) {
+                wifiDirectStopping = true
+                wifiDirectStopNeedsReload = VpnHotspotSharingManager.isEnabled()
+                existingProvider.stop()
+            }
+            return
+        }
         wifiDirectProvider = WifiDirectHotspotProvider(this) { snapshot ->
             if (snapshot.state == HotspotProviderState.STOPPED && wifiDirectStopping) {
                 finishWifiDirectStop()
