@@ -59,6 +59,7 @@ class CoreVpnService : VpnService(), ServiceControl {
     private var wifiDirectApplying = false
     private var wifiDirectStopping = false
     private var wifiDirectStopNeedsReload = false
+    private var wifiDirectRestartAfterStop = false
     private val wifiP2pStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION) {
@@ -209,6 +210,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         if (existingProvider != null && existingProvider.state != HotspotProviderState.STOPPED) {
             if (!wifiDirectStopping) {
                 wifiDirectStopping = true
+                wifiDirectRestartAfterStop = existingProvider.state == HotspotProviderState.FAILED
                 wifiDirectStopNeedsReload = VpnHotspotSharingManager.isEnabled()
                 existingProvider.stop()
             }
@@ -286,6 +288,11 @@ class CoreVpnService : VpnService(), ServiceControl {
                 HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -7)
             }
             MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
+            val restart = wifiDirectRestartAfterStop
+            wifiDirectRestartAfterStop = false
+            if (restart) {
+                hotspotMonitorScope.launch(Dispatchers.Main) { startWifiDirectHotspot() }
+            }
         }
     }
 
