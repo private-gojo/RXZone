@@ -7,8 +7,10 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -45,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,6 +62,10 @@ import dev.rxzone.one.helper.MessageHelper
 import dev.rxzone.one.handler.SettingsManager
 import dev.rxzone.one.hotspot.HotspotAddressResolver
 import dev.rxzone.one.hotspot.VpnHotspotSharingManager
+import dev.rxzone.one.hotspot.HotspotProviderSnapshot
+import dev.rxzone.one.hotspot.HotspotProviderState
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import dev.rxzone.one.ui.mobile.base.HelperBaseComponentActivity
 import dev.rxzone.one.util.Utils
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +85,8 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     private var sharingActive by mutableStateOf(false)
     private var sharingBusy by mutableStateOf(false)
     private var hotspotIp by mutableStateOf<String?>(null)
+    private var wifiDirectSnapshot by mutableStateOf(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
+    private var selectedProviderMode by mutableStateOf(VpnHotspotSharingManager.providerMode())
     private var statusMessage by mutableStateOf("")
     private var hotspotCardExpanded = false
     private var hotspotPollJob: Job? = null
@@ -96,6 +106,20 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                     vpnConnected = SettingsManager.isVpnMode() && !SettingsManager.isRootMode()
                 AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED ->
                     hotspotIp = intent.getStringExtra("content")?.takeIf { it.isNotBlank() }
+                AppConfig.MSG_STATE_WIFI_DIRECT_STATUS -> {
+                    val snapshot = intent.getSerializableExtra("content") as? HotspotProviderSnapshot
+                    if (snapshot != null) {
+                        wifiDirectSnapshot = snapshot
+                        if (snapshot.ipv4Address != null) hotspotIp = snapshot.ipv4Address
+                        sharingActive = snapshot.state == HotspotProviderState.ACTIVE && snapshot.ipv4Address != null
+                        sharingBusy = snapshot.state == HotspotProviderState.STARTING
+                        if (snapshot.state == HotspotProviderState.FAILED) {
+                            sharingActive = false
+                            sharingBusy = false
+                            statusMessage = "Wi-Fi Direct failed (reason ${snapshot.failureReason ?: "unknown"})."
+                        }
+                    }
+                }
                 AppConfig.MSG_STATE_NOT_RUNNING,
                 AppConfig.MSG_STATE_STOP_SUCCESS -> {
                     vpnConnected = false
@@ -206,13 +230,20 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             sharingBusy = sharingBusy,
             hotspotIp = hotspotIp,
             statusMessage = statusMessage,
+            selectedProviderMode = selectedProviderMode,
+            wifiDirectSnapshot = wifiDirectSnapshot,
+            wifiDirectSupported = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_DIRECT),
             onBack = { finish() },
             onCopy = { Utils.setClipboard(this, it) },
             onOpenHotspotSettings = ::openHotspotSettings,
             onCardExpandedChanged = ::onHotspotCardExpandedChanged,
             onSavePorts = ::savePorts,
             onStartSharing = ::startSharing,
-            onStopSharing = ::stopSharing
+            onStopSharing = ::stopSharing,
+            onSelectProviderMode = ::selectProviderMode,
+            onStartWifiDirect = ::startWifiDirectSharing,
+            onStopWifiDirect = ::stopWifiDirectSharing,
+            onSaveWifiDirectCredentials = ::saveWifiDirectCredentials
         )
     }
 
@@ -256,6 +287,89 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun selectProviderMode(mode: String) {
+        if (mode == selectedProviderMode || sharingBusy) return
+        val applyMode = {
+            selectedProviderMode = mode
+            VpnHotspotSharingManager.saveProviderMode(mode)
+            statusMessage = ""
+        }
+        if (!sharingActive) {
+            applyMode()
+            return
+        }
+        sharingBusy = true
+        val stopMessage = if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
+            AppConfig.MSG_STOP_WIFI_DIRECT_HOTSPOT
+        } else {
+            VpnHotspotSharingManager.disable()
+            AppConfig.MSG_STATE_RELOAD_CORE
+        }
+        MessageHelper.sendMsg2ServiceForResult(this, stopMessage, "") { handled ->
+            runOnUiThread {
+                sharingActive = false
+                sharingBusy = false
+                if (handled || stopMessage == AppConfig.MSG_STATE_RELOAD_CORE) applyMode()
+                else statusMessage = getString(R.string.hotspot_sharing_stop_reload_failed)
+            }
+        }
+    }
+
+    private fun saveWifiDirectCredentials(ssid: String, passphrase: String): String? =
+        VpnHotspotSharingManager.saveWifiDirectCredentials(ssid, passphrase)
+
+    private fun startWifiDirectSharing(httpPort: Int, socksPort: Int) {
+        statusMessage = ""
+        if (!vpnConnected || !SettingsManager.isVpnMode() || SettingsManager.isRootMode()) {
+            statusMessage = getString(R.string.hotspot_vpn_required)
+            return
+        }
+        val portError = VpnHotspotSharingManager.validatePorts(httpPort, socksPort)
+        if (portError != null) {
+            statusMessage = portError
+            return
+        }
+        val start = {
+            VpnHotspotSharingManager.savePorts(httpPort, socksPort)
+            VpnHotspotSharingManager.saveProviderMode(VpnHotspotSharingManager.MODE_WIFI_DIRECT)
+            selectedProviderMode = VpnHotspotSharingManager.MODE_WIFI_DIRECT
+            sharingBusy = true
+            MessageHelper.sendMsg2Service(this, AppConfig.MSG_START_WIFI_DIRECT_HOTSPOT, "")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            checkAndRequestPermission(
+                PermissionType.WIFI_DIRECT,
+                start,
+                { permanentlyDenied ->
+                    selectedProviderMode = VpnHotspotSharingManager.MODE_SYSTEM
+                    VpnHotspotSharingManager.saveProviderMode(VpnHotspotSharingManager.MODE_SYSTEM)
+                    statusMessage = "Nearby Wi-Fi permission denied. Switched to System Hotspot."
+                    if (permanentlyDenied) {
+                        android.app.AlertDialog.Builder(this)
+                            .setMessage("Allow Nearby Wi-Fi devices permission in app settings to use App-managed Hotspot.")
+                            .setPositiveButton("Settings") { _, _ ->
+                                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", packageName, null)))
+                            }
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show()
+                    }
+                }
+            )
+        } else {
+            checkAndRequestPermission(PermissionType.WIFI_DIRECT, start, {
+                selectedProviderMode = VpnHotspotSharingManager.MODE_SYSTEM
+                VpnHotspotSharingManager.saveProviderMode(VpnHotspotSharingManager.MODE_SYSTEM)
+                statusMessage = "Location permission denied. Switched to System Hotspot."
+            })
+        }
+    }
+
+    private fun stopWifiDirectSharing() {
+        sharingBusy = true
+        MessageHelper.sendMsg2Service(this, AppConfig.MSG_STOP_WIFI_DIRECT_HOTSPOT, "")
     }
 
     private fun startSharing(httpPort: Int, socksPort: Int) {
@@ -334,13 +448,20 @@ private fun VpnHotspotSharingScreen(
     sharingBusy: Boolean,
     hotspotIp: String?,
     statusMessage: String,
+    selectedProviderMode: String,
+    wifiDirectSnapshot: HotspotProviderSnapshot,
+    wifiDirectSupported: Boolean,
     onBack: () -> Unit,
     onCopy: (String) -> Unit,
     onOpenHotspotSettings: () -> Unit,
     onCardExpandedChanged: (Boolean) -> Unit,
     onSavePorts: (Int, Int, (Boolean, String?) -> Unit) -> Unit,
     onStartSharing: (Int, Int) -> Unit,
-    onStopSharing: () -> Unit
+    onStopSharing: () -> Unit,
+    onSelectProviderMode: (String) -> Unit,
+    onStartWifiDirect: (Int, Int) -> Unit,
+    onStopWifiDirect: () -> Unit,
+    onSaveWifiDirectCredentials: (String, String) -> String?
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var httpPort by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.httpPort().toString()) }
