@@ -4,6 +4,7 @@ import dev.rxzone.one.handler.MmkvManager
 import java.net.Inet4Address
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.security.SecureRandom
 
 /**
  * Configuration and lifecycle state for the non-root VPN hotspot proxy listeners.
@@ -30,7 +31,6 @@ object VpnHotspotSharingManager {
     const val MODE_SYSTEM = "system"
     const val MODE_WIFI_DIRECT = "wifi_direct"
     const val DEFAULT_WIFI_DIRECT_SSID = "DIRECT-RXZone"
-    const val DEFAULT_WIFI_DIRECT_PASSPHRASE = "RXZoneWiFi2026"
 
     fun providerMode(): String =
         MmkvManager.decodeSettingsString(PREF_PROVIDER_MODE)?.takeIf {
@@ -46,7 +46,17 @@ object VpnHotspotSharingManager {
         MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_SSID) ?: DEFAULT_WIFI_DIRECT_SSID
 
     fun wifiDirectPassphrase(): String =
-        MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_PASSPHRASE) ?: DEFAULT_WIFI_DIRECT_PASSPHRASE
+        MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_PASSPHRASE) ?: generateWifiDirectPassphrase().also {
+            MmkvManager.encodeSettings(PREF_WIFI_DIRECT_PASSPHRASE, it)
+        }
+
+    private fun generateWifiDirectPassphrase(): String {
+        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
+        val random = SecureRandom()
+        return buildString(16) {
+            repeat(16) { append(alphabet[random.nextInt(alphabet.length)]) }
+        }
+    }
 
     fun saveWifiDirectCredentials(ssid: String, passphrase: String): String? {
         if (!ssid.matches(Regex("DIRECT-[A-Za-z0-9]{2}[A-Za-z0-9_-]{0,23}"))) {
