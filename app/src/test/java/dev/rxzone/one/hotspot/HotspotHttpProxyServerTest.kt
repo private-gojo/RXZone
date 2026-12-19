@@ -83,6 +83,84 @@ class HotspotHttpProxyServerTest {
         }
     }
 
+
+    @Test
+    fun forwardsPlainHttpRequestToUpstreamSocket() {
+        val upstreamListener = java.net.ServerSocket(0)
+        val received = java.util.concurrent.atomic.AtomicReference<String>()
+        val upstreamFailure = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+        val upstreamThread = Thread {
+            try {
+                upstreamListener.accept().use { upstream ->
+                    val input = upstream.getInputStream()
+                    val output = upstream.getOutputStream()
+                    assertEquals(5, input.read())
+                    assertEquals(1, input.read())
+                    assertEquals(0, input.read())
+                    output.write(byteArrayOf(5, 0))
+                    output.flush()
+
+                    val head = ByteArray(4)
+                    var offset = 0
+                    while (offset < head.size) offset += input.read(head, offset, head.size - offset)
+                    assertEquals(5, head[0].toInt())
+                    assertEquals(1, head[1].toInt())
+                    when (head[3].toInt()) {
+                        1 -> input.readNBytes(4)
+                        3 -> input.readNBytes(input.read())
+                        4 -> input.readNBytes(16)
+                    }
+                    input.readNBytes(2)
+                    output.write(byteArrayOf(5, 0, 0, 1, 127, 0, 0, 1, 0, 80))
+                    output.flush()
+
+                    val request = ByteArrayOutputStream()
+                    var matched = 0
+                    val terminator = byteArrayOf(13, 10, 13, 10)
+                    while (matched < 4) {
+                        val value = input.read()
+                        if (value < 0) break
+                        request.write(value)
+                        matched = if (value.toByte() == terminator[matched]) matched + 1 else if (value == 13) 1 else 0
+                    }
+                    received.set(request.toString(StandardCharsets.ISO_8859_1))
+                    output.write("HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nOK".toByteArray(StandardCharsets.ISO_8859_1))
+                    output.flush()
+                }
+            } catch (error: Throwable) {
+                upstreamFailure.set(error)
+            } finally {
+                upstreamListener.close()
+            }
+        }.apply { isDaemon = true; start() }
+
+        val registration = HotspotBackendRegistry.register("http-forward-test") {
+            HotspotUpstream("127.0.0.1", upstreamListener.localPort)
+        }
+        val proxyPort = freePort()
+        try {
+            HotspotHttpProxyServer().use { proxy ->
+                proxy.start(java.net.InetAddress.getLoopbackAddress(), proxyPort)
+                java.net.Socket("127.0.0.1", proxyPort).use { client ->
+                    client.soTimeout = 3_000
+                    client.getOutputStream().write(
+                        "GET http://example.com/resource HTTP/1.1\\r\\nHost: example.com\\r\\n\\r\\n"
+                            .toByteArray(StandardCharsets.ISO_8859_1)
+                    )
+                    client.getOutputStream().flush()
+                    val response = client.getInputStream().bufferedReader(StandardCharsets.ISO_8859_1).readText()
+                    assertTrue(response.startsWith("HTTP/1.1 200 OK"))
+                }
+            }
+            upstreamThread.join(3_000)
+            upstreamFailure.get()?.let { throw AssertionError("Fake SOCKS5 upstream failed", it) }
+            assertTrue(received.get()?.startsWith("GET /resource HTTP/1.1") == true, received.get())
+        } finally {
+            HotspotBackendRegistry.unregister(registration)
+            runCatching { upstreamListener.close() }
+        }
+    }
+
     private fun freePort(): Int = java.net.ServerSocket(0).use { it.localPort }
 
 }
