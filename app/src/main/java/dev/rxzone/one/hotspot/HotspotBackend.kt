@@ -72,9 +72,8 @@ object HotspotBackendRegistry {
     }
 
     /**
-     * Acquires an upstream while holding the registry lock. Handlers can use
-     * this for the short upstream socket-connect operation so unregister()
-     * cannot complete while a new connection is being established.
+     * Legacy helper for atomic registry operations. Do not perform network I/O
+     * inside this block: it holds the global registry lock for its full duration.
      */
     fun <T> withUpstream(block: (HotspotUpstream) -> T): T? = synchronized(lock) {
         val upstream = runCatching { active?.backend?.getUpstream() }.getOrNull()
