@@ -325,10 +325,26 @@ private object Socks5Handshake {
             throw IOException("SOCKS5 upstream selected an unsupported authentication method.")
         }
 
-        val hostBytes = java.net.IDN.toASCII(destinationHost).toByteArray(StandardCharsets.US_ASCII)
-        if (hostBytes.isEmpty() || hostBytes.size > 255) throw IOException("Destination host is invalid.")
-        output.write(byteArrayOf(5, 1, 0, 3, hostBytes.size.toByte()))
-        output.write(hostBytes)
+        val ipv4 = parseIpv4(destinationHost)
+        val ipv6 = if (destinationHost.contains(':')) {
+            runCatching { java.net.InetAddress.getByName(destinationHost).address.takeIf { it.size == 16 } }.getOrNull()
+        } else null
+        when {
+            ipv4 != null -> {
+                output.write(byteArrayOf(5, 1, 0, 1))
+                output.write(ipv4)
+            }
+            ipv6 != null -> {
+                output.write(byteArrayOf(5, 1, 0, 4))
+                output.write(ipv6)
+            }
+            else -> {
+                val hostBytes = java.net.IDN.toASCII(destinationHost).toByteArray(StandardCharsets.US_ASCII)
+                if (hostBytes.isEmpty() || hostBytes.size > 255) throw IOException("Destination host is invalid.")
+                output.write(byteArrayOf(5, 1, 0, 3, hostBytes.size.toByte()))
+                output.write(hostBytes)
+            }
+        }
         output.write(byteArrayOf((destinationPort ushr 8).toByte(), destinationPort.toByte()))
         output.flush()
 
@@ -342,6 +358,13 @@ private object Socks5Handshake {
             4 -> readExactly(input, 16 + 2)
             else -> throw IOException("SOCKS5 upstream returned an invalid address type.")
         }
+    }
+
+    private fun parseIpv4(host: String): ByteArray? {
+        val parts = host.split('.')
+        if (parts.size != 4) return null
+        val octets = parts.map { it.toIntOrNull()?.takeIf { value -> value in 0..255 } ?: return null }
+        return octets.map { it.toByte() }.toByteArray()
     }
 
     private fun readExactly(input: InputStream, size: Int): ByteArray {

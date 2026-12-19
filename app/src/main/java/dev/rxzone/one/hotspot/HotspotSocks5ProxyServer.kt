@@ -1,0 +1,257 @@
+package dev.rxzone.one.hotspot
+
+import java.io.ByteArrayOutputStream
+import java.io.Closeable
+import java.io.DataInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * SOCKS5 TCP CONNECT proxy for hotspot clients.
+ *
+ * The client-facing listener accepts no-auth SOCKS5 and chains every request
+ * through the active core's local SOCKS5 endpoint. It never dials destinations
+ * directly and returns a failure when no core backend is registered.
+ */
+class HotspotSocks5ProxyServer(
+    private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
+    private val handshakeTimeoutMs: Int = DEFAULT_HANDSHAKE_TIMEOUT_MS,
+    private val onError: (Throwable) -> Unit = {},
+) : Closeable {
+
+    private val clients = ConcurrentHashMap.newKeySet<Socket>()
+    private val running = AtomicBoolean(false)
+
+    @Volatile
+    private var listener: ServerSocket? = null
+
+    @Synchronized
+    @Throws(IOException::class)
+    fun start(bindAddress: InetAddress, port: Int) {
+        check(!running.get()) { "SOCKS5 proxy is already running." }
+        require(port in 1..65535) { "SOCKS5 proxy port is invalid." }
+
+        val server = ServerSocket()
+        server.reuseAddress = true
+        server.bind(InetSocketAddress(bindAddress, port))
+        listener = server
+        running.set(true)
+        Thread({ acceptClients(server) }, "rx-hotspot-socks-accept").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        running.set(false)
+        runCatching { listener?.close() }
+        listener = null
+        clients.toList().forEach { runCatching { it.close() } }
+        clients.clear()
+    }
+
+    private fun acceptClients(server: ServerSocket) {
+        while (running.get()) {
+            try {
+                val client = server.accept()
+                if (!running.get()) {
+                    client.close()
+                    break
+                }
+                clients.add(client)
+                Thread({ handleClient(client) }, "rx-hotspot-socks-client").apply {
+                    isDaemon = true
+                    start()
+                }
+            } catch (error: IOException) {
+                if (running.get()) onError(error)
+                break
+            } catch (error: Throwable) {
+                onError(error)
+            }
+        }
+    }
+
+    private fun handleClient(client: Socket) {
+        client.use { socket ->
+            try {
+                socket.soTimeout = handshakeTimeoutMs
+                val input = DataInputStream(socket.getInputStream())
+                val output = socket.getOutputStream()
+                if (!negotiateNoAuth(input, output)) return
+
+                val request = readRequest(input)
+                if (request.command != CMD_CONNECT) {
+                    writeReply(output, REPLY_COMMAND_NOT_SUPPORTED)
+                    return
+                }
+
+                val upstream = connectThroughBackend(request.host, request.port)
+                if (upstream == null) {
+                    writeReply(output, REPLY_GENERAL_FAILURE)
+                    return
+                }
+
+                upstream.use { remote ->
+                    socket.soTimeout = 0
+                    remote.soTimeout = 0
+                    writeReply(output, REPLY_SUCCEEDED)
+                    output.flush()
+                    relayBidirectional(socket, remote)
+                }
+            } catch (error: SocksRequestException) {
+                runCatching { writeReply(socket.getOutputStream(), error.replyCode) }
+            } catch (error: Throwable) {
+                if (running.get()) onError(error)
+                runCatching { writeReply(socket.getOutputStream(), REPLY_GENERAL_FAILURE) }
+            } finally {
+                clients.remove(socket)
+            }
+        }
+    }
+
+    private fun negotiateNoAuth(input: InputStream, output: OutputStream): Boolean {
+        val version = input.read()
+        val methodCount = input.read()
+        if (version != SOCKS_VERSION || methodCount !in 1..255) {
+            runCatching { output.write(byteArrayOf(SOCKS_VERSION.toByte(), METHOD_UNACCEPTABLE.toByte())) }
+            return false
+        }
+        var supportsNoAuth = false
+        repeat(methodCount) {
+            if (input.read() == METHOD_NO_AUTH) supportsNoAuth = true
+        }
+        output.write(byteArrayOf(SOCKS_VERSION.toByte(), (if (supportsNoAuth) METHOD_NO_AUTH else METHOD_UNACCEPTABLE).toByte()))
+        output.flush()
+        return supportsNoAuth
+    }
+
+    internal fun readRequest(input: InputStream): SocksRequest {
+        val version = input.read()
+        val command = input.read()
+        val reserved = input.read()
+        val addressType = input.read()
+        if (version != SOCKS_VERSION || command < 0 || reserved != 0 || addressType < 0) {
+            throw SocksRequestException(REPLY_GENERAL_FAILURE, "Malformed SOCKS5 request.")
+        }
+
+        val host = when (addressType) {
+            ATYP_IPV4 -> readExact(input, 4).joinToString(".") { (it.toInt() and 0xff).toString() }
+            ATYP_DOMAIN -> {
+                val length = input.read()
+                if (length !in 1..255) throw SocksRequestException(REPLY_ADDRESS_NOT_SUPPORTED, "Invalid domain length.")
+                String(readExact(input, length), StandardCharsets.US_ASCII)
+            }
+            ATYP_IPV6 -> {
+                val bytes = readExact(input, 16)
+                InetAddress.getByAddress(bytes).hostAddress
+            }
+            else -> throw SocksRequestException(REPLY_ADDRESS_NOT_SUPPORTED, "Unsupported SOCKS5 address type.")
+        }
+        val portBytes = readExact(input, 2)
+        val port = ((portBytes[0].toInt() and 0xff) shl 8) or (portBytes[1].toInt() and 0xff)
+        if (host.isBlank() || port !in 1..65535) {
+            throw SocksRequestException(REPLY_GENERAL_FAILURE, "Invalid SOCKS5 destination.")
+        }
+        return SocksRequest(command, host, port, addressType)
+    }
+
+    private fun connectThroughBackend(host: String, port: Int): Socket? {
+        return HotspotBackendRegistry.withUpstream { upstream ->
+            val socket = Socket()
+            try {
+                socket.connect(InetSocketAddress(upstream.host, upstream.port), connectTimeoutMs)
+                socket.soTimeout = connectTimeoutMs
+                Socks5Handshake.connect(socket, host, port, upstream.username, upstream.password)
+                socket.soTimeout = 0
+                socket
+            } catch (error: Throwable) {
+                runCatching { socket.close() }
+                throw error
+            }
+        }
+    }
+
+    private fun writeReply(output: OutputStream, replyCode: Int) {
+        output.write(byteArrayOf(
+            SOCKS_VERSION.toByte(), replyCode.toByte(), 0,
+            ATYP_IPV4.toByte(), 0, 0, 0, 0, 0, 0
+        ))
+        output.flush()
+    }
+
+    private fun relayBidirectional(client: Socket, upstream: Socket) {
+        val completed = CountDownLatch(2)
+        fun pump(input: InputStream, output: OutputStream, shutdown: () -> Unit) {
+            try {
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    output.flush()
+                }
+            } catch (_: IOException) {
+            } finally {
+                runCatching(shutdown)
+                completed.countDown()
+            }
+        }
+
+        Thread({ pump(client.getInputStream(), upstream.getOutputStream()) { upstream.shutdownOutput() } },
+            "rx-hotspot-socks-up").apply { isDaemon = true; start() }
+        Thread({ pump(upstream.getInputStream(), client.getOutputStream()) { client.shutdownOutput() } },
+            "rx-hotspot-socks-down").apply { isDaemon = true; start() }
+        completed.await()
+    }
+
+    internal data class SocksRequest(
+        val command: Int,
+        val host: String,
+        val port: Int,
+        val addressType: Int,
+    )
+
+    private class SocksRequestException(
+        val replyCode: Int,
+        message: String,
+    ) : IOException(message)
+
+    private fun readExact(input: InputStream, size: Int): ByteArray {
+        val bytes = ByteArray(size)
+        var offset = 0
+        while (offset < size) {
+            val count = input.read(bytes, offset, size - offset)
+            if (count < 0) throw SocksRequestException(REPLY_GENERAL_FAILURE, "Incomplete SOCKS5 request.")
+            offset += count
+        }
+        return bytes
+    }
+
+    companion object {
+        const val DEFAULT_CONNECT_TIMEOUT_MS = 5_000
+        const val DEFAULT_HANDSHAKE_TIMEOUT_MS = 15_000
+
+        internal const val SOCKS_VERSION = 5
+        internal const val METHOD_NO_AUTH = 0
+        internal const val METHOD_UNACCEPTABLE = 0xff
+        internal const val CMD_CONNECT = 1
+        internal const val ATYP_IPV4 = 1
+        internal const val ATYP_DOMAIN = 3
+        internal const val ATYP_IPV6 = 4
+        internal const val REPLY_SUCCEEDED = 0
+        internal const val REPLY_GENERAL_FAILURE = 1
+        internal const val REPLY_COMMAND_NOT_SUPPORTED = 7
+        internal const val REPLY_ADDRESS_NOT_SUPPORTED = 8
+    }
+}
