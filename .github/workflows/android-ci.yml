@@ -8,6 +8,7 @@ on:
       - feature/vpn-hotspot-sharing-rxzone
       - spike/wifi-direct-hotspot
       - fix/hotspot-runtime-capabilities
+      - feature/hotspot-standalone
   pull_request:
     branches:
       - identity/rxzone-package
