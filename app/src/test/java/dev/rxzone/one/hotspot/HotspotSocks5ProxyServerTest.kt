@@ -127,7 +127,7 @@ class HotspotSocks5ProxyServerTest {
             java.net.Socket("127.0.0.1", port).use { client ->
                 client.soTimeout = 3_000
                 client.getOutputStream().write(
-                    "GET http://example.com/ HTTP/1.1\\r\\n\\r\\n".toByteArray(Charsets.US_ASCII)
+                    "GET http://example.com/ HTTP/1.1\r\n\r\n".toByteArray(Charsets.US_ASCII)
                 )
                 client.getOutputStream().flush()
                 assertEquals(5, client.getInputStream().read())
