@@ -182,6 +182,10 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     }
 
     private suspend fun refreshHotspotState() {
+        if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
+            hotspotIp = wifiDirectSnapshot.ipv4Address
+            return
+        }
         val detectedIp = withContext(Dispatchers.IO) {
             HotspotAddressResolver.findHotspotIpv4()
         }
