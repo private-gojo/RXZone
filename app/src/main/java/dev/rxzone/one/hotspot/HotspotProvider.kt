@@ -7,6 +7,7 @@ interface HotspotProvider {
     val passphrase: String?
     val interfaceName: String?
     val clientCount: Int
+    val ipv4Address: String?
     fun start()
     fun stop()
 }
