@@ -8,27 +8,10 @@ import android.content.pm.PackageManager
 import android.net.Network
 import android.net.ProxyInfo
 import android.net.VpnService
-import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.StrictMode
-import android.content.BroadcastReceiver
-import android.content.IntentFilter
-import androidx.core.content.ContextCompat
 import dev.rxzone.one.helper.MessageHelper
-import dev.rxzone.one.hotspot.SystemHotspotProvider
-import dev.rxzone.one.hotspot.HotspotAddressResolver
-import dev.rxzone.one.hotspot.VpnHotspotSharingManager
-import dev.rxzone.one.hotspot.WifiDirectHotspotProvider
-import dev.rxzone.one.hotspot.HotspotProviderSnapshot
-import dev.rxzone.one.hotspot.HotspotProviderState
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import dev.rxzone.one.AppConfig
 import dev.rxzone.one.AppConfig.LOOPBACK
 import dev.rxzone.one.BuildConfig
@@ -51,68 +34,12 @@ class CoreVpnService : VpnService(), ServiceControl {
     private var isRunning = false
     private var tun2SocksService: Tun2SocksControl? = null
     private val isStartingLock = AtomicBoolean(false)
-    private val hotspotMonitorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var hotspotMonitorJob: Job? = null
-    private var hotspotReceiverRegistered = false
-    private var wifiDirectProvider: WifiDirectHotspotProvider? = null
-    private var wifiP2pReceiverRegistered = false
-    private var wifiDirectApplying = false
-    private var wifiDirectStopping = false
-    private var wifiDirectStopNeedsReload = false
-    private var wifiDirectRestartAfterStop = false
-    private val wifiP2pStateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION) {
-                wifiDirectProvider?.refreshGroupInfo()
-            }
-        }
-    }
-
-    private val hotspotStateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (!VpnHotspotSharingManager.isEnabled() ||
-                VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_WIFI_DIRECT
-            ) return
-            hotspotMonitorJob?.cancel()
-            hotspotMonitorJob = hotspotMonitorScope.launch {
-                delay(600L)
-                val currentIp = SystemHotspotProvider().ipv4Address
-                if (VpnHotspotSharingManager.updateHotspotIp(currentIp)) {
-                    LogUtil.i(AppConfig.TAG, "VPN hotspot interface changed; reloading proxy listeners")
-                    if (!CoreServiceManager.reloadCoreForHotspotSharing()) {
-                        VpnHotspotSharingManager.disable()
-                    } else {
-                        MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, currentIp.orEmpty())
-                    }
-                }
-            }
-        }
-    }
-
-
     override fun onCreate() {
         super.onCreate()
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service created")
         val policy = StrictMode.ThreadPolicy.Builder().permitAll().build()
         StrictMode.setThreadPolicy(policy)
         CoreServiceManager.serviceControl = SoftReference(this)
-        VpnHotspotSharingManager.disable()
-        try {
-            val filter = IntentFilter().apply {
-                addAction("android.net.conn.TETHER_STATE_CHANGED")
-                addAction("android.net.wifi.WIFI_AP_STATE_CHANGED")
-            }
-            ContextCompat.registerReceiver(this, hotspotStateReceiver, filter, Utils.receiverFlags())
-            hotspotReceiverRegistered = true
-            ContextCompat.registerReceiver(
-                this, wifiP2pStateReceiver,
-                IntentFilter(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION),
-                Utils.receiverFlags()
-            )
-            wifiP2pReceiverRegistered = true
-        } catch (e: Exception) {
-            LogUtil.w(AppConfig.TAG, "Failed to register hotspot state receiver", e)
-        }
     }
 
     override fun onRevoke() {
@@ -144,22 +71,6 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
 
         unlockStart()
-        hotspotMonitorJob?.cancel()
-        hotspotMonitorScope.cancel()
-        if (wifiP2pReceiverRegistered) {
-            runCatching { unregisterReceiver(wifiP2pStateReceiver) }
-            wifiP2pReceiverRegistered = false
-        }
-        wifiDirectStopping = false
-        wifiDirectRestartAfterStop = false
-        wifiDirectStopNeedsReload = false
-        wifiDirectProvider?.stop()
-        wifiDirectProvider = null
-        if (hotspotReceiverRegistered) {
-            runCatching { unregisterReceiver(hotspotStateReceiver) }
-            hotspotReceiverRegistered = false
-        }
-        VpnHotspotSharingManager.disable()
         NotificationManager.cancelNotification()
     }
 
@@ -176,11 +87,6 @@ class CoreVpnService : VpnService(), ServiceControl {
             return START_NOT_STICKY
         }
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service command received, systemVpnStart=$isSystemVpnStart")
-        if (VpnHotspotSharingManager.isEnabled() &&
-            VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_SYSTEM
-        ) {
-            VpnHotspotSharingManager.updateHotspotIp(HotspotAddressResolver.findHotspotIpv4())
-        }
         if (!setupVpnService()) {
             unlockStart()
             // Stop service if setup fails to avoid infinite restart loops (START_STICKY)
@@ -189,128 +95,6 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
         startService()
         return START_STICKY
-    }
-
-    fun publishWifiDirectStatus() {
-        wifiDirectProvider?.currentSnapshot()?.let {
-            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, it)
-        }
-    }
-
-    fun startWifiDirectHotspot() {
-        if (wifiDirectStopping) return
-        if (!isRunning || SettingsManager.isRootMode() || !SettingsManager.isVpnMode()) {
-            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
-                HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -5))
-            return
-        }
-        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)) {
-            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
-                HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -2))
-            return
-        }
-        val existingProvider = wifiDirectProvider
-        if (existingProvider != null && existingProvider.state != HotspotProviderState.STOPPED) {
-            if (!wifiDirectStopping) {
-                wifiDirectStopping = true
-                wifiDirectRestartAfterStop = existingProvider.state == HotspotProviderState.FAILED
-                wifiDirectStopNeedsReload = VpnHotspotSharingManager.isEnabled()
-                existingProvider.stop()
-            }
-            return
-        }
-        wifiDirectProvider = WifiDirectHotspotProvider(this) { snapshot ->
-            if (snapshot.state == HotspotProviderState.STOPPED && wifiDirectStopping) {
-                finishWifiDirectStop()
-            } else when {
-                snapshot.state == HotspotProviderState.ACTIVE && snapshot.ipv4Address != null -> {
-                    if (!wifiDirectApplying && VpnHotspotSharingManager.isEnabled() &&
-                        VpnHotspotSharingManager.hotspotIp() == snapshot.ipv4Address
-                    ) {
-                        // Client-count or credential-state updates do not require an Xray core restart.
-                        MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
-                    } else if (!wifiDirectApplying) {
-                        wifiDirectApplying = true
-                        MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
-                            snapshot.copy(state = HotspotProviderState.STARTING))
-                        hotspotMonitorScope.launch {
-                        try {
-                            val ip = snapshot.ipv4Address
-                            val httpPort = VpnHotspotSharingManager.httpPort()
-                            val socksPort = VpnHotspotSharingManager.socksPort()
-                            val bindError = VpnHotspotSharingManager.validateBindings(ip, httpPort, socksPort)
-                            if (bindError != null) {
-                                VpnHotspotSharingManager.disable()
-                                MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
-                                    snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -6, failureMessage = bindError))
-                                wifiDirectProvider?.stop()
-                            } else {
-                                VpnHotspotSharingManager.enable(ip, httpPort, socksPort)
-                                val reloaded = CoreServiceManager.reloadCoreForHotspotSharing()
-                                if (reloaded) {
-                                    MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
-                                } else {
-                                    VpnHotspotSharingManager.disable()
-                                    MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
-                                        snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -7, failureMessage = "Xray core reload failed."))
-                                    wifiDirectProvider?.stop()
-                                }
-                            }
-                        } finally {
-                            wifiDirectApplying = false
-                        }
-                        }
-                    }
-                }
-                snapshot.state == HotspotProviderState.FAILED -> {
-                    if (wifiDirectStopping) {
-                        wifiDirectStopping = false
-                        wifiDirectRestartAfterStop = false
-                        wifiDirectStopNeedsReload = false
-                    }
-                    if (snapshot.failureReason == -8) wifiDirectProvider?.stop()
-                    if (VpnHotspotSharingManager.isEnabled()) {
-                        VpnHotspotSharingManager.disable()
-                        hotspotMonitorScope.launch { CoreServiceManager.reloadCoreForHotspotSharing() }
-                    }
-                }
-            }
-            if (!(snapshot.state == HotspotProviderState.STOPPED && wifiDirectStopping) &&
-                (snapshot.state != HotspotProviderState.ACTIVE || snapshot.ipv4Address == null)
-            ) {
-                MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
-            }
-        }
-        wifiDirectProvider?.start()
-    }
-
-    fun stopWifiDirectHotspot() {
-        if (wifiDirectStopping) return
-        wifiDirectStopping = true
-        wifiDirectStopNeedsReload = VpnHotspotSharingManager.isEnabled()
-        val provider = wifiDirectProvider
-        if (provider == null) finishWifiDirectStop() else provider.stop()
-    }
-
-    private fun finishWifiDirectStop() {
-        VpnHotspotSharingManager.disable()
-        hotspotMonitorScope.launch {
-            val reloaded = !wifiDirectStopNeedsReload || CoreServiceManager.reloadCoreForHotspotSharing()
-            wifiDirectProvider = null
-            wifiDirectStopping = false
-            wifiDirectStopNeedsReload = false
-            val snapshot = if (reloaded) {
-                HotspotProviderSnapshot(HotspotProviderState.STOPPED)
-            } else {
-                HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -7)
-            }
-            MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
-            val restart = wifiDirectRestartAfterStop
-            wifiDirectRestartAfterStop = false
-            if (restart) {
-                hotspotMonitorScope.launch(Dispatchers.Main) { startWifiDirectHotspot() }
-            }
-        }
     }
 
     override fun getService(): Service {
@@ -545,13 +329,6 @@ class CoreVpnService : VpnService(), ServiceControl {
         tun2SocksService = null
 
         RootLanSharing.stopClientSharing(this)
-        wifiDirectStopping = false
-        wifiDirectRestartAfterStop = false
-        wifiDirectStopNeedsReload = false
-        wifiDirectProvider?.stop()
-        wifiDirectProvider = null
-        VpnHotspotSharingManager.disable()
-
         CoreServiceManager.stopCoreLoop()
 
         if (isForced) {

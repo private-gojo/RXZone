@@ -35,6 +35,7 @@ class HotspotManagerService : android.app.Service() {
         const val ACTION_RECONFIGURE = "dev.rxzone.one.hotspot.RECONFIGURE"
         const val ACTION_START_WIFI_DIRECT = "dev.rxzone.one.hotspot.START_WIFI_DIRECT"
         const val ACTION_STOP_WIFI_DIRECT = "dev.rxzone.one.hotspot.STOP_WIFI_DIRECT"
+        const val ACTION_PUBLISH_WIFI_DIRECT_STATUS = "dev.rxzone.one.hotspot.PUBLISH_WIFI_DIRECT_STATUS"
 
         fun command(context: Context, action: String) {
             val intent = Intent(context, HotspotManagerService::class.java).setAction(action)
@@ -48,6 +49,7 @@ class HotspotManagerService : android.app.Service() {
         fun reconfigure(context: Context) = command(context, ACTION_RECONFIGURE)
         fun startWifiDirect(context: Context) = command(context, ACTION_START_WIFI_DIRECT)
         fun stopWifiDirect(context: Context) = command(context, ACTION_STOP_WIFI_DIRECT)
+        fun publishWifiDirectStatus(context: Context) = command(context, ACTION_PUBLISH_WIFI_DIRECT_STATUS)
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -102,9 +104,19 @@ class HotspotManagerService : android.app.Service() {
         when (intent?.action) {
             ACTION_START_WIFI_DIRECT -> startWifiDirect()
             ACTION_STOP_WIFI_DIRECT -> stopWifiDirect()
+            ACTION_PUBLISH_WIFI_DIRECT_STATUS -> {
+                publishWifiDirectStatus()
+                if (!VpnHotspotSharingManager.isEnabled()) stopSelf()
+            }
             else -> reconfigure()
         }
         return START_STICKY
+    }
+
+    private fun publishWifiDirectStatus() {
+        val snapshot = wifiDirectProvider?.currentSnapshot()
+            ?: HotspotProviderSnapshot(HotspotProviderState.STOPPED)
+        MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
     }
 
     private fun reconfigure() {

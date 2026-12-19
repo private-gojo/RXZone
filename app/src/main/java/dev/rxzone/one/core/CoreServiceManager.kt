@@ -14,7 +14,6 @@ import androidx.core.content.ContextCompat
 import dev.rxzone.one.AppConfig
 import dev.rxzone.one.contracts.IDialerService
 import dev.rxzone.one.contracts.ServiceControl
-import dev.rxzone.one.service.CoreVpnService
 import dev.rxzone.one.dto.ConnectionTestResult
 import dev.rxzone.one.dto.OutboundTrafficStat
 import dev.rxzone.one.dto.entities.ProfileItem
@@ -29,6 +28,7 @@ import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.hotspot.XrayHotspotBackend
 import dev.rxzone.one.handler.SpeedtestManager
 import dev.rxzone.one.helper.MessageHelper
+import dev.rxzone.one.service.HotspotManagerService
 import dev.rxzone.one.service.DialerNativeService
 import dev.rxzone.one.service.DialerWebviewService
 import dev.rxzone.one.service.NetworkMonitor
@@ -509,7 +509,7 @@ object CoreServiceManager {
                     } else {
                         MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_NOT_RUNNING, "")
                     }
-                    (serviceControl.getService() as? CoreVpnService)?.publishWifiDirectStatus()
+                    HotspotManagerService.publishWifiDirectStatus(serviceControl.getService())
                 }
 
                 AppConfig.MSG_UNREGISTER_CLIENT -> {
@@ -526,12 +526,12 @@ object CoreServiceManager {
                 }
 
                 AppConfig.MSG_START_WIFI_DIRECT_HOTSPOT -> {
-                    (serviceControl.getService() as? CoreVpnService)?.startWifiDirectHotspot()
+                    HotspotManagerService.startWifiDirect(serviceControl.getService())
                     if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
                 }
 
                 AppConfig.MSG_STOP_WIFI_DIRECT_HOTSPOT -> {
-                    (serviceControl.getService() as? CoreVpnService)?.stopWifiDirectHotspot()
+                    HotspotManagerService.stopWifiDirect(serviceControl.getService())
                     if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
                 }
 
@@ -541,6 +541,7 @@ object CoreServiceManager {
                         try {
                             val reloaded = reloadCoreForHotspotSharing()
                             if (!reloaded) VpnHotspotSharingManager.disable()
+                            else HotspotManagerService.reconfigure(serviceControl.getService())
                             pendingResult?.setResultCode(
                                 if (reloaded) Activity.RESULT_OK else Activity.RESULT_CANCELED
                             )
