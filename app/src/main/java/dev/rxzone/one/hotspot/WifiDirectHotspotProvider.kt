@@ -133,8 +133,14 @@ class WifiDirectHotspotProvider(
                     publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
                 }
                 override fun onFailure(reason: Int) {
-                    channel = null
-                    publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = reason))
+                    manager.requestGroupInfo(activeChannel) { group ->
+                        if (group == null) {
+                            channel = null
+                            publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
+                        } else {
+                            publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = reason))
+                        }
+                    }
                 }
             })
         } catch (error: SecurityException) {
