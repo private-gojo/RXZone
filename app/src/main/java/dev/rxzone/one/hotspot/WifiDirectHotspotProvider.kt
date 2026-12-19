@@ -46,8 +46,8 @@ class WifiDirectHotspotProvider(
         }
         val config = try {
             WifiP2pConfig.Builder()
-                .setNetworkName(DEFAULT_NETWORK_NAME)
-                .setPassphrase(DEFAULT_PASSPHRASE)
+                .setNetworkName(VpnHotspotSharingManager.wifiDirectSsid())
+                .setPassphrase(VpnHotspotSharingManager.wifiDirectPassphrase())
                 .build()
         } catch (_: IllegalArgumentException) {
             publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -4))
