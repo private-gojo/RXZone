@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
@@ -39,6 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -643,6 +646,149 @@ private fun VpnHotspotSharingScreen(
                 }
             }
 
+            var wifiDirectExpanded by rememberSaveable { mutableStateOf(false) }
+            var wifiDirectSsid by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectSsid()) }
+            var wifiDirectPassphrase by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectPassphrase()) }
+            var wifiDirectSaveMessage by rememberSaveable { mutableStateOf("") }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(14.dp).animateContentSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { wifiDirectExpanded = !wifiDirectExpanded },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT,
+                            onClick = { onSelectProviderMode(VpnHotspotSharingManager.MODE_WIFI_DIRECT) }
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("App-managed Hotspot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                when (wifiDirectSnapshot.state) {
+                                    HotspotProviderState.ACTIVE -> "Wi-Fi Direct group active"
+                                    HotspotProviderState.STARTING -> "Starting Wi-Fi Direct group…"
+                                    HotspotProviderState.FAILED -> "Wi-Fi Direct unavailable or failed"
+                                    else -> if (wifiDirectSupported) "Stopped" else "Not supported on this device"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (wifiDirectSnapshot.state == HotspotProviderState.ACTIVE)
+                                    MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            painter = painterResource(R.drawable.ic_expand_more_24dp),
+                            contentDescription = if (wifiDirectExpanded) "Hide app-managed hotspot settings" else "Show app-managed hotspot settings",
+                            tint = if (wifiDirectExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(32.dp).rotate(if (wifiDirectExpanded) 180f else 0f)
+                        )
+                    }
+                    if (wifiDirectExpanded) {
+                        if (!wifiDirectSupported) {
+                            Text("This device does not report Wi-Fi Direct support.", color = MaterialTheme.colorScheme.error)
+                        } else {
+                            OutlinedTextField(
+                                value = wifiDirectSsid,
+                                onValueChange = { wifiDirectSsid = it.take(32); wifiDirectSaveMessage = "" },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE,
+                                singleLine = true,
+                                label = { Text("Wi-Fi name (SSID)") }
+                            )
+                            OutlinedTextField(
+                                value = wifiDirectPassphrase,
+                                onValueChange = { wifiDirectPassphrase = it.take(63); wifiDirectSaveMessage = "" },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE,
+                                singleLine = true,
+                                label = { Text("Password") }
+                            )
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE,
+                                onClick = {
+                                    wifiDirectSaveMessage = onSaveWifiDirectCredentials(
+                                        wifiDirectSsid, wifiDirectPassphrase
+                                    ) ?: "Wi-Fi Direct credentials saved."
+                                }
+                            ) { Text("Save Wi-Fi details") }
+                            if (wifiDirectSaveMessage.isNotBlank()) {
+                                Text(wifiDirectSaveMessage, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Proxy Host", style = MaterialTheme.typography.labelMedium)
+                                    Text(wifiDirectSnapshot.ipv4Address ?: "Waiting for Wi-Fi Direct interface…", style = MaterialTheme.typography.bodyLarge)
+                                    Text("HTTP: ${httpValue ?: "—"}    SOCKS5: ${socksValue ?: "—"}", style = MaterialTheme.typography.bodyMedium)
+                                    Text("Connected devices: ${wifiDirectSnapshot.clientCount}", style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                            val qrSsid = wifiDirectSnapshot.ssid ?: wifiDirectSsid
+                            val qrPassword = wifiDirectSnapshot.passphrase ?: wifiDirectPassphrase
+                            val qrPayload = "WIFI:T:WPA;S:${qrSsid.wifiQrEscape()};P:${qrPassword.wifiQrEscape()};;"
+                            val qrBitmap = remember(qrPayload) { createWifiQrBitmap(qrPayload) }
+                            if (qrBitmap != null) {
+                                Image(
+                                    bitmap = qrBitmap.asImageBitmap(),
+                                    contentDescription = "Wi-Fi connection QR code",
+                                    modifier = Modifier.size(184.dp).align(Alignment.CenterHorizontally)
+                                )
+                            }
+                            Text(
+                                "Wi-Fi Direct group names must start with DIRECT-xy. Clients connect to this network, then use the displayed HTTP or SOCKS5 proxy.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !sharingBusy && (
+                                    wifiDirectSnapshot.state == HotspotProviderState.ACTIVE ||
+                                    vpnConnected && portError == null
+                                ),
+                                onClick = {
+                                    if (wifiDirectSnapshot.state == HotspotProviderState.ACTIVE) onStopWifiDirect()
+                                    else onStartWifiDirect(httpValue!!, socksValue!!)
+                                }
+                            ) {
+                                Text(
+                                    when {
+                                        sharingBusy -> context.getString(R.string.hotspot_sharing_busy)
+                                        wifiDirectSnapshot.state == HotspotProviderState.ACTIVE -> context.getString(R.string.hotspot_stop_sharing)
+                                        else -> context.getString(R.string.hotspot_start_sharing)
+                                    }
+                                )
+                            }
+                            if (wifiDirectSnapshot.failureReason != null) {
+                                Text(
+                                    "Wi-Fi Direct failure reason: ${wifiDirectSnapshot.failureReason}",
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
         }
     }
 }
+
+private fun String.wifiQrEscape(): String = replace("\\", "\\\\")
+    .replace(";", "\\;").replace(":", "\\:").replace(",", "\\,")
+
+private fun createWifiQrBitmap(content: String): Bitmap? = runCatching {
+    val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 360, 360)
+    Bitmap.createBitmap(360, 360, Bitmap.Config.ARGB_8888).also { bitmap ->
+        for (x in 0 until 360) {
+            for (y in 0 until 360) {
+                bitmap.setPixel(x, y, if (matrix[x, y]) Color.BLACK else Color.WHITE)
+            }
+        }
+    }
+}.getOrNull()
