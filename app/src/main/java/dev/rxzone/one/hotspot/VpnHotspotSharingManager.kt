@@ -23,6 +23,42 @@ object VpnHotspotSharingManager {
     private const val PREF_HTTP_PORT = "pref_vpn_hotspot_http_port"
     private const val PREF_SOCKS_PORT = "pref_vpn_hotspot_socks_port"
     private const val PREF_HOTSPOT_IP = "pref_vpn_hotspot_ip"
+    private const val PREF_PROVIDER_MODE = "pref_vpn_hotspot_provider_mode"
+    private const val PREF_WIFI_DIRECT_SSID = "pref_vpn_hotspot_wifi_direct_ssid"
+    private const val PREF_WIFI_DIRECT_PASSPHRASE = "pref_vpn_hotspot_wifi_direct_passphrase"
+
+    const val MODE_SYSTEM = "system"
+    const val MODE_WIFI_DIRECT = "wifi_direct"
+    const val DEFAULT_WIFI_DIRECT_SSID = "DIRECT-RXZone"
+    const val DEFAULT_WIFI_DIRECT_PASSPHRASE = "RXZoneWiFi2026"
+
+    fun providerMode(): String =
+        MmkvManager.decodeSettingsString(PREF_PROVIDER_MODE)?.takeIf {
+            it == MODE_WIFI_DIRECT
+        } ?: MODE_SYSTEM
+
+    fun saveProviderMode(mode: String) {
+        require(mode == MODE_SYSTEM || mode == MODE_WIFI_DIRECT)
+        MmkvManager.encodeSettings(PREF_PROVIDER_MODE, mode)
+    }
+
+    fun wifiDirectSsid(): String =
+        MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_SSID) ?: DEFAULT_WIFI_DIRECT_SSID
+
+    fun wifiDirectPassphrase(): String =
+        MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_PASSPHRASE) ?: DEFAULT_WIFI_DIRECT_PASSPHRASE
+
+    fun saveWifiDirectCredentials(ssid: String, passphrase: String): String? {
+        if (!ssid.matches(Regex("DIRECT-[A-Za-z0-9]{2}.{0,28}"))) {
+            return "Wi-Fi Direct network name must start with DIRECT-xy."
+        }
+        if (passphrase.length !in 8..63 || !passphrase.all { it.code in 32..126 }) {
+            return "Passphrase must contain 8 to 63 printable ASCII characters."
+        }
+        MmkvManager.encodeSettings(PREF_WIFI_DIRECT_SSID, ssid)
+        MmkvManager.encodeSettings(PREF_WIFI_DIRECT_PASSPHRASE, passphrase)
+        return null
+    }
 
     fun isEnabled(): Boolean =
         MmkvManager.decodeSettingsBool(PREF_ENABLED, false)
