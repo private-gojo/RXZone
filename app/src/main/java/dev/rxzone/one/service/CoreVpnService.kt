@@ -149,6 +149,9 @@ class CoreVpnService : VpnService(), ServiceControl {
             runCatching { unregisterReceiver(wifiP2pStateReceiver) }
             wifiP2pReceiverRegistered = false
         }
+        wifiDirectStopping = false
+        wifiDirectRestartAfterStop = false
+        wifiDirectStopNeedsReload = false
         wifiDirectProvider?.stop()
         wifiDirectProvider = null
         if (hotspotReceiverRegistered) {
@@ -527,6 +530,9 @@ class CoreVpnService : VpnService(), ServiceControl {
         tun2SocksService = null
 
         RootLanSharing.stopClientSharing(this)
+        wifiDirectStopping = false
+        wifiDirectRestartAfterStop = false
+        wifiDirectStopNeedsReload = false
         wifiDirectProvider?.stop()
         wifiDirectProvider = null
         VpnHotspotSharingManager.disable()
