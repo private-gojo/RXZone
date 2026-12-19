@@ -21,7 +21,7 @@ data class HotspotProviderSnapshot(
     val ipv4Address: String? = null,
     val clientCount: Int = 0,
     val failureReason: Int? = null
-)
+) : java.io.Serializable
 
 fun interface HotspotProviderListener {
     fun onStateChanged(snapshot: HotspotProviderSnapshot)
