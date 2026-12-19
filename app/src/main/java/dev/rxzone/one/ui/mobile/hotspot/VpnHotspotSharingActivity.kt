@@ -549,7 +549,7 @@ private fun VpnHotspotSharingScreen(
                             onClick = { onSelectProviderMode(VpnHotspotSharingManager.MODE_SYSTEM) }
                         )
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(context.getString(R.string.hotspot_sharing_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("System Hotspot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(
                                 context.getString(if (systemSharingActive) R.string.hotspot_sharing_running_status else R.string.hotspot_sharing_stopped_status),
                                 style = MaterialTheme.typography.labelSmall,
