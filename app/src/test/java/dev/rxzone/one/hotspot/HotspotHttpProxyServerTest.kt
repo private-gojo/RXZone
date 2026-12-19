@@ -47,4 +47,42 @@ class HotspotHttpProxyServerTest {
             server.parseRequestHead("CONNECT example.org:invalid HTTP/1.1\r\n\r\n".toByteArray(StandardCharsets.ISO_8859_1))
         }
     }
+
+    @Test
+    fun returnsServiceUnavailableWhenNoCoreUpstreamIsRegistered() {
+        val port = freePort()
+        HotspotHttpProxyServer().use { proxy ->
+            proxy.start(java.net.InetAddress.getLoopbackAddress(), port)
+            java.net.Socket("127.0.0.1", port).use { client ->
+                client.soTimeout = 3_000
+                client.getOutputStream().write(
+                    "GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n"
+                        .toByteArray(StandardCharsets.ISO_8859_1)
+                )
+                client.getOutputStream().flush()
+                val status = client.getInputStream().bufferedReader(StandardCharsets.ISO_8859_1).readLine()
+                assertEquals("HTTP/1.1 503 Service Unavailable", status)
+            }
+        }
+    }
+
+    @Test
+    fun listenerCanRebindAfterCloseToChangedPort() {
+        val firstPort = freePort()
+        val secondPort = freePort()
+        assertFalse(firstPort == secondPort)
+        val proxy = HotspotHttpProxyServer()
+        try {
+            proxy.start(java.net.InetAddress.getLoopbackAddress(), firstPort)
+            java.net.Socket("127.0.0.1", firstPort).use { }
+            proxy.close()
+            proxy.start(java.net.InetAddress.getLoopbackAddress(), secondPort)
+            java.net.Socket("127.0.0.1", secondPort).use { }
+        } finally {
+            proxy.close()
+        }
+    }
+
+    private fun freePort(): Int = java.net.ServerSocket(0).use { it.localPort }
+
 }
