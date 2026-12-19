@@ -135,12 +135,16 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                     vpnConnected = false
                     sharingActive = false
                     sharingBusy = false
+                    wifiDirectSnapshot = HotspotProviderSnapshot(HotspotProviderState.STOPPED)
+                    pendingProviderMode = null
                 }
                 AppConfig.MSG_STATE_START_FAILURE -> {
                     vpnConnected = false
                     sharingActive = false
                     sharingBusy = false
                     VpnHotspotSharingManager.disable()
+                    wifiDirectSnapshot = HotspotProviderSnapshot(HotspotProviderState.STOPPED)
+                    pendingProviderMode = null
                     statusMessage = intent.getStringExtra("content")
                         ?: getString(R.string.hotspot_sharing_start_failed)
                 }
