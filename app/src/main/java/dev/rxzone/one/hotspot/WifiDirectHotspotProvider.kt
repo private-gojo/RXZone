@@ -144,8 +144,9 @@ class WifiDirectHotspotProvider(
                     }
                 } else {
                     val snapshot = snapshotFor(group)
-                    publish(snapshot)
-                    if (snapshot.ipv4Address == null && addressRetryCount < 8) {
+                    publish(if (snapshot.ipv4Address != null) snapshot
+                        else snapshot.copy(state = HotspotProviderState.STARTING))
+                    if (snapshot.ipv4Address == null && addressRetryCount < MAX_ADDRESS_RETRIES) {
                         addressRetryCount++
                         handler.postDelayed({ refreshGroupInfo() }, 300L)
                     } else if (snapshot.ipv4Address != null) {
@@ -164,7 +165,7 @@ class WifiDirectHotspotProvider(
         val iface = group.getInterface()
         val address = iface?.let(HotspotAddressResolver::findIpv4ForInterface)
         return HotspotProviderSnapshot(
-            state = HotspotProviderState.ACTIVE,
+            state = if (address != null) HotspotProviderState.ACTIVE else HotspotProviderState.STARTING,
             ssid = group.networkName,
             passphrase = group.passphrase,
             interfaceName = iface,
