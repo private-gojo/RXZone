@@ -2,6 +2,7 @@ package dev.rxzone.one.hotspot
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.wifi.WifiManager
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
@@ -46,20 +47,25 @@ class WifiDirectHotspotProvider(
         }
         if (current.state == HotspotProviderState.STARTING || current.state == HotspotProviderState.ACTIVE) return
 
+        val wifiManager = appContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        if (!wifiManager.isWifiEnabled) {
+            publish(HotspotProviderSnapshot(
+                HotspotProviderState.FAILED,
+                failureReason = FAILURE_WIFI_DISABLED,
+                failureMessage = "Turn on Wi-Fi (no need to connect to a network). Mobile data will still be used for internet."
+            ))
+            return
+        }
+
         publish(HotspotProviderSnapshot(HotspotProviderState.STARTING))
         channel = manager.initialize(appContext, Looper.getMainLooper()) {
             publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -3))
         }
         val config = try {
-            val operatingBand = when (VpnHotspotSharingManager.wifiDirectBand()) {
-                VpnHotspotSharingManager.BAND_2_4_GHZ -> WifiP2pConfig.GROUP_OWNER_BAND_2GHZ
-                VpnHotspotSharingManager.BAND_5_GHZ -> WifiP2pConfig.GROUP_OWNER_BAND_5GHZ
-                else -> WifiP2pConfig.GROUP_OWNER_BAND_AUTO
-            }
             WifiP2pConfig.Builder()
                 .setNetworkName(VpnHotspotSharingManager.wifiDirectSsid())
                 .setPassphrase(VpnHotspotSharingManager.wifiDirectPassphrase())
-                .setGroupOperatingBand(operatingBand)
+                .setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_AUTO)
                 .build()
         } catch (_: IllegalArgumentException) {
             publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -4))
@@ -70,7 +76,13 @@ class WifiDirectHotspotProvider(
             manager.createGroup(channel!!, config, object : WifiP2pManager.ActionListener {
                 override fun onSuccess() = refreshGroupInfo()
                 override fun onFailure(reason: Int) {
-                    publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = reason))
+                    publish(HotspotProviderSnapshot(
+                        HotspotProviderState.FAILED,
+                        failureReason = reason,
+                        failureMessage = if (reason == WifiP2pManager.BUSY) {
+                            "Wi-Fi Direct is busy or Wi-Fi is off"
+                        } else null
+                    ))
                 }
             })
         } catch (error: SecurityException) {
@@ -161,6 +173,8 @@ class WifiDirectHotspotProvider(
     }
 
     companion object {
+        private const val FAILURE_WIFI_DISABLED = -10
+
         // Wi-Fi Direct requires the DIRECT-xy group-name prefix.
         const val DEFAULT_NETWORK_NAME = "DIRECT-RXZone"
     }
