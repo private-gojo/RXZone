@@ -141,18 +141,17 @@ class HotspotHttpProxyServer(
     }
 
     private fun connectThroughBackend(host: String, port: Int): Socket? {
-        return HotspotBackendRegistry.withUpstream { upstream ->
-            val socket = Socket()
-            try {
-                socket.connect(InetSocketAddress(upstream.host, upstream.port), connectTimeoutMs)
-                socket.soTimeout = connectTimeoutMs
-                Socks5Handshake.connect(socket, host, port, upstream.username, upstream.password)
-                socket.soTimeout = 0
-                socket
-            } catch (error: Throwable) {
-                runCatching { socket.close() }
-                throw error
-            }
+        val upstream = HotspotBackendRegistry.getUpstream() ?: return null
+        val socket = Socket()
+        return try {
+            socket.connect(InetSocketAddress(upstream.host, upstream.port), connectTimeoutMs)
+            socket.soTimeout = connectTimeoutMs
+            Socks5Handshake.connect(socket, host, port, upstream.username, upstream.password)
+            socket.soTimeout = 0
+            socket
+        } catch (error: Throwable) {
+            runCatching { socket.close() }
+            throw error
         }
     }
 
