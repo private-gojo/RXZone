@@ -150,6 +150,5 @@ class WifiDirectHotspotProvider(
     companion object {
         // Wi-Fi Direct requires the DIRECT-xy group-name prefix.
         const val DEFAULT_NETWORK_NAME = "DIRECT-RXZone"
-        const val DEFAULT_PASSPHRASE = "RXZoneWiFi2026"
     }
 }
