@@ -115,12 +115,12 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                     val snapshot = intent.getSerializableExtra("content") as? HotspotProviderSnapshot
                     if (snapshot != null) {
                         wifiDirectSnapshot = snapshot
-                        if (snapshot.ipv4Address != null) hotspotIp = snapshot.ipv4Address
                         sharingActive = snapshot.state == HotspotProviderState.ACTIVE && snapshot.ipv4Address != null
                         sharingBusy = snapshot.state == HotspotProviderState.STARTING
                         if (snapshot.state == HotspotProviderState.STOPPED && pendingProviderMode != null) {
                             selectedProviderMode = pendingProviderMode!!
                             VpnHotspotSharingManager.saveProviderMode(pendingProviderMode!!)
+                            if (pendingProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) hotspotIp = null
                             pendingProviderMode = null
                         }
                         if (snapshot.state == HotspotProviderState.FAILED) {
@@ -187,10 +187,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     }
 
     private suspend fun refreshHotspotState() {
-        if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
-            hotspotIp = wifiDirectSnapshot.ipv4Address
-            return
-        }
+        if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) return
         val detectedIp = withContext(Dispatchers.IO) {
             systemHotspotProvider.ipv4Address
         }
@@ -273,7 +270,9 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         }
         val oldHttp = VpnHotspotSharingManager.httpPort()
         val oldSocks = VpnHotspotSharingManager.socksPort()
-        val ip = hotspotIp
+        val ip = if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
+            wifiDirectSnapshot.ipv4Address
+        } else hotspotIp
         if (ip != null) {
             val ignoredPorts = buildSet {
                 if (sharingActive && httpPort == oldHttp) add(oldHttp)
@@ -316,6 +315,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         if (!currentProviderActive) {
             selectedProviderMode = mode
             VpnHotspotSharingManager.saveProviderMode(mode)
+            if (mode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) hotspotIp = null
             statusMessage = ""
             return
         }
@@ -332,6 +332,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                     if (handled) {
                         selectedProviderMode = mode
                         VpnHotspotSharingManager.saveProviderMode(mode)
+                        if (mode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) hotspotIp = null
                         statusMessage = ""
                     } else statusMessage = getString(R.string.hotspot_sharing_stop_reload_failed)
                 }
