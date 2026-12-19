@@ -768,7 +768,8 @@ private fun VpnHotspotSharingScreen(
                                 ) {
                                     RadioButton(
                                         selected = wifiDirectBand == band,
-                                        enabled = !sharingBusy && wifiDirectSnapshot.state == HotspotProviderState.STOPPED,
+                                        enabled = !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE &&
+                                            wifiDirectSnapshot.state != HotspotProviderState.STARTING,
                                         onClick = {
                                             wifiDirectBand = band
                                             VpnHotspotSharingManager.saveWifiDirectBand(band)
@@ -837,7 +838,7 @@ private fun VpnHotspotSharingScreen(
                                         else -> null
                                     }
                                     Text(
-                                        "Operating band: ${actualBand ?: if (frequency != null) "Unknown" else "Detecting"}" +
+                                        "Operating band: ${actualBand ?: if (frequency != null) "Unknown" else "—"}" +
                                             (frequency?.let { " ($it MHz)" } ?: ""),
                                         style = MaterialTheme.typography.labelSmall
                                     )
