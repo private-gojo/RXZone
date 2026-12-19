@@ -797,6 +797,7 @@ private fun VpnHotspotSharingScreen(
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("Proxy Host", style = MaterialTheme.typography.labelMedium)
                                     Text(wifiDirectSnapshot.ipv4Address ?: "Waiting for Wi-Fi Direct interface…", style = MaterialTheme.typography.bodyLarge)
+                                    Text("Interface: ${wifiDirectSnapshot.interfaceName ?: "—"}", style = MaterialTheme.typography.labelSmall)
                                     Text("HTTP: ${httpValue ?: "—"}    SOCKS5: ${socksValue ?: "—"}", style = MaterialTheme.typography.bodyMedium)
                                     Text("Connected devices: ${wifiDirectSnapshot.clientCount}", style = MaterialTheme.typography.bodyMedium)
                                 }
