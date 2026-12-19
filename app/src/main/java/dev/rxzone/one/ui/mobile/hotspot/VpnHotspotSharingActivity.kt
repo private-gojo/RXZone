@@ -67,6 +67,7 @@ import dev.rxzone.one.hotspot.SystemHotspotProvider
 import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.hotspot.HotspotProviderSnapshot
 import dev.rxzone.one.hotspot.HotspotProviderState
+import dev.rxzone.one.hotspot.HotspotRuntimeCapabilities
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import dev.rxzone.one.ui.mobile.base.HelperBaseComponentActivity
@@ -513,6 +514,7 @@ private fun VpnHotspotSharingScreen(
     var saveMessage by rememberSaveable { mutableStateOf("") }
     var saveError by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val runtimeCapabilities = remember(context) { HotspotRuntimeCapabilities.read(context) }
     val httpValue = httpPort.toIntOrNull()
     val socksValue = socksPort.toIntOrNull()
     val portError = when {
@@ -713,6 +715,7 @@ private fun VpnHotspotSharingScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("App-managed Hotspot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text("Experimental", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                            Text(runtimeCapabilities.summary, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 when (wifiDirectSnapshot.state) {
                                     HotspotProviderState.ACTIVE -> "Wi-Fi Direct group active"
