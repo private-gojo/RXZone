@@ -88,11 +88,9 @@ object VpnHotspotSharingManager {
 
     fun httpPort(): Int =
         MmkvManager.decodeSettingsInt(PREF_HTTP_PORT, DEFAULT_HTTP_PORT)
-            .coerceIn(MIN_PORT, MAX_PORT)
 
     fun socksPort(): Int =
         MmkvManager.decodeSettingsInt(PREF_SOCKS_PORT, DEFAULT_SOCKS_PORT)
-            .coerceIn(MIN_PORT, MAX_PORT)
 
     fun hotspotIp(): String? =
         MmkvManager.decodeSettingsString(PREF_HOTSPOT_IP)
@@ -145,8 +143,13 @@ object VpnHotspotSharingManager {
         MmkvManager.encodeSettings(PREF_SOCKS_PORT, socksPort)
     }
 
-    fun enable(ip: String, httpPort: Int, socksPort: Int) {
-        require(validateBindings(ip, httpPort, socksPort) == null)
+    fun enable(
+        ip: String,
+        httpPort: Int,
+        socksPort: Int,
+        ignoredPorts: Set<Int> = emptySet(),
+    ) {
+        require(validateBindings(ip, httpPort, socksPort, ignoredPorts) == null)
         savePorts(httpPort, socksPort)
         MmkvManager.encodeSettings(PREF_HOTSPOT_IP, ip)
         MmkvManager.encodeSettings(PREF_ENABLED, true)

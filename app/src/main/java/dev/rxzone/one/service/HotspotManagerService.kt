@@ -141,10 +141,21 @@ class HotspotManagerService : android.app.Service() {
             MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
             when {
                 snapshot.state == HotspotProviderState.ACTIVE && snapshot.ipv4Address != null -> {
+                    val httpPort = VpnHotspotSharingManager.httpPort()
+                    val socksPort = VpnHotspotSharingManager.socksPort()
+                    val alreadyBoundPorts = buildSet {
+                        if (boundIp == snapshot.ipv4Address && httpServer != null && boundHttpPort == httpPort) {
+                            add(httpPort)
+                        }
+                        if (boundIp == snapshot.ipv4Address && socksServer != null && boundSocksPort == socksPort) {
+                            add(socksPort)
+                        }
+                    }
                     val error = VpnHotspotSharingManager.validateBindings(
                         snapshot.ipv4Address,
-                        VpnHotspotSharingManager.httpPort(),
-                        VpnHotspotSharingManager.socksPort()
+                        httpPort,
+                        socksPort,
+                        alreadyBoundPorts
                     )
                     if (error != null) {
                         failWifiDirect(snapshot, error)
@@ -152,8 +163,9 @@ class HotspotManagerService : android.app.Service() {
                         runCatching {
                             VpnHotspotSharingManager.enable(
                                 snapshot.ipv4Address,
-                                VpnHotspotSharingManager.httpPort(),
-                                VpnHotspotSharingManager.socksPort()
+                                httpPort,
+                                socksPort,
+                                alreadyBoundPorts
                             )
                             applyHotspotAddress(snapshot.ipv4Address)
                         }.onFailure { failWifiDirect(snapshot, it.message ?: "Could not bind hotspot proxy ports.") }
