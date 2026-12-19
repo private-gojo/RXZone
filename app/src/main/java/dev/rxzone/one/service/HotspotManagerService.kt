@@ -83,12 +83,7 @@ class HotspotManagerService : android.app.Service() {
 
     override fun onCreate() {
         super.onCreate()
-        NotificationHelper.startForeground(
-            this,
-            NotificationChannelType.HOTSPOT_SHARING,
-            getString(AppConfigHotspotStrings.title),
-            getString(AppConfigHotspotStrings.content)
-        )
+        updateHotspotNotification(active = false)
         val hotspotFilter = IntentFilter().apply {
             addAction("android.net.conn.TETHER_STATE_CHANGED")
             addAction("android.net.wifi.WIFI_AP_STATE_CHANGED")
@@ -138,7 +133,9 @@ class HotspotManagerService : android.app.Service() {
         val current = wifiDirectProvider
         if (current != null && current.state != HotspotProviderState.STOPPED) return
         val provider = WifiDirectHotspotProvider(this) { snapshot ->
-            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
+            if (snapshot.state != HotspotProviderState.ACTIVE) {
+                MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
+            }
             when {
                 snapshot.state == HotspotProviderState.ACTIVE && snapshot.ipv4Address != null -> {
                     val httpPort = VpnHotspotSharingManager.httpPort()
@@ -168,6 +165,12 @@ class HotspotManagerService : android.app.Service() {
                                 alreadyBoundPorts
                             )
                             applyHotspotAddress(snapshot.ipv4Address)
+                            if (boundIp == snapshot.ipv4Address && httpServer != null && socksServer != null) {
+                                updateHotspotNotification(active = true)
+                                MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
+                            } else {
+                                failWifiDirect(snapshot, "Both hotspot proxy listeners could not be bound.")
+                            }
                         }.onFailure { failWifiDirect(snapshot, it.message ?: "Could not bind hotspot proxy ports.") }
                     }
                 }
@@ -250,6 +253,7 @@ class HotspotManagerService : android.app.Service() {
             }
             VpnHotspotSharingManager.updateHotspotIp(ip)
             MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, ip)
+            updateHotspotNotification(active = true)
         } catch (error: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to bind hotspot proxy listener", error)
             closeListeners()
@@ -272,6 +276,17 @@ class HotspotManagerService : android.app.Service() {
         boundIp = null
         boundHttpPort = null
         boundSocksPort = null
+        if (!destroyed.get()) updateHotspotNotification(active = false)
+    }
+
+    private fun updateHotspotNotification(active: Boolean) {
+        NotificationHelper.startForeground(
+            this,
+            NotificationChannelType.HOTSPOT_SHARING,
+            getString(AppConfigHotspotStrings.title),
+            if (active) getString(AppConfigHotspotStrings.content)
+            else "Hotspot sharing is waiting for a hotspot connection."
+        )
     }
 
     override fun onDestroy() {

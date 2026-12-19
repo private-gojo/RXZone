@@ -23,6 +23,7 @@ class WifiDirectHotspotProvider(
     private var current = HotspotProviderSnapshot(HotspotProviderState.STOPPED)
     private val handler = Handler(Looper.getMainLooper())
     private var addressRetryCount = 0
+    private var createGroupAttempts = 0
 
     fun currentSnapshot(): HotspotProviderSnapshot = current
 
@@ -58,6 +59,8 @@ class WifiDirectHotspotProvider(
         }
 
         publish(HotspotProviderSnapshot(HotspotProviderState.STARTING))
+        createGroupAttempts = 0
+        addressRetryCount = 0
         channel = manager.initialize(appContext, Looper.getMainLooper()) {
             publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -3))
         }
@@ -78,17 +81,45 @@ class WifiDirectHotspotProvider(
             return
         }
 
+        createGroup(config)
+    }
+
+    private fun createGroup(config: WifiP2pConfig) {
+        val activeChannel = channel ?: return
+        createGroupAttempts++
         try {
-            manager.createGroup(channel!!, config, object : WifiP2pManager.ActionListener {
-                override fun onSuccess() = refreshGroupInfo()
+            manager.createGroup(activeChannel, config, object : WifiP2pManager.ActionListener {
+                override fun onSuccess() {
+                    createGroupAttempts = 0
+                    refreshGroupInfo()
+                }
+
                 override fun onFailure(reason: Int) {
-                    publish(HotspotProviderSnapshot(
-                        HotspotProviderState.FAILED,
-                        failureReason = reason,
-                        failureMessage = if (reason == WifiP2pManager.BUSY) {
-                            "Wi-Fi Direct is busy or Wi-Fi is off"
-                        } else null
-                    ))
+                    if (reason == WifiP2pManager.BUSY && createGroupAttempts < MAX_CREATE_GROUP_ATTEMPTS) {
+                        try {
+                            manager.requestGroupInfo(activeChannel) { group ->
+                                if (group != null) refreshGroupInfo()
+                                else handler.postDelayed({
+                                    if (channel === activeChannel &&
+                                        current.state == HotspotProviderState.STARTING
+                                    ) createGroup(config)
+                                }, CREATE_GROUP_RETRY_DELAY_MS)
+                            }
+                        } catch (error: SecurityException) {
+                            publish(HotspotProviderSnapshot(
+                                HotspotProviderState.FAILED, failureReason = -9,
+                                failureMessage = error.message
+                            ))
+                        }
+                    } else {
+                        publish(HotspotProviderSnapshot(
+                            HotspotProviderState.FAILED,
+                            failureReason = reason,
+                            failureMessage = if (reason == WifiP2pManager.BUSY) {
+                                "Wi-Fi Direct remained busy after bounded startup retries."
+                            } else null
+                        ))
+                    }
                 }
             })
         } catch (error: SecurityException) {
@@ -105,7 +136,7 @@ class WifiDirectHotspotProvider(
         try {
             manager.requestGroupInfo(activeChannel) { group ->
                 if (group == null) {
-                    if (addressRetryCount < 8) {
+                    if (addressRetryCount < MAX_ADDRESS_RETRIES) {
                         addressRetryCount++
                         handler.postDelayed({ refreshGroupInfo() }, 300L)
                     } else {
@@ -146,6 +177,7 @@ class WifiDirectHotspotProvider(
     override fun stop() {
         handler.removeCallbacksAndMessages(null)
         addressRetryCount = 0
+        createGroupAttempts = 0
         val activeChannel = channel
         if (activeChannel == null) {
             publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
@@ -180,6 +212,9 @@ class WifiDirectHotspotProvider(
 
     companion object {
         private const val FAILURE_WIFI_DISABLED = -10
+        private const val MAX_CREATE_GROUP_ATTEMPTS = 3
+        private const val CREATE_GROUP_RETRY_DELAY_MS = 700L
+        private const val MAX_ADDRESS_RETRIES = 20
 
         // Wi-Fi Direct requires the DIRECT-xy group-name prefix.
         const val DEFAULT_NETWORK_NAME = "DIRECT-RXZone"

@@ -107,8 +107,12 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.getIntExtra("key", 0)) {
-                AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED ->
+                AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED -> {
                     hotspotIp = intent.getStringExtra("content")?.takeIf { it.isNotBlank() }
+                    sharingActive = hotspotIp != null &&
+                        VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_SYSTEM &&
+                        VpnHotspotSharingManager.isEnabled()
+                }
                 AppConfig.MSG_STATE_WIFI_DIRECT_STATUS -> {
                     val snapshot = intent.getSerializableExtra("content") as? HotspotProviderSnapshot
                     if (snapshot != null) {
@@ -149,7 +153,10 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         )
         startHotspotPolling()
         MessageHelper.sendMsg2Service(this, AppConfig.MSG_REGISTER_CLIENT, "")
-        sharingActive = VpnHotspotSharingManager.isEnabled()
+        sharingActive = false
+        if (VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_SYSTEM &&
+            VpnHotspotSharingManager.isEnabled()
+        ) HotspotManagerService.reconfigure(this)
     }
 
     override fun onResume() {
