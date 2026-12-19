@@ -67,17 +67,17 @@ class HotspotHttpProxyServerTest {
     }
 
     @Test
-    fun listenerCanRebindAfterCloseToChangedPort() {
+    fun listenerCanRebindAfterCloseToChangedAddressAndPort() {
         val firstPort = freePort()
         val secondPort = freePort()
         assertFalse(firstPort == secondPort)
         val proxy = HotspotHttpProxyServer()
         try {
-            proxy.start(java.net.InetAddress.getLoopbackAddress(), firstPort)
+            proxy.start(java.net.InetAddress.getByName("127.0.0.1"), firstPort)
             java.net.Socket("127.0.0.1", firstPort).use { }
             proxy.close()
-            proxy.start(java.net.InetAddress.getLoopbackAddress(), secondPort)
-            java.net.Socket("127.0.0.1", secondPort).use { }
+            proxy.start(java.net.InetAddress.getByName("127.0.0.2"), secondPort)
+            java.net.Socket("127.0.0.2", secondPort).use { }
         } finally {
             proxy.close()
         }

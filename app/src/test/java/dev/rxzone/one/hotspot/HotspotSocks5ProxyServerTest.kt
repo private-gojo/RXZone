@@ -55,4 +55,46 @@ class HotspotSocks5ProxyServerTest {
             server.readRequest(ByteArrayInputStream(byteArrayOf(5, 1, 0, 1, 127, 0)))
         }
     }
+
+    @Test
+    fun rejectsConnectWhenNoCoreUpstreamIsRegistered() {
+        val port = freePort()
+        HotspotSocks5ProxyServer().use { proxy ->
+            proxy.start(java.net.InetAddress.getLoopbackAddress(), port)
+            java.net.Socket("127.0.0.1", port).use { client ->
+                client.soTimeout = 3_000
+                val input = client.getInputStream()
+                val output = client.getOutputStream()
+                output.write(byteArrayOf(5, 1, 0))
+                output.flush()
+                assertEquals(5, input.read())
+                assertEquals(0, input.read())
+                val domain = "example.org".toByteArray(Charsets.US_ASCII)
+                output.write(byteArrayOf(5, 1, 0, 3, domain.size.toByte()) + domain + byteArrayOf(0, 80))
+                output.flush()
+                assertEquals(5, input.read())
+                assertEquals(HotspotSocks5ProxyServer.REPLY_GENERAL_FAILURE, input.read())
+            }
+        }
+    }
+
+    @Test
+    fun listenerCanRebindAfterCloseToChangedAddressAndPort() {
+        val firstPort = freePort()
+        val secondPort = freePort()
+        assertFalse(firstPort == secondPort)
+        val proxy = HotspotSocks5ProxyServer()
+        try {
+            proxy.start(java.net.InetAddress.getByName("127.0.0.1"), firstPort)
+            java.net.Socket("127.0.0.1", firstPort).use { }
+            proxy.close()
+            proxy.start(java.net.InetAddress.getByName("127.0.0.2"), secondPort)
+            java.net.Socket("127.0.0.2", secondPort).use { }
+        } finally {
+            proxy.close()
+        }
+    }
+
+    private fun freePort(): Int = java.net.ServerSocket(0).use { it.localPort }
+
 }
