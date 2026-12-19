@@ -836,6 +836,9 @@ private fun VpnHotspotSharingScreen(
                                     }
                                 )
                             }
+                            if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT && statusMessage.isNotBlank()) {
+                                Text(statusMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
                             if (wifiDirectSnapshot.failureReason != null) {
                                 Text(
                                     "Wi-Fi Direct failure reason: ${wifiDirectSnapshot.failureReason}",
