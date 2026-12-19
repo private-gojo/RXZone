@@ -73,7 +73,7 @@ object HotspotAddressResolver {
         if (interfaceName.isBlank()) return null
         return try {
             val networkInterface = NetworkInterface.getByName(interfaceName) ?: return null
-            if (!networkInterface.isUp || networkInterface.isLoopback || networkInterface.isVirtual) return null
+            if (!networkInterface.isUp || networkInterface.isLoopback) return null
             val addresses = networkInterface.inetAddresses
             while (addresses.hasMoreElements()) {
                 val address = addresses.nextElement() as? Inet4Address ?: continue
