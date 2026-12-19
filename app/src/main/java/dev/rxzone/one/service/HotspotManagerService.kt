@@ -59,12 +59,24 @@ class HotspotManagerService : android.app.Service() {
     private var boundHttpPort: Int? = null
     private var boundSocksPort: Int? = null
     private var wifiDirectProvider: WifiDirectHotspotProvider? = null
+    private var systemHotspotRetryCount = 0
     private val destroyed = AtomicBoolean(false)
+    private val systemHotspotRetry = Runnable { refreshSystemHotspotAddress() }
+    private val maxSystemHotspotRetries = 20
+    private val systemHotspotRetryDelayMs = 500L
 
     private val hotspotReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            handler.removeCallbacks(refreshSystemHotspot)
-            handler.postDelayed(refreshSystemHotspot, 500L)
+            val apDisabled = intent?.action == "android.net.wifi.WIFI_AP_STATE_CHANGED" &&
+                intent.getIntExtra("wifi_state", -1) == 11
+            if (apDisabled) {
+                cancelSystemHotspotRetry()
+                closeListeners()
+                VpnHotspotSharingManager.updateHotspotIp(null)
+                MessageHelper.sendMsg2UI(this@HotspotManagerService, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
+                return
+            }
+            scheduleSystemHotspotRefresh(resetRetries = true)
         }
     }
 
@@ -74,11 +86,38 @@ class HotspotManagerService : android.app.Service() {
         }
     }
 
-    private val refreshSystemHotspot = Runnable {
-        if (VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_SYSTEM) {
-            val ip = SystemHotspotProvider().ipv4Address
-            if (VpnHotspotSharingManager.isEnabled()) applyHotspotAddress(ip)
+    private fun scheduleSystemHotspotRefresh(resetRetries: Boolean = false) {
+        if (resetRetries) systemHotspotRetryCount = 0
+        handler.removeCallbacks(systemHotspotRetry)
+        if (!destroyed.get() && VpnHotspotSharingManager.isEnabled() &&
+            VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_SYSTEM
+        ) handler.postDelayed(systemHotspotRetry, 500L)
+    }
+
+    private fun refreshSystemHotspotAddress() {
+        if (destroyed.get() || !VpnHotspotSharingManager.isEnabled() ||
+            VpnHotspotSharingManager.providerMode() != VpnHotspotSharingManager.MODE_SYSTEM
+        ) {
+            cancelSystemHotspotRetry()
+            return
         }
+        val ip = SystemHotspotProvider().ipv4Address
+        if (!ip.isNullOrBlank()) {
+            systemHotspotRetryCount = 0
+            applyHotspotAddress(ip)
+        } else if (systemHotspotRetryCount++ < maxSystemHotspotRetries) {
+            handler.postDelayed(systemHotspotRetry, systemHotspotRetryDelayMs)
+        } else {
+            LogUtil.w(AppConfig.TAG, "System Hotspot IPv4 address is still unavailable after bounded retries")
+            closeListeners()
+            VpnHotspotSharingManager.updateHotspotIp(null)
+            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
+        }
+    }
+
+    private fun cancelSystemHotspotRetry() {
+        handler.removeCallbacks(systemHotspotRetry)
+        systemHotspotRetryCount = 0
     }
 
     override fun onCreate() {
@@ -116,16 +155,19 @@ class HotspotManagerService : android.app.Service() {
 
     private fun reconfigure() {
         if (!VpnHotspotSharingManager.isEnabled()) {
+            cancelSystemHotspotRetry()
             closeListeners()
             if (wifiDirectProvider?.state == HotspotProviderState.ACTIVE) return
+            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
             stopSelf()
             return
         }
         when (VpnHotspotSharingManager.providerMode()) {
-            VpnHotspotSharingManager.MODE_SYSTEM ->
-                applyHotspotAddress(SystemHotspotProvider().ipv4Address)
-            VpnHotspotSharingManager.MODE_WIFI_DIRECT ->
+            VpnHotspotSharingManager.MODE_SYSTEM -> scheduleSystemHotspotRefresh(resetRetries = true)
+            VpnHotspotSharingManager.MODE_WIFI_DIRECT -> {
+                cancelSystemHotspotRetry()
                 wifiDirectProvider?.refreshGroupInfo()
+            }
         }
     }
 
@@ -177,6 +219,9 @@ class HotspotManagerService : android.app.Service() {
                 snapshot.state == HotspotProviderState.FAILED -> {
                     closeListeners()
                     VpnHotspotSharingManager.disable()
+                    val failedProvider = wifiDirectProvider
+                    wifiDirectProvider = null
+                    failedProvider?.stop()
                 }
                 snapshot.state == HotspotProviderState.STOPPED -> {
                     closeListeners()
@@ -219,9 +264,12 @@ class HotspotManagerService : android.app.Service() {
 
     private fun applyHotspotAddress(ip: String?) {
         if (ip.isNullOrBlank()) {
-            closeListeners()
+            if (VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_SYSTEM &&
+                VpnHotspotSharingManager.isEnabled()
+            ) scheduleSystemHotspotRefresh()
             return
         }
+        cancelSystemHotspotRetry()
         val httpPort = VpnHotspotSharingManager.httpPort()
         val socksPort = VpnHotspotSharingManager.socksPort()
         VpnHotspotSharingManager.validatePorts(httpPort, socksPort)?.let {
@@ -257,6 +305,8 @@ class HotspotManagerService : android.app.Service() {
         } catch (error: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to bind hotspot proxy listener", error)
             closeListeners()
+            VpnHotspotSharingManager.updateHotspotIp(null)
+            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
             MessageHelper.sendMsg2UI(
                 this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
                 HotspotProviderSnapshot(
@@ -292,6 +342,7 @@ class HotspotManagerService : android.app.Service() {
     override fun onDestroy() {
         destroyed.set(true)
         handler.removeCallbacksAndMessages(null)
+        cancelSystemHotspotRetry()
         runCatching { unregisterReceiver(hotspotReceiver) }
         runCatching { unregisterReceiver(wifiDirectReceiver) }
         wifiDirectProvider?.stop()
