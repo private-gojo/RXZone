@@ -11,10 +11,10 @@ import android.os.Build
  */
 data class HotspotRuntimeCapabilities(
     val wifiDirectSupported: Boolean,
-    val band24GhzSupported: Boolean?
+    val band24GhzSupported: Boolean?,
     val band5GhzSupported: Boolean,
-    val band6GhzSupported: Boolean?
-    val staApConcurrencySupported: Boolean?
+    val band6GhzSupported: Boolean?,
+    val staApConcurrencySupported: Boolean?,
     val bridgedApConcurrencySupported: Boolean?
 ) {
     val summary: String
