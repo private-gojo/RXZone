@@ -126,16 +126,20 @@ class WifiDirectHotspotProvider(
             publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
             return
         }
-        manager.removeGroup(activeChannel, object : WifiP2pManager.ActionListener {
-            override fun onSuccess() {
-                channel = null
-                publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
-            }
-            override fun onFailure(reason: Int) {
-                channel = null
-                publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = reason))
-            }
-        })
+        try {
+            manager.removeGroup(activeChannel, object : WifiP2pManager.ActionListener {
+                override fun onSuccess() {
+                    channel = null
+                    publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
+                }
+                override fun onFailure(reason: Int) {
+                    channel = null
+                    publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = reason))
+                }
+            })
+        } catch (error: SecurityException) {
+            publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -9, failureMessage = error.message))
+        }
     }
 
     private fun publish(snapshot: HotspotProviderSnapshot) {
