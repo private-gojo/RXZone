@@ -160,25 +160,24 @@ class HotspotSocks5ProxyServer(
         }
         val portBytes = readExact(input, 2)
         val port = ((portBytes[0].toInt() and 0xff) shl 8) or (portBytes[1].toInt() and 0xff)
-        if (host.isBlank() || port !in 1..65535) {
+        if (host.isBlank() || (command == CMD_CONNECT && port !in 1..65535)) {
             throw SocksRequestException(REPLY_GENERAL_FAILURE, "Invalid SOCKS5 destination.")
         }
         return SocksRequest(command, host, port, addressType)
     }
 
     private fun connectThroughBackend(host: String, port: Int): Socket? {
-        return HotspotBackendRegistry.withUpstream { upstream ->
-            val socket = Socket()
-            try {
-                socket.connect(InetSocketAddress(upstream.host, upstream.port), connectTimeoutMs)
-                socket.soTimeout = connectTimeoutMs
-                Socks5Handshake.connect(socket, host, port, upstream.username, upstream.password)
-                socket.soTimeout = 0
-                socket
-            } catch (error: Throwable) {
-                runCatching { socket.close() }
-                throw error
-            }
+        val upstream = HotspotBackendRegistry.getUpstream() ?: return null
+        val socket = Socket()
+        return try {
+            socket.connect(InetSocketAddress(upstream.host, upstream.port), connectTimeoutMs)
+            socket.soTimeout = connectTimeoutMs
+            Socks5Handshake.connect(socket, host, port, upstream.username, upstream.password)
+            socket.soTimeout = 0
+            socket
+        } catch (error: Throwable) {
+            runCatching { socket.close() }
+            throw error
         }
     }
 
