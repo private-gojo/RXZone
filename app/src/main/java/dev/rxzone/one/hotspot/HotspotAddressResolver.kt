@@ -65,4 +65,28 @@ object HotspotAddressResolver {
 
         return candidates.maxByOrNull { it.priority }?.address
     }
+    /**
+     * Resolve IPv4 only from the explicitly supplied interface.
+     * This deliberately does not alter the global System Hotspot P2P exclusion.
+     */
+    fun findIpv4ForInterface(interfaceName: String): String? {
+        if (interfaceName.isBlank()) return null
+        return try {
+            val networkInterface = NetworkInterface.getByName(interfaceName) ?: return null
+            if (!networkInterface.isUp || networkInterface.isLoopback || networkInterface.isVirtual) return null
+            val addresses = networkInterface.inetAddresses
+            while (addresses.hasMoreElements()) {
+                val address = addresses.nextElement() as? Inet4Address ?: continue
+                if (address.isAnyLocalAddress || address.isLoopbackAddress ||
+                    address.isLinkLocalAddress || !address.isSiteLocalAddress
+                ) continue
+                return address.hostAddress
+            }
+            null
+        } catch (error: Exception) {
+            Log.w(AppConfig.TAG, "Hotspot IPv4 lookup failed for explicit interface", error)
+            null
+        }
+    }
+
 }
