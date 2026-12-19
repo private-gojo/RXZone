@@ -78,26 +78,30 @@ class WifiDirectHotspotProvider(
 
     fun refreshGroupInfo() {
         val activeChannel = channel ?: return
-        manager.requestGroupInfo(activeChannel) { group ->
-            if (group == null) {
-                if (addressRetryCount < 8) {
-                    addressRetryCount++
-                    handler.postDelayed({ refreshGroupInfo() }, 300L)
+        try {
+            manager.requestGroupInfo(activeChannel) { group ->
+                if (group == null) {
+                    if (addressRetryCount < 8) {
+                        addressRetryCount++
+                        handler.postDelayed({ refreshGroupInfo() }, 300L)
+                    } else {
+                        publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -8))
+                    }
                 } else {
-                    publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -8))
-                }
-            } else {
-                val snapshot = snapshotFor(group)
-                publish(snapshot)
-                if (snapshot.ipv4Address == null && addressRetryCount < 8) {
-                    addressRetryCount++
-                    handler.postDelayed({ refreshGroupInfo() }, 300L)
-                } else if (snapshot.ipv4Address != null) {
-                    addressRetryCount = 0
-                } else {
-                    publish(snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -8))
+                    val snapshot = snapshotFor(group)
+                    publish(snapshot)
+                    if (snapshot.ipv4Address == null && addressRetryCount < 8) {
+                        addressRetryCount++
+                        handler.postDelayed({ refreshGroupInfo() }, 300L)
+                    } else if (snapshot.ipv4Address != null) {
+                        addressRetryCount = 0
+                    } else {
+                        publish(snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -8))
+                    }
                 }
             }
+        } catch (error: SecurityException) {
+            publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -9, failureMessage = error.message))
         }
     }
 
