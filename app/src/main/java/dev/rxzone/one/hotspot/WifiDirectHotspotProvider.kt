@@ -6,6 +6,7 @@ import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
 import android.os.Looper
+import android.os.Handler
 
 /**
  * Creates a Wi-Fi Direct group with this device as Group Owner.
@@ -19,6 +20,10 @@ class WifiDirectHotspotProvider(
     private val manager = appContext.getSystemService(Context.WIFI_P2P_SERVICE) as WifiP2pManager
     private var channel: WifiP2pManager.Channel? = null
     private var current = HotspotProviderSnapshot(HotspotProviderState.STOPPED)
+    private val handler = Handler(Looper.getMainLooper())
+    private var addressRetryCount = 0
+
+    fun currentSnapshot(): HotspotProviderSnapshot = current
 
     override val state: HotspotProviderState get() = current.state
     override val ssid: String? get() = current.ssid
@@ -70,7 +75,14 @@ class WifiDirectHotspotProvider(
                     publish(HotspotProviderSnapshot(HotspotProviderState.STARTING))
                 }
             } else {
-                publish(snapshotFor(group))
+                val snapshot = snapshotFor(group)
+                publish(snapshot)
+                if (snapshot.ipv4Address == null && addressRetryCount < 8) {
+                    addressRetryCount++
+                    handler.postDelayed({ refreshGroupInfo() }, 300L)
+                } else if (snapshot.ipv4Address != null) {
+                    addressRetryCount = 0
+                }
             }
         }
     }
@@ -89,6 +101,8 @@ class WifiDirectHotspotProvider(
     }
 
     override fun stop() {
+        handler.removeCallbacksAndMessages(null)
+        addressRetryCount = 0
         val activeChannel = channel
         if (activeChannel == null) {
             publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
