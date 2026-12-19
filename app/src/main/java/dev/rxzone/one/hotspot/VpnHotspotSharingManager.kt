@@ -27,26 +27,9 @@ object VpnHotspotSharingManager {
     private const val PREF_PROVIDER_MODE = "pref_vpn_hotspot_provider_mode"
     private const val PREF_WIFI_DIRECT_SSID = "pref_vpn_hotspot_wifi_direct_ssid"
     private const val PREF_WIFI_DIRECT_PASSPHRASE = "pref_vpn_hotspot_wifi_direct_passphrase"
-    private const val PREF_WIFI_DIRECT_BAND = "pref_vpn_hotspot_wifi_direct_band"
-
     const val MODE_SYSTEM = "system"
     const val MODE_WIFI_DIRECT = "wifi_direct"
     const val DEFAULT_WIFI_DIRECT_SSID = "DIRECT-RXZone"
-
-    const val BAND_AUTO = "auto"
-    const val BAND_2_4_GHZ = "2.4ghz"
-    const val BAND_5_GHZ = "5ghz"
-    const val DEFAULT_WIFI_DIRECT_BAND = BAND_AUTO
-
-    fun wifiDirectBand(): String =
-        MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_BAND)?.takeIf {
-            it == BAND_AUTO || it == BAND_2_4_GHZ || it == BAND_5_GHZ
-        } ?: DEFAULT_WIFI_DIRECT_BAND
-
-    fun saveWifiDirectBand(band: String) {
-        require(band == BAND_AUTO || band == BAND_2_4_GHZ || band == BAND_5_GHZ)
-        MmkvManager.encodeSettings(PREF_WIFI_DIRECT_BAND, band)
-    }
 
     fun providerMode(): String =
         MmkvManager.decodeSettingsString(PREF_PROVIDER_MODE)?.takeIf {
