@@ -124,8 +124,8 @@ class HotspotHttpProxyServer(
                             }
                             append("Connection: close\r\n\r\n")
                         }
-                        output.write(forwarded.toByteArray(StandardCharsets.ISO_8859_1))
-                        output.flush()
+                        remote.getOutputStream().write(forwarded.toByteArray(StandardCharsets.ISO_8859_1))
+                        remote.getOutputStream().flush()
                     }
                     relayBidirectional(socket, remote)
                 }
