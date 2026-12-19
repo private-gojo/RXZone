@@ -66,7 +66,9 @@ class CoreVpnService : VpnService(), ServiceControl {
 
     private val hotspotStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (!VpnHotspotSharingManager.isEnabled()) return
+            if (!VpnHotspotSharingManager.isEnabled() ||
+                VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_WIFI_DIRECT
+            ) return
             hotspotMonitorJob?.cancel()
             hotspotMonitorJob = hotspotMonitorScope.launch {
                 delay(600L)
@@ -167,7 +169,9 @@ class CoreVpnService : VpnService(), ServiceControl {
             return START_NOT_STICKY
         }
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service command received, systemVpnStart=$isSystemVpnStart")
-        if (VpnHotspotSharingManager.isEnabled()) {
+        if (VpnHotspotSharingManager.isEnabled() &&
+            VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_SYSTEM
+        ) {
             VpnHotspotSharingManager.updateHotspotIp(HotspotAddressResolver.findHotspotIpv4())
         }
         if (!setupVpnService()) {
@@ -191,6 +195,9 @@ class CoreVpnService : VpnService(), ServiceControl {
                 HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -2))
             return
         }
+        if (wifiDirectProvider?.state == HotspotProviderState.ACTIVE ||
+            wifiDirectProvider?.state == HotspotProviderState.STARTING
+        ) return
         wifiDirectProvider?.stop()
         wifiDirectProvider = WifiDirectHotspotProvider(this) { snapshot ->
             MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
