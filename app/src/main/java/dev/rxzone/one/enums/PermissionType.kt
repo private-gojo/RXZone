@@ -25,6 +25,14 @@ enum class PermissionType {
     ACCESS_LOCAL_NETWORK {
         @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
         override fun getPermission(): String = Manifest.permission.ACCESS_LOCAL_NETWORK
+    },
+
+    WIFI_DIRECT {
+        override fun getPermission(): String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.NEARBY_WIFI_DEVICES
+        } else {
+            Manifest.permission.ACCESS_FINE_LOCATION
+        }
     };
 
     /** Return the actual Android permission string */
@@ -37,6 +45,7 @@ enum class PermissionType {
             CAMERA -> R.string.permission_camera
             POST_NOTIFICATIONS -> R.string.permission_notification
             ACCESS_LOCAL_NETWORK -> R.string.permission_local_network
+            WIFI_DIRECT -> R.string.permission_wifi_direct
         }
     }
 }
