@@ -231,7 +231,7 @@ class CoreVpnService : VpnService(), ServiceControl {
                             if (bindError != null) {
                                 VpnHotspotSharingManager.disable()
                                 MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
-                                    snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -6))
+                                    snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -6, failureMessage = bindError))
                                 wifiDirectProvider?.stop()
                             } else {
                                 VpnHotspotSharingManager.enable(ip, httpPort, socksPort)
@@ -241,7 +241,7 @@ class CoreVpnService : VpnService(), ServiceControl {
                                 } else {
                                     VpnHotspotSharingManager.disable()
                                     MessageHelper.sendMsg2UI(this@CoreVpnService, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
-                                        snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -7))
+                                        snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -7, failureMessage = "Xray core reload failed."))
                                     wifiDirectProvider?.stop()
                                 }
                             }
