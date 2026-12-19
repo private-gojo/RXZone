@@ -17,6 +17,7 @@ import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 import dev.rxzone.one.helper.MessageHelper
 import dev.rxzone.one.hotspot.HotspotAddressResolver
+import dev.rxzone.one.hotspot.SystemHotspotProvider
 import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.hotspot.WifiDirectHotspotProvider
 import dev.rxzone.one.hotspot.HotspotProviderSnapshot
@@ -74,7 +75,7 @@ class CoreVpnService : VpnService(), ServiceControl {
             hotspotMonitorJob?.cancel()
             hotspotMonitorJob = hotspotMonitorScope.launch {
                 delay(600L)
-                val currentIp = HotspotAddressResolver.findHotspotIpv4()
+                val currentIp = SystemHotspotProvider().ipv4Address
                 if (VpnHotspotSharingManager.updateHotspotIp(currentIp)) {
                     LogUtil.i(AppConfig.TAG, "VPN hotspot interface changed; reloading proxy listeners")
                     if (!CoreServiceManager.reloadCoreForHotspotSharing()) {
