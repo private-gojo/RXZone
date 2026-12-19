@@ -41,8 +41,15 @@ abstract class HelperBaseComponentActivity : BaseComponentActivity() {
      */
     protected fun checkAndRequestPermission(
         permissionType: PermissionType,
+        onGranted: () -> Unit
+    ) {
+        permissionRequester.request(permissionType, onGranted)
+    }
+
+    protected fun checkAndRequestPermission(
+        permissionType: PermissionType,
         onGranted: () -> Unit,
-        onDenied: ((permanentlyDenied: Boolean) -> Unit)? = null
+        onDenied: (permanentlyDenied: Boolean) -> Unit
     ) {
         permissionRequester.request(permissionType, onGranted, onDenied)
     }
