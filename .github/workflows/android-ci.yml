@@ -6,6 +6,7 @@ on:
       - identity/rxzone-package
       - develop
       - feature/vpn-hotspot-sharing-rxzone
+      - spike/wifi-direct-hotspot
   pull_request:
     branches:
       - identity/rxzone-package
