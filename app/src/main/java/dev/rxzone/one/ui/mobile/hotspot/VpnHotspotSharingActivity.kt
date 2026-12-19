@@ -352,32 +352,44 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             sharingBusy = true
             MessageHelper.sendMsg2Service(this, AppConfig.MSG_START_WIFI_DIRECT_HOTSPOT, "")
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            checkAndRequestPermission(
-                PermissionType.WIFI_DIRECT,
-                start,
-                { permanentlyDenied ->
-                    selectedProviderMode = VpnHotspotSharingManager.MODE_SYSTEM
-                    VpnHotspotSharingManager.saveProviderMode(VpnHotspotSharingManager.MODE_SYSTEM)
-                    statusMessage = "Nearby Wi-Fi permission denied. Switched to System Hotspot."
-                    if (permanentlyDenied) {
-                        android.app.AlertDialog.Builder(this)
-                            .setMessage("Allow Nearby Wi-Fi devices permission in app settings to use App-managed Hotspot.")
-                            .setPositiveButton("Settings") { _, _ ->
-                                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.fromParts("package", packageName, null)))
-                            }
-                            .setNegativeButton(android.R.string.cancel, null)
-                            .show()
-                    }
+        val startAfterPermissions = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+                checkAndRequestPermission(
+                    PermissionType.ACCESS_LOCAL_NETWORK,
+                    start,
+                    { permanentlyDenied -> fallbackToSystemHotspot("Local network", permanentlyDenied) }
+                )
+            } else {
+                start()
+            }
+        }
+        checkAndRequestPermission(
+            PermissionType.WIFI_DIRECT,
+            startAfterPermissions,
+            { permanentlyDenied ->
+                val permissionLabel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    "Nearby Wi-Fi devices"
+                } else {
+                    "Location"
                 }
-            )
-        } else {
-            checkAndRequestPermission(PermissionType.WIFI_DIRECT, start, {
-                selectedProviderMode = VpnHotspotSharingManager.MODE_SYSTEM
-                VpnHotspotSharingManager.saveProviderMode(VpnHotspotSharingManager.MODE_SYSTEM)
-                statusMessage = "Location permission denied. Switched to System Hotspot."
-            })
+                fallbackToSystemHotspot(permissionLabel, permanentlyDenied)
+            }
+        )
+    }
+
+    private fun fallbackToSystemHotspot(permissionLabel: String, permanentlyDenied: Boolean) {
+        selectedProviderMode = VpnHotspotSharingManager.MODE_SYSTEM
+        VpnHotspotSharingManager.saveProviderMode(VpnHotspotSharingManager.MODE_SYSTEM)
+        statusMessage = "$permissionLabel permission denied. Switched to System Hotspot."
+        if (permanentlyDenied) {
+            android.app.AlertDialog.Builder(this)
+                .setMessage("Allow $permissionLabel permission in app settings to use App-managed Hotspot.")
+                .setPositiveButton("Settings") { _, _ ->
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", packageName, null)))
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
         }
     }
 
@@ -393,7 +405,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             return
         }
         val enable = {
-            val ip = HotspotAddressResolver.findHotspotIpv4()
+            val ip = systemHotspotProvider.ipv4Address
             if (ip == null) {
                 hotspotIp = null
                 statusMessage = getString(R.string.hotspot_enable_wifi_hotspot)
