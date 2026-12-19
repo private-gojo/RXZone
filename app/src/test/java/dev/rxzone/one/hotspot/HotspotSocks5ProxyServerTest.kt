@@ -95,6 +95,29 @@ class HotspotSocks5ProxyServerTest {
         }
     }
 
+
+    @Test
+    fun udpAssociateWithUnspecifiedAddressReturnsCommandNotSupported() {
+        val port = freePort()
+        HotspotSocks5ProxyServer().use { proxy ->
+            proxy.start(java.net.InetAddress.getLoopbackAddress(), port)
+            java.net.Socket("127.0.0.1", port).use { client ->
+                client.soTimeout = 3_000
+                val input = client.getInputStream()
+                val output = client.getOutputStream()
+                output.write(byteArrayOf(5, 1, 0))
+                output.flush()
+                assertEquals(5, input.read())
+                assertEquals(0, input.read())
+
+                output.write(byteArrayOf(5, 3, 0, 1, 0, 0, 0, 0, 0, 0))
+                output.flush()
+                assertEquals(5, input.read())
+                assertEquals(HotspotSocks5ProxyServer.REPLY_COMMAND_NOT_SUPPORTED, input.read())
+            }
+        }
+    }
+
     private fun freePort(): Int = java.net.ServerSocket(0).use { it.localPort }
 
 }
