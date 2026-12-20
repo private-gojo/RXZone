@@ -646,7 +646,7 @@
     <string name="hotspot_guide_in_app_step_3">3. Tap Start hotspot &amp; proxies.</string>
     <string name="hotspot_guide_in_app_step_4">4. Join the network with the name and password (or QR).</string>
     <string name="hotspot_guide_in_app_step_5">5. Set the proxy on that device. This network has no internet without the proxy.</string>
-    <string name="hotspot_system_hotspot">Android Hotspot</string>
+    <string name="hotspot_system_hotspot">System Hotspot</string>
     <string name="hotspot_wifi_hotspot">Wi-Fi Hotspot</string>
     <string name="hotspot_detected">Hotspot detected</string>
     <string name="hotspot_open_android_hotspot_settings">Open Android hotspot settings</string>
