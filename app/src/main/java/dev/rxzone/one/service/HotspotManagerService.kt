@@ -368,7 +368,8 @@ class HotspotManagerService : android.app.Service() {
             MessageHelper.sendMsg2UI(
                 this,
                 AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED,
-                if (backendReady) ip else ""
+                ip,
+                backendReady = backendReady
             )
             updateHotspotNotification(active = backendReady)
             return true
