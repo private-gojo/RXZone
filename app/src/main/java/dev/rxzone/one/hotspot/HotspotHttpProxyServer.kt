@@ -188,12 +188,12 @@ class HotspotHttpProxyServer(
     }
 
     private fun writeAuthenticationRequired(output: OutputStream) {
-        output.write(
-            "HTTP/1.1 407 Proxy Authentication Required\\r\\n" +
-                "Proxy-Authenticate: Basic realm=\\"RXZone\\"\\r\\n" +
-                "Connection: close\\r\\nContent-Length: 0\\r\\n\\r\\n"
-                .toByteArray(StandardCharsets.ISO_8859_1)
-        )
+        val response = (
+            "HTTP/1.1 407 Proxy Authentication Required\r\n" +
+                "Proxy-Authenticate: Basic realm=\"RXZone\"\r\n" +
+                "Connection: close\r\nContent-Length: 0\r\n\r\n"
+            ).toByteArray(StandardCharsets.ISO_8859_1)
+        output.write(response)
         output.flush()
     }
 
