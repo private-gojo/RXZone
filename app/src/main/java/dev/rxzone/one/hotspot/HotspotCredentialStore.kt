@@ -15,7 +15,7 @@ import javax.crypto.spec.GCMParameterSpec
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 
-internal data class HotspotProxyCredentials(
+data class HotspotProxyCredentials(
     val username: String,
     val password: String,
 ) {
