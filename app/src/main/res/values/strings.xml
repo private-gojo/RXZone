@@ -23,7 +23,8 @@
     <string name="hotspot_port">Port</string>
     <string name="hotspot_copy_address">Copy address</string>
     <string name="hotspot_invalid_ports">Use different ports from 1024 to 65535.</string>
-    <string name="hotspot_sharing_started">VPN hotspot sharing started.</string>
+    <string name="hotspot_sharing_started">Hotspot proxy listeners started.</string>
+    <string name="hotspot_sharing_waiting_for_vpn">Proxy listeners ready; waiting for VPN connection.</string>
     <string name="hotspot_ports_saved">Proxy ports saved.</string>
     <string name="hotspot_ports_save_failed">Could not apply the new ports. Previous settings were restored.</string>
     <string name="hotspot_sharing_start_failed">Could not start proxy sharing. Check hotspot availability, permissions, and proxy ports.</string>
@@ -52,7 +53,7 @@
     <string name="notification_channel_hotspot_sharing">Hotspot Sharing</string>
     <string name="notification_hotspot_sharing">RXZone Hotspot Sharing</string>
     <string name="notification_hotspot_sharing_active">HTTP and SOCKS5 proxy listeners are active.</string>
-    <string name="notification_hotspot_sharing_waiting">Waiting for a hotspot connection.</string>
+    <string name="notification_hotspot_sharing_waiting">Proxy listeners are waiting for the VPN connection.</string>
     <string name="notification_action_stop_v2ray">Stop</string>
     <string name="toast_permission_denied">Permission denied</string>
     <string name="toast_permission_denied_notification">Notification permission denied</string>
