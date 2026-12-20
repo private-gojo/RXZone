@@ -288,6 +288,11 @@ class HotspotManagerService : android.app.Service() {
             return
         }
 
+        val previousHttpPort = boundHttpPort
+        val previousSocksPort = boundSocksPort
+        val previousHttpCredentials = boundHttpCredentials
+        val previousSocksCredentials = boundSocksCredentials
+        val previousIp = boundIp
         try {
             val httpCredentials = VpnHotspotSharingManager.httpCredentials()
             val socksCredentials = VpnHotspotSharingManager.socksCredentials()
@@ -320,7 +325,43 @@ class HotspotManagerService : android.app.Service() {
         } catch (error: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to bind hotspot proxy listener", error)
             closeListeners()
-            VpnHotspotSharingManager.updateHotspotIp(null)
+            val canRollback = previousIp == ip &&
+                previousHttpPort != null && previousSocksPort != null
+            if (canRollback) {
+                runCatching {
+                    VpnHotspotSharingManager.savePorts(previousHttpPort!!, previousSocksPort!!)
+                    val address = InetAddress.getByName(previousIp)
+                    val httpServer = HotspotHttpProxyServer(
+                        onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP rollback failed", failure) },
+                        clientCredentials = previousHttpCredentials
+                    ).also { it.start(address, previousHttpPort) }
+                    val socksServer = try {
+                        HotspotSocks5ProxyServer(
+                            onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 rollback failed", failure) },
+                            clientCredentials = previousSocksCredentials
+                        ).also { it.start(address, previousSocksPort) }
+                    } catch (rollbackError: Exception) {
+                        httpServer.close()
+                        throw rollbackError
+                    }
+                    this.httpServer = httpServer
+                    this.socksServer = socksServer
+                    boundIp = previousIp
+                    boundHttpPort = previousHttpPort
+                    boundSocksPort = previousSocksPort
+                    boundHttpCredentials = previousHttpCredentials
+                    boundSocksCredentials = previousSocksCredentials
+                    VpnHotspotSharingManager.updateHotspotIp(previousIp)
+                    MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, previousIp)
+                    updateHotspotNotification(active = true)
+                }.onFailure { rollbackError ->
+                    LogUtil.e(AppConfig.TAG, "Hotspot listener rollback failed", rollbackError)
+                }
+            }
+            if (httpServer == null || socksServer == null) {
+                VpnHotspotSharingManager.updateHotspotIp(null)
+                MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
+            }
             MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
             if (VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
                 MessageHelper.sendMsg2UI(
