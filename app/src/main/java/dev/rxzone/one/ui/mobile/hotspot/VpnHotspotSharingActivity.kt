@@ -41,6 +41,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -57,6 +58,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -774,6 +777,142 @@ private fun VpnHotspotSharingScreen(
                             Text(context.getString(R.string.hotspot_guide_step_4), style = MaterialTheme.typography.bodySmall)
                             Text(context.getString(R.string.hotspot_guide_step_5), style = MaterialTheme.typography.bodySmall)
                         }
+                    }
+                }
+            }
+
+            val initialHttpCredentials = remember {
+                runCatching { VpnHotspotSharingManager.httpCredentials() }
+            }
+            val initialSocksCredentials = remember {
+                runCatching { VpnHotspotSharingManager.socksCredentials() }
+            }
+            var httpUsername by rememberSaveable {
+                mutableStateOf(initialHttpCredentials.getOrNull()?.username.orEmpty())
+            }
+            var httpPassword by rememberSaveable {
+                mutableStateOf(initialHttpCredentials.getOrNull()?.password.orEmpty())
+            }
+            var socksUsername by rememberSaveable {
+                mutableStateOf(initialSocksCredentials.getOrNull()?.username.orEmpty())
+            }
+            var socksPassword by rememberSaveable {
+                mutableStateOf(initialSocksCredentials.getOrNull()?.password.orEmpty())
+            }
+            var httpPasswordVisible by rememberSaveable { mutableStateOf(false) }
+            var socksPasswordVisible by rememberSaveable { mutableStateOf(false) }
+            var httpCredentialMessage by rememberSaveable {
+                mutableStateOf(initialHttpCredentials.exceptionOrNull()?.message.orEmpty())
+            }
+            var socksCredentialMessage by rememberSaveable {
+                mutableStateOf(initialSocksCredentials.exceptionOrNull()?.message.orEmpty())
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Proxy Authentication", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Optional client credentials. Leave both fields blank to disable authentication. HTTP and SOCKS5 use separate credentials.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text("HTTP Basic", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = httpUsername,
+                        onValueChange = { httpUsername = it; httpCredentialMessage = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("HTTP username") }
+                    )
+                    OutlinedTextField(
+                        value = httpPassword,
+                        onValueChange = { httpPassword = it; httpCredentialMessage = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("HTTP password") },
+                        visualTransformation = if (httpPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { httpPasswordVisible = !httpPasswordVisible }) {
+                                Text(if (httpPasswordVisible) "Hide" else "Show")
+                            }
+                        }
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                val result = runCatching {
+                                    VpnHotspotSharingManager.saveHttpCredentials(httpUsername, httpPassword)
+                                }
+                                httpCredentialMessage = result.getOrNull()
+                                    ?: result.exceptionOrNull()?.message
+                                    ?: if (httpUsername.isBlank()) "HTTP authentication disabled." else "HTTP credentials saved."
+                            }
+                        ) { Text("Save HTTP") }
+                        TextButton(onClick = {
+                            val result = runCatching { VpnHotspotSharingManager.clearHttpCredentials() }
+                            if (result.isSuccess) {
+                                httpUsername = ""
+                                httpPassword = ""
+                                httpCredentialMessage = "HTTP credentials cleared."
+                            } else {
+                                httpCredentialMessage = result.exceptionOrNull()?.message.orEmpty()
+                            }
+                        }) { Text("Clear") }
+                    }
+                    if (httpCredentialMessage.isNotBlank()) {
+                        Text(httpCredentialMessage, style = MaterialTheme.typography.bodySmall, color = if (initialHttpCredentials.isFailure) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.HorizontalDivider()
+                    Text("SOCKS5 Username/Password", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = socksUsername,
+                        onValueChange = { socksUsername = it; socksCredentialMessage = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("SOCKS5 username") }
+                    )
+                    OutlinedTextField(
+                        value = socksPassword,
+                        onValueChange = { socksPassword = it; socksCredentialMessage = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("SOCKS5 password") },
+                        visualTransformation = if (socksPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { socksPasswordVisible = !socksPasswordVisible }) {
+                                Text(if (socksPasswordVisible) "Hide" else "Show")
+                            }
+                        }
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                val result = runCatching {
+                                    VpnHotspotSharingManager.saveSocksCredentials(socksUsername, socksPassword)
+                                }
+                                socksCredentialMessage = result.getOrNull()
+                                    ?: result.exceptionOrNull()?.message
+                                    ?: if (socksUsername.isBlank()) "SOCKS5 authentication disabled." else "SOCKS5 credentials saved."
+                            }
+                        ) { Text("Save SOCKS5") }
+                        TextButton(onClick = {
+                            val result = runCatching { VpnHotspotSharingManager.clearSocksCredentials() }
+                            if (result.isSuccess) {
+                                socksUsername = ""
+                                socksPassword = ""
+                                socksCredentialMessage = "SOCKS5 credentials cleared."
+                            } else {
+                                socksCredentialMessage = result.exceptionOrNull()?.message.orEmpty()
+                            }
+                        }) { Text("Clear") }
+                    }
+                    if (socksCredentialMessage.isNotBlank()) {
+                        Text(socksCredentialMessage, style = MaterialTheme.typography.bodySmall, color = if (initialSocksCredentials.isFailure) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
