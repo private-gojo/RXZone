@@ -300,12 +300,38 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             ?: throw IllegalStateException("Tethering service unavailable")
 
         if (!enabled) {
-            val method = manager.javaClass.getDeclaredMethod(
-                "stopTethering",
-                Int::class.javaPrimitiveType
-            )
-            method.isAccessible = true
-            method.invoke(manager, 0)
+            val legacyStop = manager.javaClass.methods.firstOrNull {
+                it.name == "stopTethering" &&
+                    it.parameterTypes.size == 1 &&
+                    it.parameterTypes[0] == Int::class.javaPrimitiveType
+            }
+            if (legacyStop != null) {
+                legacyStop.invoke(manager, 0)
+            } else {
+                val requestClass = Class.forName("android.net.TetheringManager\$TetheringRequest")
+                val builderClass = Class.forName("android.net.TetheringManager\$TetheringRequest\$Builder")
+                val builder = builderClass.getConstructor(Int::class.javaPrimitiveType).newInstance(0)
+                val request = builderClass.getMethod("build").invoke(builder)
+                val callbackClass = Class.forName("android.net.TetheringManager\$StopTetheringCallback")
+                val callback = Proxy.newProxyInstance(
+                    callbackClass.classLoader,
+                    arrayOf(callbackClass)
+                ) { _, method, _ ->
+                    when (method.name) {
+                        "toString" -> "RXZoneStopTetheringCallback"
+                        "hashCode" -> System.identityHashCode(this)
+                        "equals" -> false
+                        else -> null
+                    }
+                }
+                val stopMethod = manager.javaClass.methods.firstOrNull {
+                    it.name == "stopTethering" &&
+                        it.parameterTypes.size == 3 &&
+                        it.parameterTypes[0].name == requestClass.name &&
+                        it.parameterTypes[2].name == callbackClass.name
+                } ?: throw NoSuchMethodException("TetheringManager.stopTethering")
+                stopMethod.invoke(manager, request, Executor { command -> command.run() }, callback)
+            }
         } else {
             val requestClass = Class.forName("android.net.TetheringManager\$TetheringRequest")
             val builderClass = Class.forName("android.net.TetheringManager\$TetheringRequest\$Builder")
