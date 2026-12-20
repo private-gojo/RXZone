@@ -1199,12 +1199,6 @@ private fun VpnHotspotSharingScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(context.getString(R.string.hotspot_proxy_authentication), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "HTTP: " + (if (httpUsername.isBlank()) "Off" else "Configured") +
-                                    " · SOCKS5: " + (if (socksUsername.isBlank()) "Off" else "Configured"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                         Icon(
                             painter = painterResource(R.drawable.ic_expand_more_24dp),
