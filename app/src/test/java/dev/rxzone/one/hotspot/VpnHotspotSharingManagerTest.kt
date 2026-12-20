@@ -36,7 +36,7 @@ class VpnHotspotSharingManagerTest {
         var generationCount = 0
         val generated = "RXZone-12345678"
 
-        fun resolve(): String = resolveWifiDirectPassphrase(
+        fun resolve(): String = VpnHotspotSharingManager.resolveWifiDirectPassphrase(
             storedSecret = savedSecret,
             legacyValue = legacyValue,
             generate = {
@@ -64,7 +64,7 @@ class VpnHotspotSharingManagerTest {
         var savedValue: String? = null
         val legacy = "legacy-wifi-password"
 
-        val resolved = resolveWifiDirectPassphrase(
+        val resolved = VpnHotspotSharingManager.resolveWifiDirectPassphrase(
             storedSecret = legacy,
             legacyValue = legacy,
             generate = { error("Must not generate when a stored secret exists.") },
