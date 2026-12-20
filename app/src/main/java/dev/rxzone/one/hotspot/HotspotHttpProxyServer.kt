@@ -28,6 +28,7 @@ class HotspotHttpProxyServer(
     private val headerTimeoutMs: Int = DEFAULT_HEADER_TIMEOUT_MS,
     private val onError: (Throwable) -> Unit = {},
     maxActiveConnections: Int = MAX_ACTIVE_CONNECTIONS,
+    private val clientCredentials: HotspotProxyCredentials? = null,
 ) : Closeable {
 
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
@@ -119,6 +120,10 @@ class HotspotHttpProxyServer(
                 val output = socket.getOutputStream()
                 val rawHead = readHeaderBlock(input) ?: return
                 val request = parseRequestHead(rawHead)
+                if (!authenticateClient(request.headers)) {
+                    writeAuthenticationRequired(output)
+                    return
+                }
                 val upstream = connectThroughBackend(request.host, request.port)
                 if (upstream == null) {
                     writeError(output, 503, "Service Unavailable", "Tunnel core SOCKS5 upstream is unavailable.")
@@ -162,6 +167,34 @@ class HotspotHttpProxyServer(
                 clients.remove(socket)
             }
         }
+    }
+
+    private fun authenticateClient(headers: List<Pair<String, String>>): Boolean {
+        val credentials = clientCredentials ?: return true
+        val values = headers.filter { it.first.equals("proxy-authorization", true) }
+        if (values.size != 1) return false
+        val value = values.single().second.trim()
+        val separator = value.indexOf(' ')
+        if (separator <= 0 || !value.substring(0, separator).equals("Basic", true)) return false
+        val decoded = runCatching {
+            java.util.Base64.getDecoder().decode(value.substring(separator + 1).trim())
+        }.getOrNull() ?: return false
+        val colon = decoded.indexOf(':'.code.toByte())
+        if (colon <= 0 || colon == decoded.lastIndex) return false
+        return credentials.matches(
+            decoded.copyOfRange(0, colon),
+            decoded.copyOfRange(colon + 1, decoded.size),
+        )
+    }
+
+    private fun writeAuthenticationRequired(output: OutputStream) {
+        output.write(
+            "HTTP/1.1 407 Proxy Authentication Required\\r\\n" +
+                "Proxy-Authenticate: Basic realm=\\"RXZone\\"\\r\\n" +
+                "Connection: close\\r\\nContent-Length: 0\\r\\n\\r\\n"
+                .toByteArray(StandardCharsets.ISO_8859_1)
+        )
+        output.flush()
     }
 
     private fun connectThroughBackend(host: String, port: Int): Socket? {
