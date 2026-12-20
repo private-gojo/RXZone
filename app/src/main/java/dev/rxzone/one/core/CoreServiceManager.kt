@@ -57,6 +57,7 @@ object CoreServiceManager {
     private var browserDialer: IDialerService? = null
     private var networkMonitor: NetworkMonitor? = null
     private val connectionTestScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val reloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var xrayHotspotRegistration: HotspotBackendRegistry.Registration? = null
 
     @Volatile
@@ -163,9 +164,7 @@ object CoreServiceManager {
         if (!isRunning()) {
             error("Core failed to start")
         }
-        val allowCoreInboundFromLan =
-            MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true &&
-                !VpnHotspotSharingManager.isEnabled()
+        val allowCoreInboundFromLan = VpnHotspotSharingManager.shouldAllowCoreInboundFromLan()
         MmkvManager.encodeSettings(AppConfig.PREF_RUNTIME_PROXY_SHARING_ACTIVE, allowCoreInboundFromLan)
         registerXrayHotspotBackend()
 
@@ -269,6 +268,17 @@ object CoreServiceManager {
             onUnderlyingNetworksChanged = { networks -> serviceControl?.get()?.setUnderlyingNetworks(networks) },
             onHandover = { reloadCore() },
         ).also { it.register() }
+    }
+
+    fun requestReloadIfInboundPolicyChanged() {
+        if (
+            isRunning() &&
+            MmkvManager.decodeSettingsBool(AppConfig.PREF_RUNTIME_PROXY_SHARING_ACTIVE) !=
+                VpnHotspotSharingManager.shouldAllowCoreInboundFromLan() &&
+            !isReloading
+        ) {
+            reloadScope.launch { reloadCore() }
+        }
     }
 
     @Synchronized

@@ -1,5 +1,6 @@
 package dev.rxzone.one.hotspot
 
+import dev.rxzone.one.AppConfig
 import dev.rxzone.one.handler.MmkvManager
 import java.net.Inet4Address
 import java.net.InetSocketAddress
@@ -119,6 +120,9 @@ object VpnHotspotSharingManager {
 
     fun isEnabled(): Boolean =
         MmkvManager.decodeSettingsBool(PREF_ENABLED, false)
+
+    fun shouldAllowCoreInboundFromLan(): Boolean =
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true && !isEnabled()
 
     fun httpPort(): Int =
         MmkvManager.decodeSettingsInt(PREF_HTTP_PORT, DEFAULT_HTTP_PORT)

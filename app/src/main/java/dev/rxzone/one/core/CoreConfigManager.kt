@@ -543,9 +543,7 @@ object CoreConfigManager {
             inbound1.settings = V2rayConfig.InboundBean.InSettingsBean()
         }
 
-        val allowCoreInboundFromLan =
-            MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true &&
-                !VpnHotspotSharingManager.isEnabled()
+        val allowCoreInboundFromLan = VpnHotspotSharingManager.shouldAllowCoreInboundFromLan()
         if (!allowCoreInboundFromLan) {
             inbound1.listen = AppConfig.LOOPBACK
         }

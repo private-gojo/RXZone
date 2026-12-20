@@ -178,14 +178,7 @@ class HotspotManagerService : android.app.Service() {
     }
 
     private fun reconfigure() {
-        val shouldAllowCoreLanInbound =
-            MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true &&
-                !VpnHotspotSharingManager.isEnabled()
-        val configuredCoreLanInbound =
-            MmkvManager.decodeSettingsBool(AppConfig.PREF_RUNTIME_PROXY_SHARING_ACTIVE)
-        if (CoreServiceManager.isRunning() && configuredCoreLanInbound != shouldAllowCoreLanInbound) {
-            CoreServiceManager.reloadCore()
-        }
+        CoreServiceManager.requestReloadIfInboundPolicyChanged()
         if (!VpnHotspotSharingManager.isEnabled()) {
             cancelSystemHotspotRetry()
             closeListeners()
@@ -252,6 +245,7 @@ class HotspotManagerService : android.app.Service() {
                                 socksPort,
                                 alreadyBoundPorts
                             )
+                            CoreServiceManager.requestReloadIfInboundPolicyChanged()
                             lastBindError = null
                             val listenersApplied = applyHotspotAddress(snapshot.ipv4Address)
                             if (listenersApplied && boundIp == snapshot.ipv4Address && httpServer != null && socksServer != null) {

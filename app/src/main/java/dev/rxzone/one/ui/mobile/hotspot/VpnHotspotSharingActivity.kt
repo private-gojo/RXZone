@@ -70,6 +70,7 @@ import dev.rxzone.one.helper.MessageHelper
 import dev.rxzone.one.hotspot.SystemHotspotProvider
 import dev.rxzone.one.service.HotspotManagerService
 import dev.rxzone.one.hotspot.VpnHotspotSharingManager
+import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.hotspot.HotspotProviderSnapshot
 import dev.rxzone.one.hotspot.HotspotProviderState
 import dev.rxzone.one.hotspot.HotspotRuntimeCapabilities
@@ -636,6 +637,8 @@ private fun VpnHotspotSharingScreen(
         !sharingBackendReady -> context.getString(R.string.hotspot_sharing_waiting_for_vpn)
         else -> context.getString(R.string.hotspot_sharing_running_status)
     }
+    val showCoreLanWarning = sharingActive &&
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true
 
     LaunchedEffect(expanded) {
         onCardExpandedChanged(expanded)
@@ -793,6 +796,13 @@ private fun VpnHotspotSharingScreen(
                         }
                         if (statusMessage.isNotBlank()) {
                             Text(statusMessage, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (showCoreLanWarning) {
+                            Text(
+                                "Core LAN access is turned off while hotspot sharing is on. The tunnel will restart briefly.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
                         androidx.compose.material3.HorizontalDivider()
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1198,6 +1208,13 @@ private fun VpnHotspotSharingScreen(
                                         wifiDirectSnapshot.state == HotspotProviderState.ACTIVE -> context.getString(R.string.hotspot_stop_sharing)
                                         else -> context.getString(R.string.hotspot_start_sharing)
                                     }
+                                )
+                            }
+                            if (showCoreLanWarning && selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
+                                Text(
+                                    "Core LAN access is turned off while hotspot sharing is on. The tunnel will restart briefly.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall
                                 )
                             }
                             if (
