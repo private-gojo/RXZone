@@ -854,6 +854,8 @@ private fun VpnHotspotSharingScreen(
                                 modifier = Modifier.fillMaxWidth().clickable { systemGuideExpanded = !systemGuideExpanded },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Icon(Icons.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(context.getString(R.string.hotspot_guide_title), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Icon(
                                     painter = painterResource(R.drawable.ic_expand_more_24dp),
