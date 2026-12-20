@@ -69,18 +69,14 @@ object VpnHotspotSharingManager {
         MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_SSID) ?: DEFAULT_WIFI_DIRECT_SSID
 
     fun wifiDirectPassphrase(): String {
-        val stored = MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_PASSPHRASE)
-        if (stored.isNullOrBlank()) {
-            return generateWifiDirectPassphrase().also {
-                HotspotCredentialStore.saveSecret(PREF_WIFI_DIRECT_PASSPHRASE, it)
-            }
-        }
-        if (stored.startsWith("v1:")) {
-            return HotspotCredentialStore.loadSecret(PREF_WIFI_DIRECT_PASSPHRASE)
-                ?: throw IllegalStateException("Stored Wi-Fi Direct passphrase is unavailable.")
-        }
-        // Migrate the legacy plaintext value in place to Keystore-backed ciphertext.
-        return stored.also { HotspotCredentialStore.saveSecret(PREF_WIFI_DIRECT_PASSPHRASE, it) }
+        val storedSecret = HotspotCredentialStore.loadSecret(PREF_WIFI_DIRECT_PASSPHRASE)
+        val legacyValue = MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_PASSPHRASE)
+        return resolveWifiDirectPassphrase(
+            storedSecret = storedSecret,
+            legacyValue = legacyValue,
+            generate = ::generateWifiDirectPassphrase,
+            save = { HotspotCredentialStore.saveSecret(PREF_WIFI_DIRECT_PASSPHRASE, it) },
+        )
     }
 
     private fun generateWifiDirectPassphrase(): String {
@@ -212,4 +208,25 @@ object VpnHotspotSharingManager {
         return address.isSiteLocalAddress && !address.isLoopbackAddress &&
             !address.isLinkLocalAddress && !address.isAnyLocalAddress
     }
+
+internal fun resolveWifiDirectPassphrase(
+    storedSecret: String?,
+    legacyValue: String?,
+    generate: () -> String,
+    save: (String) -> Unit,
+): String {
+    if (!storedSecret.isNullOrBlank()) {
+        if (!legacyValue.isNullOrBlank() && !legacyValue.startsWith("v1:")) {
+            save(storedSecret)
+        }
+        return storedSecret
+    }
+    if (!legacyValue.isNullOrBlank()) {
+        check(!legacyValue.startsWith("v1:")) {
+            "Stored Wi-Fi Direct passphrase is unavailable."
+        }
+        return legacyValue.also(save)
+    }
+    return generate().also(save)
+}
 }

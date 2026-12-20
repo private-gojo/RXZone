@@ -951,9 +951,17 @@ private fun VpnHotspotSharingScreen(
             var wifiDirectExpanded by rememberSaveable { mutableStateOf(false) }
             var selectedWifiDirectBand by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectBand()) }
             var wifiDirectSsid by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectSsid()) }
-            var wifiDirectPassphrase by remember { mutableStateOf(VpnHotspotSharingManager.wifiDirectPassphrase()) }
-            var wifiDirectPassphraseVisible by remember { mutableStateOf(false) }
             var wifiDirectSaveMessage by rememberSaveable { mutableStateOf("") }
+            var wifiDirectPassphrase by remember { mutableStateOf("") }
+            var wifiDirectPassphraseVisible by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                runCatching { VpnHotspotSharingManager.wifiDirectPassphrase() }
+                    .onSuccess { wifiDirectPassphrase = it }
+                    .onFailure {
+                        wifiDirectSaveMessage = it.message
+                            ?: "Stored Wi-Fi Direct passphrase is unavailable."
+                    }
+            }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(14.dp).animateContentSize(),
