@@ -103,6 +103,14 @@ class HotspotSocks5ProxyServer(
                 break
             } catch (error: Throwable) {
                 onError(error)
+                if (running.get()) {
+                    try {
+                        Thread.sleep(100)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        break
+                    }
+                }
             }
         }
     }
@@ -111,7 +119,7 @@ class HotspotSocks5ProxyServer(
         client.use { socket ->
             try {
                 socket.soTimeout = handshakeTimeoutMs
-                val input = DataInputStream(socket.getInputStream())
+                val input = DataInputStream(DeadlineInputStream(socket, socket.getInputStream(), handshakeTimeoutMs))
                 val output = socket.getOutputStream()
                 if (!negotiateClient(input, output)) return
 
@@ -291,6 +299,33 @@ class HotspotSocks5ProxyServer(
             offset += count
         }
         return bytes
+    }
+
+    private class DeadlineInputStream(
+        private val socket: Socket,
+        private val delegate: InputStream,
+        timeoutMs: Int,
+    ) : InputStream() {
+        private val deadlineNanos = System.nanoTime() + timeoutMs.coerceAtLeast(1) * 1_000_000L
+
+        private fun updateTimeout() {
+            val remainingNanos = deadlineNanos - System.nanoTime()
+            if (remainingNanos <= 0) throw java.net.SocketTimeoutException("SOCKS5 handshake deadline exceeded.")
+            socket.soTimeout = ((remainingNanos + 999_999L) / 1_000_000L)
+                .coerceAtLeast(1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        }
+
+        override fun read(): Int {
+            updateTimeout()
+            return delegate.read()
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            updateTimeout()
+            return delegate.read(buffer, offset, length)
+        }
+
+        override fun close() = delegate.close()
     }
 
     companion object {
