@@ -770,16 +770,16 @@ private fun VpnHotspotSharingScreen(
 
                         Button(
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM && !sharingBusy && (systemSharingActive || wifiEnabled && portError == null),
+                            enabled = selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM && !sharingBusy && (sharingActive || wifiEnabled && portError == null),
                             onClick = {
-                                if (systemSharingActive) onStopSharing()
+                                if (sharingActive) onStopSharing()
                                 else onStartSharing(httpValue!!, socksValue!!)
                             }
                         ) {
                             Text(
                                 when {
                                     sharingBusy -> context.getString(R.string.hotspot_sharing_busy)
-                                    systemSharingActive -> context.getString(R.string.hotspot_stop_sharing)
+                                    sharingActive -> context.getString(R.string.hotspot_stop_sharing)
                                     else -> context.getString(R.string.hotspot_start_sharing)
                                 }
                             )
