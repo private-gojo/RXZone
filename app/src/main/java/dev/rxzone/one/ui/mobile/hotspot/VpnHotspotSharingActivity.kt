@@ -653,6 +653,8 @@ private fun VpnHotspotSharingScreen(
     onSaveWifiDirectCredentials: (String, String) -> String?
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var systemGuideExpanded by rememberSaveable { mutableStateOf(false) }
+    var wifiDirectGuideExpanded by rememberSaveable { mutableStateOf(false) }
     var httpPort by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.httpPort().toString()) }
     var socksPort by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.socksPort().toString()) }
     var saveMessage by rememberSaveable { mutableStateOf("") }
@@ -693,12 +695,12 @@ private fun VpnHotspotSharingScreen(
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding)
-                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(14.dp).animateContentSize(),
+                    modifier = Modifier.padding(12.dp).animateContentSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
@@ -721,10 +723,10 @@ private fun VpnHotspotSharingScreen(
                             painter = painterResource(R.drawable.ic_expand_more_24dp),
                             contentDescription = context.getString(if (expanded) R.string.hotspot_hide_settings else R.string.hotspot_show_settings),
                             tint = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(32.dp).rotate(if (expanded) 180f else 0f)
+                            modifier = Modifier.size(24.dp).rotate(if (expanded) 180f else 0f)
                         )
                     }
-                    if (expanded) {
+                    if (selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(context.getString(R.string.hotspot_wifi_hotspot), style = MaterialTheme.typography.bodyLarge)
@@ -769,6 +771,43 @@ private fun VpnHotspotSharingScreen(
                                 }
                             }
                         }
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Text(context.getString(R.string.hotspot_proxy_sharing), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                systemSharingStatus,
+                                color = if (systemSharingActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM && !sharingBusy && (systemSharingActive || wifiEnabled && portError == null),
+                            onClick = {
+                                if (systemSharingActive) onStopSharing()
+                                else onStartSharing(httpValue!!, socksValue!!)
+                            }
+                        ) {
+                            Text(
+                                when {
+                                    sharingBusy -> context.getString(R.string.hotspot_sharing_busy)
+                                    systemSharingActive -> context.getString(R.string.hotspot_stop_sharing)
+                                    else -> context.getString(R.string.hotspot_start_sharing)
+                                }
+                            )
+                        }
+                        if (statusMessage.isNotBlank()) {
+                            Text(statusMessage, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (showCoreLanWarning) {
+                            Text(
+                                context.getString(R.string.hotspot_core_lan_warning),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    if (expanded) {
+
                         Text(context.getString(R.string.hotspot_proxy_configuration), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -820,194 +859,30 @@ private fun VpnHotspotSharingScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Text(context.getString(R.string.hotspot_proxy_sharing), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                systemSharingStatus,
-                                color = if (systemSharingActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                        }
-                        Button(
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM && !sharingBusy && (systemSharingActive || wifiEnabled && portError == null),
-                            onClick = {
-                                if (systemSharingActive) onStopSharing()
-                                else onStartSharing(httpValue!!, socksValue!!)
-                            }
-                        ) {
-                            Text(
-                                when {
-                                    sharingBusy -> context.getString(R.string.hotspot_sharing_busy)
-                                    systemSharingActive -> context.getString(R.string.hotspot_stop_sharing)
-                                    else -> context.getString(R.string.hotspot_start_sharing)
-                                }
-                            )
-                        }
-                        if (statusMessage.isNotBlank()) {
-                            Text(statusMessage, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (showCoreLanWarning) {
-                            Text(
-                                context.getString(R.string.hotspot_core_lan_warning),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
                         androidx.compose.material3.HorizontalDivider()
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(context.getString(R.string.hotspot_guide_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(context.getString(R.string.hotspot_guide_step_1), style = MaterialTheme.typography.bodySmall)
-                            Text(context.getString(R.string.hotspot_guide_step_2), style = MaterialTheme.typography.bodySmall)
-                            Text(context.getString(R.string.hotspot_guide_step_3), style = MaterialTheme.typography.bodySmall)
-                            Text(context.getString(R.string.hotspot_guide_step_4), style = MaterialTheme.typography.bodySmall)
-                            Text(context.getString(R.string.hotspot_guide_step_5), style = MaterialTheme.typography.bodySmall)
-                            Text(context.getString(R.string.hotspot_guide_note_limits), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-
-            val initialHttpCredentials = remember {
-                runCatching { VpnHotspotSharingManager.httpCredentials() }
-            }
-            val initialSocksCredentials = remember {
-                runCatching { VpnHotspotSharingManager.socksCredentials() }
-            }
-            var httpUsername by rememberSaveable {
-                mutableStateOf(initialHttpCredentials.getOrNull()?.username.orEmpty())
-            }
-            var httpPassword by remember {
-                mutableStateOf(initialHttpCredentials.getOrNull()?.password.orEmpty())
-            }
-            var socksUsername by rememberSaveable {
-                mutableStateOf(initialSocksCredentials.getOrNull()?.username.orEmpty())
-            }
-            var socksPassword by remember {
-                mutableStateOf(initialSocksCredentials.getOrNull()?.password.orEmpty())
-            }
-            var httpPasswordVisible by rememberSaveable { mutableStateOf(false) }
-            var socksPasswordVisible by rememberSaveable { mutableStateOf(false) }
-            var httpCredentialMessage by rememberSaveable {
-                mutableStateOf(initialHttpCredentials.exceptionOrNull()?.message.orEmpty())
-            }
-            var socksCredentialMessage by rememberSaveable {
-                mutableStateOf(initialSocksCredentials.exceptionOrNull()?.message.orEmpty())
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(context.getString(R.string.hotspot_proxy_authentication), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        context.getString(R.string.hotspot_optional_client_credentials),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(context.getString(R.string.hotspot_http_basic), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(
-                        value = httpUsername,
-                        onValueChange = { httpUsername = it; httpCredentialMessage = "" },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text(context.getString(R.string.hotspot_http_username)) }
-                    )
-                    OutlinedTextField(
-                        value = httpPassword,
-                        onValueChange = { httpPassword = it; httpCredentialMessage = "" },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text(context.getString(R.string.hotspot_http_password)) },
-                        visualTransformation = if (httpPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            TextButton(onClick = { httpPasswordVisible = !httpPasswordVisible }) {
-                                Text(context.getString(if (httpPasswordVisible) R.string.hotspot_hide else R.string.hotspot_show))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { systemGuideExpanded = !systemGuideExpanded },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(context.getString(R.string.hotspot_guide_title), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_expand_more_24dp),
+                                    contentDescription = context.getString(if (systemGuideExpanded) R.string.hotspot_hide_settings else R.string.hotspot_show_settings),
+                                    modifier = Modifier.size(20.dp).rotate(if (systemGuideExpanded) 180f else 0f)
+                                )
+                            }
+                            if (systemGuideExpanded) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(context.getString(R.string.hotspot_guide_step_1), style = MaterialTheme.typography.bodySmall)
+                                    Text(context.getString(R.string.hotspot_guide_step_2), style = MaterialTheme.typography.bodySmall)
+                                    Text(context.getString(R.string.hotspot_guide_step_3), style = MaterialTheme.typography.bodySmall)
+                                    Text(context.getString(R.string.hotspot_guide_step_4), style = MaterialTheme.typography.bodySmall)
+                                    Text(context.getString(R.string.hotspot_guide_step_5), style = MaterialTheme.typography.bodySmall)
+                                    Text(context.getString(R.string.hotspot_guide_note_limits), style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                val result = runCatching {
-                                    VpnHotspotSharingManager.saveHttpCredentials(httpUsername, httpPassword)
-                                }
-                                httpCredentialMessage = result.getOrNull()
-                                    ?: result.exceptionOrNull()?.message
-                                    ?: context.getString(if (httpUsername.isBlank()) R.string.hotspot_http_authentication_disabled else R.string.hotspot_http_credentials_saved)
-                                if (result.isSuccess && result.getOrNull() == null && sharingActive) {
-                                    HotspotManagerService.reconfigure(context)
-                                }
-                            }
-                         ) { Text(context.getString(R.string.hotspot_save_http)) }
-                        TextButton(onClick = {
-                            val result = runCatching { VpnHotspotSharingManager.clearHttpCredentials() }
-                            if (result.isSuccess) {
-                                httpUsername = ""
-                                httpPassword = ""
-                                httpCredentialMessage = context.getString(R.string.hotspot_http_credentials_cleared)
-                                if (sharingActive) HotspotManagerService.reconfigure(context)
-                            } else {
-                                httpCredentialMessage = result.exceptionOrNull()?.message.orEmpty()
-                            }
-                        }) { Text(context.getString(R.string.hotspot_clear)) }
-                    }
-                    if (httpCredentialMessage.isNotBlank()) {
-                        Text(httpCredentialMessage, style = MaterialTheme.typography.bodySmall, color = if (initialHttpCredentials.isFailure) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    androidx.compose.material3.HorizontalDivider()
-                    Text(context.getString(R.string.hotspot_socks5_username_password), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(
-                        value = socksUsername,
-                        onValueChange = { socksUsername = it; socksCredentialMessage = "" },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text(context.getString(R.string.hotspot_socks5_username)) }
-                    )
-                    OutlinedTextField(
-                        value = socksPassword,
-                        onValueChange = { socksPassword = it; socksCredentialMessage = "" },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text(context.getString(R.string.hotspot_socks5_password)) },
-                        visualTransformation = if (socksPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            TextButton(onClick = { socksPasswordVisible = !socksPasswordVisible }) {
-                                Text(context.getString(if (socksPasswordVisible) R.string.hotspot_hide else R.string.hotspot_show))
-                            }
-                        }
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                val result = runCatching {
-                                    VpnHotspotSharingManager.saveSocksCredentials(socksUsername, socksPassword)
-                                }
-                                socksCredentialMessage = result.getOrNull()
-                                    ?: result.exceptionOrNull()?.message
-                                    ?: context.getString(if (socksUsername.isBlank()) R.string.hotspot_socks5_authentication_disabled else R.string.hotspot_socks5_credentials_saved)
-                                if (result.isSuccess && result.getOrNull() == null && sharingActive) {
-                                    HotspotManagerService.reconfigure(context)
-                                }
-                            }
-                         ) { Text(context.getString(R.string.hotspot_save_socks5)) }
-                        TextButton(onClick = {
-                            val result = runCatching { VpnHotspotSharingManager.clearSocksCredentials() }
-                            if (result.isSuccess) {
-                                socksUsername = ""
-                                socksPassword = ""
-                                socksCredentialMessage = context.getString(R.string.hotspot_socks5_credentials_cleared)
-                                if (sharingActive) HotspotManagerService.reconfigure(context)
-                            } else {
-                                socksCredentialMessage = result.exceptionOrNull()?.message.orEmpty()
-                            }
-                        }) { Text(context.getString(R.string.hotspot_clear)) }
-                    }
-                    if (socksCredentialMessage.isNotBlank()) {
-                        Text(socksCredentialMessage, style = MaterialTheme.typography.bodySmall, color = if (initialSocksCredentials.isFailure) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -1062,6 +937,58 @@ private fun VpnHotspotSharingScreen(
                             tint = if (wifiDirectExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(32.dp).rotate(if (wifiDirectExpanded) 180f else 0f)
                         )
+                    }
+                    if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(context.getString(R.string.hotspot_proxy_host), style = MaterialTheme.typography.labelMedium)
+                                Text(wifiDirectSnapshot.ipv4Address ?: context.getString(R.string.hotspot_waiting_wifi_direct_interface), style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT && !sharingBusy && (
+                                    wifiDirectSnapshot.state == HotspotProviderState.ACTIVE ||
+                                    portError == null
+                                ),
+                                onClick = {
+                                    if (wifiDirectSnapshot.state == HotspotProviderState.ACTIVE) onStopWifiDirect()
+                                    else {
+                                        val credentialError = onSaveWifiDirectCredentials(wifiDirectSsid, wifiDirectPassphrase)
+                                        if (credentialError != null) wifiDirectSaveMessage = credentialError
+                                        else onStartWifiDirect(httpValue!!, socksValue!!)
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    when {
+                                        sharingBusy -> context.getString(R.string.hotspot_sharing_busy)
+                                        wifiDirectSnapshot.state == HotspotProviderState.ACTIVE -> context.getString(R.string.hotspot_stop_wifi_direct)
+                                        else -> context.getString(R.string.hotspot_start_wifi_direct)
+                                    }
+                                )
+                            }
+                        if (showCoreLanWarning) {
+                            Text(context.getString(R.string.hotspot_core_lan_warning), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (wifiDirectSnapshot.state == HotspotProviderState.ACTIVE && !wifiDirectSnapshot.backendReady) {
+                            Text(context.getString(R.string.hotspot_sharing_waiting_for_vpn), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (statusMessage.isNotBlank()) {
+                            Text(statusMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (wifiDirectSnapshot.failureReason != null && wifiDirectSnapshot.failureReason != 2 && statusMessage.isBlank()) {
+                            Text(wifiDirectFailureMessage(context, wifiDirectSnapshot.failureReason), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (wifiDirectSnapshot.failureReason == -10) {
+                            Button(modifier = Modifier.fillMaxWidth(), onClick = onOpenWifiSettingsPanel) {
+                                Text(context.getString(R.string.hotspot_open_wifi_settings))
+                            }
+                        }
                     }
                     if (wifiDirectExpanded) {
                         if (!wifiDirectSupported) {
@@ -1228,7 +1155,7 @@ private fun VpnHotspotSharingScreen(
                             val qrPassword = wifiDirectSnapshot.passphrase ?: wifiDirectPassphrase
                             val qrPayload = "WIFI:T:WPA;S:${qrSsid.wifiQrEscape()};P:${qrPassword.wifiQrEscape()};;"
                             val qrBitmap = remember(qrPayload) { createWifiQrBitmap(qrPayload) }
-                            if (qrBitmap != null) {
+                            if (wifiDirectSnapshot.state == HotspotProviderState.ACTIVE && qrBitmap != null)
                                 Image(
                                     bitmap = qrBitmap.asImageBitmap(),
                                     contentDescription = context.getString(R.string.hotspot_wifi_connection_qr_code),
@@ -1241,35 +1168,26 @@ private fun VpnHotspotSharingScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(context.getString(R.string.hotspot_guide_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                Text(context.getString(R.string.hotspot_guide_in_app_step_1), style = MaterialTheme.typography.bodySmall)
-                                Text(context.getString(R.string.hotspot_guide_in_app_step_2), style = MaterialTheme.typography.bodySmall)
-                                Text(context.getString(R.string.hotspot_guide_in_app_step_3), style = MaterialTheme.typography.bodySmall)
-                                Text(context.getString(R.string.hotspot_guide_in_app_step_4), style = MaterialTheme.typography.bodySmall)
-                                Text(context.getString(R.string.hotspot_guide_in_app_step_5), style = MaterialTheme.typography.bodySmall)
-                            }
-                            Button(
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT && !sharingBusy && (
-                                    wifiDirectSnapshot.state == HotspotProviderState.ACTIVE ||
-                                    portError == null
-                                ),
-                                onClick = {
-                                    if (wifiDirectSnapshot.state == HotspotProviderState.ACTIVE) onStopWifiDirect()
-                                    else {
-                                        val credentialError = onSaveWifiDirectCredentials(wifiDirectSsid, wifiDirectPassphrase)
-                                        if (credentialError != null) wifiDirectSaveMessage = credentialError
-                                        else onStartWifiDirect(httpValue!!, socksValue!!)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clickable { wifiDirectGuideExpanded = !wifiDirectGuideExpanded },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(context.getString(R.string.hotspot_guide_title), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_expand_more_24dp),
+                                        contentDescription = context.getString(if (wifiDirectGuideExpanded) R.string.hotspot_hide_settings else R.string.hotspot_show_settings),
+                                        modifier = Modifier.size(20.dp).rotate(if (wifiDirectGuideExpanded) 180f else 0f)
+                                    )
+                                }
+                                if (wifiDirectGuideExpanded) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(context.getString(R.string.hotspot_guide_in_app_step_1), style = MaterialTheme.typography.bodySmall)
+                                        Text(context.getString(R.string.hotspot_guide_in_app_step_2), style = MaterialTheme.typography.bodySmall)
+                                        Text(context.getString(R.string.hotspot_guide_in_app_step_3), style = MaterialTheme.typography.bodySmall)
+                                        Text(context.getString(R.string.hotspot_guide_in_app_step_4), style = MaterialTheme.typography.bodySmall)
+                                        Text(context.getString(R.string.hotspot_guide_in_app_step_5), style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
-                            ) {
-                                Text(
-                                    when {
-                                        sharingBusy -> context.getString(R.string.hotspot_sharing_busy)
-                                        wifiDirectSnapshot.state == HotspotProviderState.ACTIVE -> context.getString(R.string.hotspot_stop_wifi_direct)
-                                        else -> context.getString(R.string.hotspot_start_wifi_direct)
-                                    }
-                                )
                             }
                             if (showCoreLanWarning && selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
                                 Text(
@@ -1311,6 +1229,174 @@ private fun VpnHotspotSharingScreen(
                     }
                 }
             }
+
+
+            val initialHttpCredentials = remember {
+                runCatching { VpnHotspotSharingManager.httpCredentials() }
+            }
+            val initialSocksCredentials = remember {
+                runCatching { VpnHotspotSharingManager.socksCredentials() }
+            }
+            var httpUsername by rememberSaveable {
+                mutableStateOf(initialHttpCredentials.getOrNull()?.username.orEmpty())
+            }
+            var httpPassword by remember {
+                mutableStateOf(initialHttpCredentials.getOrNull()?.password.orEmpty())
+            }
+            var socksUsername by rememberSaveable {
+                mutableStateOf(initialSocksCredentials.getOrNull()?.username.orEmpty())
+            }
+            var socksPassword by remember {
+                mutableStateOf(initialSocksCredentials.getOrNull()?.password.orEmpty())
+            }
+            var httpPasswordVisible by rememberSaveable { mutableStateOf(false) }
+            var socksPasswordVisible by rememberSaveable { mutableStateOf(false) }
+            var httpCredentialMessage by rememberSaveable {
+                mutableStateOf(initialHttpCredentials.exceptionOrNull()?.message.orEmpty())
+            }
+            var socksCredentialMessage by rememberSaveable {
+                mutableStateOf(initialSocksCredentials.exceptionOrNull()?.message.orEmpty())
+            }
+
+            var authExpanded by rememberSaveable { mutableStateOf(false) }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(12.dp).animateContentSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { authExpanded = !authExpanded },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(context.getString(R.string.hotspot_proxy_authentication), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "HTTP: " + (if (httpUsername.isBlank()) "Off" else "Configured") +
+                                    " · SOCKS5: " + (if (socksUsername.isBlank()) "Off" else "Configured"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            painter = painterResource(R.drawable.ic_expand_more_24dp),
+                            contentDescription = context.getString(if (authExpanded) R.string.hotspot_hide_settings else R.string.hotspot_show_settings),
+                            tint = if (authExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp).rotate(if (authExpanded) 180f else 0f)
+                        )
+                    }
+                    if (authExpanded) {
+                    Text(
+                        context.getString(R.string.hotspot_optional_client_credentials),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(context.getString(R.string.hotspot_http_basic), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = httpUsername,
+                        onValueChange = { httpUsername = it; httpCredentialMessage = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(context.getString(R.string.hotspot_http_username)) }
+                    )
+                    OutlinedTextField(
+                        value = httpPassword,
+                        onValueChange = { httpPassword = it; httpCredentialMessage = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(context.getString(R.string.hotspot_http_password)) },
+                        visualTransformation = if (httpPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { httpPasswordVisible = !httpPasswordVisible }) {
+                                Text(context.getString(if (httpPasswordVisible) R.string.hotspot_hide else R.string.hotspot_show))
+                            }
+                        }
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                val result = runCatching {
+                                    VpnHotspotSharingManager.saveHttpCredentials(httpUsername, httpPassword)
+                                }
+                                httpCredentialMessage = result.getOrNull()
+                                    ?: result.exceptionOrNull()?.message
+                                    ?: context.getString(if (httpUsername.isBlank()) R.string.hotspot_http_authentication_disabled else R.string.hotspot_http_credentials_saved)
+                                if (result.isSuccess && result.getOrNull() == null && sharingActive) {
+                                    HotspotManagerService.reconfigure(context)
+                                }
+                            }
+                         ) { Text(context.getString(R.string.hotspot_save_http)) }
+                        TextButton(onClick = {
+                            val result = runCatching { VpnHotspotSharingManager.clearHttpCredentials() }
+                            if (result.isSuccess) {
+                                httpUsername = ""
+                                httpPassword = ""
+                                httpCredentialMessage = context.getString(R.string.hotspot_http_credentials_cleared)
+                                if (sharingActive) HotspotManagerService.reconfigure(context)
+                            } else {
+                                httpCredentialMessage = result.exceptionOrNull()?.message.orEmpty()
+                            }
+                        }) { Text(context.getString(R.string.hotspot_clear)) }
+                    }
+                    if (httpCredentialMessage.isNotBlank()) {
+                        Text(httpCredentialMessage, style = MaterialTheme.typography.bodySmall, color = if (initialHttpCredentials.isFailure) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.HorizontalDivider()
+                    Text(context.getString(R.string.hotspot_socks5_username_password), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = socksUsername,
+                        onValueChange = { socksUsername = it; socksCredentialMessage = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(context.getString(R.string.hotspot_socks5_username)) }
+                    )
+                    OutlinedTextField(
+                        value = socksPassword,
+                        onValueChange = { socksPassword = it; socksCredentialMessage = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(context.getString(R.string.hotspot_socks5_password)) },
+                        visualTransformation = if (socksPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            TextButton(onClick = { socksPasswordVisible = !socksPasswordVisible }) {
+                                Text(context.getString(if (socksPasswordVisible) R.string.hotspot_hide else R.string.hotspot_show))
+                            }
+                        }
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                val result = runCatching {
+                                    VpnHotspotSharingManager.saveSocksCredentials(socksUsername, socksPassword)
+                                }
+                                socksCredentialMessage = result.getOrNull()
+                                    ?: result.exceptionOrNull()?.message
+                                    ?: context.getString(if (socksUsername.isBlank()) R.string.hotspot_socks5_authentication_disabled else R.string.hotspot_socks5_credentials_saved)
+                                if (result.isSuccess && result.getOrNull() == null && sharingActive) {
+                                    HotspotManagerService.reconfigure(context)
+                                }
+                            }
+                         ) { Text(context.getString(R.string.hotspot_save_socks5)) }
+                        TextButton(onClick = {
+                            val result = runCatching { VpnHotspotSharingManager.clearSocksCredentials() }
+                            if (result.isSuccess) {
+                                socksUsername = ""
+                                socksPassword = ""
+                                socksCredentialMessage = context.getString(R.string.hotspot_socks5_credentials_cleared)
+                                if (sharingActive) HotspotManagerService.reconfigure(context)
+                            } else {
+                                socksCredentialMessage = result.exceptionOrNull()?.message.orEmpty()
+                            }
+                        }) { Text(context.getString(R.string.hotspot_clear)) }
+                    }
+                    if (socksCredentialMessage.isNotBlank()) {
+                        Text(socksCredentialMessage, style = MaterialTheme.typography.bodySmall, color = if (initialSocksCredentials.isFailure) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    }
+                }
+            }
+
 
         }
     }
