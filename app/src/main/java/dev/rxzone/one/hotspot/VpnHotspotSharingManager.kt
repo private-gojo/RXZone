@@ -28,6 +28,8 @@ object VpnHotspotSharingManager {
     private const val PREF_WIFI_DIRECT_SSID = "pref_vpn_hotspot_wifi_direct_ssid"
     private const val PREF_WIFI_DIRECT_PASSPHRASE = "pref_vpn_hotspot_wifi_direct_passphrase"
     private const val PREF_WIFI_DIRECT_BAND = "pref_vpn_hotspot_wifi_direct_band"
+    private const val PREF_HTTP_CREDENTIALS = "pref_vpn_hotspot_http_credentials_v1"
+    private const val PREF_SOCKS_CREDENTIALS = "pref_vpn_hotspot_socks_credentials_v1"
     const val MODE_SYSTEM = "system"
     const val MODE_WIFI_DIRECT = "wifi_direct"
     const val WIFI_DIRECT_BAND_24GHZ = "2.4"
@@ -58,10 +60,20 @@ object VpnHotspotSharingManager {
     fun wifiDirectSsid(): String =
         MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_SSID) ?: DEFAULT_WIFI_DIRECT_SSID
 
-    fun wifiDirectPassphrase(): String =
-        MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_PASSPHRASE) ?: generateWifiDirectPassphrase().also {
-            MmkvManager.encodeSettings(PREF_WIFI_DIRECT_PASSPHRASE, it)
+    fun wifiDirectPassphrase(): String {
+        val stored = MmkvManager.decodeSettingsString(PREF_WIFI_DIRECT_PASSPHRASE)
+        if (stored.isNullOrBlank()) {
+            return generateWifiDirectPassphrase().also {
+                HotspotCredentialStore.saveSecret(PREF_WIFI_DIRECT_PASSPHRASE, it)
+            }
         }
+        if (stored.startsWith("v1:")) {
+            return HotspotCredentialStore.loadSecret(PREF_WIFI_DIRECT_PASSPHRASE)
+                ?: throw IllegalStateException("Stored Wi-Fi Direct passphrase is unavailable.")
+        }
+        // Migrate the legacy plaintext value in place to Keystore-backed ciphertext.
+        return stored.also { HotspotCredentialStore.saveSecret(PREF_WIFI_DIRECT_PASSPHRASE, it) }
+    }
 
     private fun generateWifiDirectPassphrase(): String {
         val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
@@ -79,9 +91,25 @@ object VpnHotspotSharingManager {
             return "Passphrase must contain 8 to 63 printable ASCII characters."
         }
         MmkvManager.encodeSettings(PREF_WIFI_DIRECT_SSID, ssid)
-        MmkvManager.encodeSettings(PREF_WIFI_DIRECT_PASSPHRASE, passphrase)
+        HotspotCredentialStore.saveSecret(PREF_WIFI_DIRECT_PASSPHRASE, passphrase)
         return null
     }
+
+    fun httpCredentials(): HotspotProxyCredentials? =
+        HotspotCredentialStore.loadPair(PREF_HTTP_CREDENTIALS)
+
+    fun socksCredentials(): HotspotProxyCredentials? =
+        HotspotCredentialStore.loadPair(PREF_SOCKS_CREDENTIALS)
+
+    fun saveHttpCredentials(username: String, password: String): String? =
+        HotspotCredentialStore.savePair(PREF_HTTP_CREDENTIALS, username, password)
+
+    fun saveSocksCredentials(username: String, password: String): String? =
+        HotspotCredentialStore.savePair(PREF_SOCKS_CREDENTIALS, username, password)
+
+    fun clearHttpCredentials() = HotspotCredentialStore.clear(PREF_HTTP_CREDENTIALS)
+
+    fun clearSocksCredentials() = HotspotCredentialStore.clear(PREF_SOCKS_CREDENTIALS)
 
     fun isEnabled(): Boolean =
         MmkvManager.decodeSettingsBool(PREF_ENABLED, false)
