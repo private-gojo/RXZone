@@ -24,7 +24,7 @@
     <string name="hotspot_start_sharing">Start proxy sharing</string>
     <string name="hotspot_stop_sharing">Stop proxy sharing</string>
     <string name="hotspot_sharing_busy">Applying...</string>
-    <string name="hotspot_sharing_running_status">Running</string>
+    <string name="hotspot_sharing_running_status">HTTP and SOCKS5 proxy listeners active.</string>
     <string name="hotspot_sharing_stopped_status">Stopped</string>
     <string name="hotspot_hide_settings">Hide hotspot settings</string>
     <string name="hotspot_show_settings">Show hotspot settings</string>
@@ -708,6 +708,7 @@
     <string name="hotspot_wifi_direct_group_active">Wi-Fi Direct group active</string>
     <string name="hotspot_starting_wifi_direct_group">Starting Wi-Fi Direct group…</string>
     <string name="hotspot_wifi_direct_unavailable_failed">Wi-Fi Direct unavailable or failed</string>
+    <string name="hotspot_failed">Failed</string>
     <string name="hotspot_stopped">Stopped</string>
     <string name="hotspot_not_supported_device">Not supported on this device</string>
     <string name="hotspot_hide_in_app_settings">Hide in-app hotspot settings</string>
