@@ -18,7 +18,6 @@ import dev.rxzone.one.enums.NetworkType
 import dev.rxzone.one.extension.isNotNullEmpty
 import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.SettingsManager
-import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.util.HttpUtil
 import dev.rxzone.one.util.JsonUtil
 import dev.rxzone.one.util.LogUtil
@@ -545,11 +544,10 @@ object CoreConfigManager {
 
         val allowCoreInboundFromLan =
             MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true &&
-                !VpnHotspotSharingManager.isEnabled()
+                !MmkvManager.decodeSettingsBool("pref_vpn_hotspot_sharing_enabled", false)
         if (!allowCoreInboundFromLan) {
             inbound1.listen = AppConfig.LOOPBACK
         }
-        MmkvManager.encodeSettings(AppConfig.PREF_RUNTIME_PROXY_SHARING_ACTIVE, allowCoreInboundFromLan)
         inbound1.port = socksPort
         inbound1.settings?.udp = MmkvManager.decodeSettingsBool(AppConfig.PREF_SOCKS_ENABLE_UDP, AppConfig.DEFAULT_SOCKS_ENABLE_UDP)
         if (socksUsername != null && socksPassword != null) {
