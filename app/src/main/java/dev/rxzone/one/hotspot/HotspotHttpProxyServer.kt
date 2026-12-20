@@ -27,12 +27,12 @@ class HotspotHttpProxyServer(
     private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
     private val headerTimeoutMs: Int = DEFAULT_HEADER_TIMEOUT_MS,
     private val onError: (Throwable) -> Unit = {},
-    private val onFatal: () -> Unit = {},
     maxActiveConnections: Int = MAX_ACTIVE_CONNECTIONS,
     private val clientCredentials: HotspotProxyCredentials? = null,
     private val base64Decoder: (String) -> ByteArray = {
         android.util.Base64.decode(it, android.util.Base64.DEFAULT)
     },
+    private val onFatal: () -> Unit = {},
 ) : Closeable {
 
     private val clients = ConcurrentHashMap.newKeySet<Socket>()

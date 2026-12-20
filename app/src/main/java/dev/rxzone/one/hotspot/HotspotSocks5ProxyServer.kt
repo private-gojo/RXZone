@@ -27,9 +27,9 @@ class HotspotSocks5ProxyServer(
     private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
     private val handshakeTimeoutMs: Int = DEFAULT_HANDSHAKE_TIMEOUT_MS,
     private val onError: (Throwable) -> Unit = {},
-    private val onFatal: () -> Unit = {},
     maxActiveConnections: Int = MAX_ACTIVE_CONNECTIONS,
     private val clientCredentials: HotspotProxyCredentials? = null,
+    private val onFatal: () -> Unit = {},
 ) : Closeable {
 
     private val clients = ConcurrentHashMap.newKeySet<Socket>()

@@ -520,7 +520,6 @@ class HotspotManagerService : android.app.Service() {
     }
 
     private fun closeListeners() {
-        handler.removeCallbacks(listenerRecoveryRunnable)
         runCatching { httpServer?.close() }
         runCatching { socksServer?.close() }
         httpServer = null
