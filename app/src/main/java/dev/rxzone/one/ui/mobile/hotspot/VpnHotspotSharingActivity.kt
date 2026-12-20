@@ -671,9 +671,11 @@ private fun VpnHotspotSharingScreen(
         else -> VpnHotspotSharingManager.validatePorts(httpValue, socksValue)
     }
     val wifiEnabled = hotspotIp != null
-    val systemSharingActive = sharingActive && selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM
+    val systemSharingConfigured = VpnHotspotSharingManager.isEnabled() &&
+        selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM
     val systemSharingStatus = when {
-        !systemSharingActive -> context.getString(R.string.hotspot_sharing_stopped_status)
+        !systemSharingConfigured -> null
+        hotspotIp == null -> context.getString(R.string.hotspot_waiting_for_hotspot)
         !sharingBackendReady -> context.getString(R.string.hotspot_sharing_waiting_for_vpn)
         else -> context.getString(R.string.hotspot_sharing_running_status)
     }
@@ -716,11 +718,13 @@ private fun VpnHotspotSharingScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(context.getString(R.string.hotspot_system_hotspot), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                systemSharingStatus,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (systemSharingActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            systemSharingStatus?.let { status ->
+                                Text(
+                                    status,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (systemSharingConfigured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         Icon(
                             painter = painterResource(R.drawable.ic_expand_more_24dp),
@@ -927,17 +931,20 @@ private fun VpnHotspotSharingScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(context.getString(R.string.hotspot_in_app_hotspot_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                when (wifiDirectSnapshot.state) {
-                                    HotspotProviderState.ACTIVE -> context.getString(R.string.hotspot_wifi_direct_group_active)
-                                    HotspotProviderState.STARTING -> context.getString(R.string.hotspot_starting_wifi_direct_group)
-                                    HotspotProviderState.FAILED -> context.getString(R.string.hotspot_wifi_direct_unavailable_failed)
-                                    else -> if (wifiDirectSupported) context.getString(R.string.hotspot_stopped) else context.getString(R.string.hotspot_not_supported_device)
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (wifiDirectSnapshot.state == HotspotProviderState.ACTIVE)
-                                    MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            val wifiDirectHeaderStatus = when (wifiDirectSnapshot.state) {
+                                HotspotProviderState.ACTIVE -> context.getString(R.string.hotspot_wifi_direct_group_active)
+                                HotspotProviderState.STARTING -> context.getString(R.string.hotspot_starting_wifi_direct_group)
+                                HotspotProviderState.FAILED -> context.getString(R.string.hotspot_failed)
+                                HotspotProviderState.STOPPED -> if (wifiDirectSupported) null else context.getString(R.string.hotspot_not_supported_device)
+                            }
+                            wifiDirectHeaderStatus?.let { status ->
+                                Text(
+                                    status,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (wifiDirectSnapshot.state == HotspotProviderState.ACTIVE)
+                                        MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         Icon(
                             painter = painterResource(R.drawable.ic_expand_more_24dp),
