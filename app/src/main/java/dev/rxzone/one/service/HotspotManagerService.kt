@@ -73,6 +73,8 @@ class HotspotManagerService : android.app.Service() {
     private var systemHotspotRetryCount = 0
     private val destroyed = AtomicBoolean(false)
     private val systemHotspotRetry = Runnable { refreshSystemHotspotAddress() }
+    private val systemHotspotWatchdog = Runnable { checkSystemHotspotWatchdog() }
+    private var systemHotspotNullChecks = 0
     private val maxSystemHotspotRetries = 20
     private val systemHotspotRetryDelayMs = 500L
     private val listenerRecoveryDelaysMs = longArrayOf(1_000L, 2_000L, 4_000L)
@@ -137,6 +139,54 @@ class HotspotManagerService : android.app.Service() {
         systemHotspotRetryCount = 0
     }
 
+    private fun scheduleSystemHotspotWatchdog() {
+        handler.removeCallbacks(systemHotspotWatchdog)
+        if (
+            !destroyed.get() &&
+            VpnHotspotSharingManager.isEnabled() &&
+            VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_SYSTEM &&
+            boundIp != null
+        ) {
+            handler.postDelayed(systemHotspotWatchdog, 5_000L)
+        }
+    }
+
+    private fun cancelSystemHotspotWatchdog() {
+        handler.removeCallbacks(systemHotspotWatchdog)
+        systemHotspotNullChecks = 0
+    }
+
+    private fun checkSystemHotspotWatchdog() {
+        if (
+            destroyed.get() ||
+            !VpnHotspotSharingManager.isEnabled() ||
+            VpnHotspotSharingManager.providerMode() != VpnHotspotSharingManager.MODE_SYSTEM ||
+            boundIp == null
+        ) {
+            cancelSystemHotspotWatchdog()
+            return
+        }
+
+        val currentIp = SystemHotspotProvider().ipv4Address
+        if (currentIp.isNullOrBlank()) {
+            systemHotspotNullChecks++
+            if (systemHotspotNullChecks >= 2) {
+                cancelSystemHotspotWatchdog()
+                cancelSystemHotspotRetry()
+                VpnHotspotSharingManager.disable()
+                closeListeners()
+                VpnHotspotSharingManager.updateHotspotIp(null)
+                MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
+                stopSelf()
+                return
+            }
+        } else {
+            systemHotspotNullChecks = 0
+            if (currentIp != boundIp) applyHotspotAddress(currentIp)
+        }
+        scheduleSystemHotspotWatchdog()
+    }
+
     override fun onCreate() {
         super.onCreate()
         updateHotspotNotification(active = false)
@@ -192,9 +242,13 @@ class HotspotManagerService : android.app.Service() {
             return
         }
         when (VpnHotspotSharingManager.providerMode()) {
-            VpnHotspotSharingManager.MODE_SYSTEM -> scheduleSystemHotspotRefresh(resetRetries = true)
+            VpnHotspotSharingManager.MODE_SYSTEM -> {
+                scheduleSystemHotspotRefresh(resetRetries = true)
+                scheduleSystemHotspotWatchdog()
+            }
             VpnHotspotSharingManager.MODE_WIFI_DIRECT -> {
                 cancelSystemHotspotRetry()
+                cancelSystemHotspotWatchdog()
                 val provider = wifiDirectProvider
                 if (provider == null || provider.state == HotspotProviderState.STOPPED ||
                     provider.state == HotspotProviderState.FAILED
@@ -384,6 +438,7 @@ class HotspotManagerService : android.app.Service() {
                 backendReady = backendReady
             )
             updateHotspotNotification(active = backendReady)
+            scheduleSystemHotspotWatchdog()
             return true
         } catch (error: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to bind hotspot proxy listener", error)
@@ -520,6 +575,7 @@ class HotspotManagerService : android.app.Service() {
     }
 
     private fun closeListeners() {
+        cancelSystemHotspotWatchdog()
         runCatching { httpServer?.close() }
         runCatching { socksServer?.close() }
         httpServer = null
@@ -546,6 +602,7 @@ class HotspotManagerService : android.app.Service() {
         destroyed.set(true)
         handler.removeCallbacksAndMessages(null)
         cancelSystemHotspotRetry()
+        cancelSystemHotspotWatchdog()
         runCatching { unregisterReceiver(hotspotReceiver) }
         runCatching { unregisterReceiver(wifiDirectReceiver) }
         wifiDirectProvider?.stop()
