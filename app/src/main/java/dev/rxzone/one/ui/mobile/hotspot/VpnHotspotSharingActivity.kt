@@ -747,9 +747,9 @@ private fun VpnHotspotSharingScreen(
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Text("Hotshare Service", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            Text("Proxy sharing", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                context.getString(if (sharingActive) R.string.hotspot_sharing_running_status else R.string.hotspot_sharing_stopped_status),
+                                context.getString(if (systemSharingActive) R.string.hotspot_sharing_running_status else R.string.hotspot_sharing_stopped_status),
                                 color = if (sharingActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelMedium
                             )
@@ -933,7 +933,8 @@ private fun VpnHotspotSharingScreen(
             var wifiDirectExpanded by rememberSaveable { mutableStateOf(false) }
             var selectedWifiDirectBand by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectBand()) }
             var wifiDirectSsid by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectSsid()) }
-            var wifiDirectPassphrase by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectPassphrase()) }
+            var wifiDirectPassphrase by remember { mutableStateOf(VpnHotspotSharingManager.wifiDirectPassphrase()) }
+            var wifiDirectPassphraseVisible by remember { mutableStateOf(false) }
             var wifiDirectSaveMessage by rememberSaveable { mutableStateOf("") }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
