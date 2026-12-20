@@ -153,7 +153,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                             pendingProviderMode = null
                             sharingActive = false
                             sharingBusy = false
-                            statusMessage = snapshot.failureMessage ?: "Wi-Fi Direct failed (reason ${snapshot.failureReason ?: "unknown"})."
+                            statusMessage = snapshot.failureMessage ?: wifiDirectFailureMessage(snapshot.failureReason)
                         }
                     }
                 }
@@ -1174,9 +1174,11 @@ private fun VpnHotspotSharingScreen(
                             if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT && statusMessage.isNotBlank()) {
                                 Text(statusMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                             }
-                            if (wifiDirectSnapshot.failureReason != null && wifiDirectSnapshot.failureReason != 2) {
+                            if (wifiDirectSnapshot.failureReason != null && wifiDirectSnapshot.failureReason != 2 &&
+                                statusMessage.isBlank()
+                            ) {
                                 Text(
-                                    "Wi-Fi Direct failure reason: ${wifiDirectSnapshot.failureReason}",
+                                    wifiDirectFailureMessage(wifiDirectSnapshot.failureReason),
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -1194,6 +1196,19 @@ private fun VpnHotspotSharingScreen(
 
         }
     }
+}
+
+private fun wifiDirectFailureMessage(reason: Int?): String = when (reason) {
+    -1 -> "Wi-Fi Direct requires Android 10 or later."
+    -2 -> "Wi-Fi Direct is not supported on this device."
+    -3 -> "Wi-Fi Direct channel was lost. Retry the connection."
+    -4 -> "Invalid Wi-Fi Direct network name or password."
+    -6 -> "Could not open the hotspot proxy ports."
+    -8 -> "Hotspot started but no network address was assigned."
+    -9 -> "A required permission is missing."
+    -10 -> "Turn on Wi-Fi. You do not need to connect to a network."
+    2 -> "Wi-Fi Direct is busy. Close other Wi-Fi Direct activity and retry."
+    else -> "Wi-Fi Direct could not start. Retry or check device compatibility."
 }
 
 private fun String.wifiQrEscape(): String = replace("\\", "\\\\")
