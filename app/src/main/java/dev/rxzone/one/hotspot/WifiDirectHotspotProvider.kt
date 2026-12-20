@@ -24,6 +24,8 @@ class WifiDirectHotspotProvider(
     private val handler = Handler(Looper.getMainLooper())
     private var addressRetryCount = 0
     private var createGroupAttempts = 0
+    private var channelRecoveryAttempts = 0
+    private var channelGeneration = 0
     private var ownsGroup = false
 
     fun currentSnapshot(): HotspotProviderSnapshot = current
@@ -64,16 +66,7 @@ class WifiDirectHotspotProvider(
         publish(HotspotProviderSnapshot(HotspotProviderState.STARTING))
         createGroupAttempts = 0
         addressRetryCount = 0
-        channel = manager.initialize(appContext, Looper.getMainLooper()) {
-            val disconnectedChannel = channel
-            channel = null
-            runCatching { disconnectedChannel?.close() }
-            publish(HotspotProviderSnapshot(
-                HotspotProviderState.FAILED,
-                failureReason = -3,
-                failureMessage = "Wi-Fi Direct channel disconnected. Restart sharing to recover."
-            ))
-        }
+        channelRecoveryAttempts = 0
         val config = try {
             WifiP2pConfig.Builder()
                 .setNetworkName(VpnHotspotSharingManager.wifiDirectSsid())
@@ -91,10 +84,48 @@ class WifiDirectHotspotProvider(
             return
         }
 
+        initializeChannel(config, recoverGroup = false)
         if (VpnHotspotSharingManager.hasOwnedWifiDirectGroup()) {
             resumeOwnedGroup(config)
         } else {
             createGroup(config)
+        }
+    }
+
+    private fun initializeChannel(config: WifiP2pConfig, recoverGroup: Boolean) {
+        val generation = ++channelGeneration
+        channel = manager.initialize(appContext, Looper.getMainLooper()) {
+            if (generation != channelGeneration) return@initialize
+            val disconnectedChannel = channel
+            channel = null
+            runCatching { disconnectedChannel?.close() }
+            if (current.state == HotspotProviderState.STOPPED) return@initialize
+
+            if (channelRecoveryAttempts < CHANNEL_RECOVERY_DELAYS_MS.size) {
+                val retryDelay = CHANNEL_RECOVERY_DELAYS_MS[channelRecoveryAttempts++]
+                publish(HotspotProviderSnapshot(HotspotProviderState.STARTING))
+                handler.postDelayed({
+                    if (generation != channelGeneration ||
+                        current.state == HotspotProviderState.STOPPED ||
+                        channel != null
+                    ) return@postDelayed
+                    initializeChannel(config, recoverGroup = true)
+                }, retryDelay)
+            } else {
+                publish(HotspotProviderSnapshot(
+                    HotspotProviderState.FAILED,
+                    failureReason = -3,
+                    failureMessage = "Wi-Fi Direct channel disconnected. Automatic recovery failed."
+                ))
+            }
+        }
+
+        if (recoverGroup) {
+            if (ownsGroup || VpnHotspotSharingManager.hasOwnedWifiDirectGroup()) {
+                resumeOwnedGroup(config)
+            } else {
+                createGroup(config)
+            }
         }
     }
 
@@ -204,6 +235,7 @@ class WifiDirectHotspotProvider(
                         handler.postDelayed({ refreshGroupInfo() }, 300L)
                     } else if (snapshot.ipv4Address != null) {
                         addressRetryCount = 0
+                        channelRecoveryAttempts = 0
                     } else {
                         publish(snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -8))
                     }
@@ -229,6 +261,7 @@ class WifiDirectHotspotProvider(
     }
 
     override fun stop() {
+        channelGeneration++
         handler.removeCallbacksAndMessages(null)
         addressRetryCount = 0
         createGroupAttempts = 0
@@ -285,6 +318,7 @@ class WifiDirectHotspotProvider(
         private const val MAX_CREATE_GROUP_ATTEMPTS = 3
         private const val CREATE_GROUP_RETRY_DELAY_MS = 700L
         private const val MAX_ADDRESS_RETRIES = 20
+        private val CHANNEL_RECOVERY_DELAYS_MS = longArrayOf(500L, 1_000L, 2_000L)
 
         // Wi-Fi Direct requires the DIRECT-xy group-name prefix.
         const val DEFAULT_NETWORK_NAME = "DIRECT-RXZone"
