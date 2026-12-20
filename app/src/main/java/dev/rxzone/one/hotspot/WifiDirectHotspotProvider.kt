@@ -63,7 +63,14 @@ class WifiDirectHotspotProvider(
         createGroupAttempts = 0
         addressRetryCount = 0
         channel = manager.initialize(appContext, Looper.getMainLooper()) {
-            publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -3))
+            val disconnectedChannel = channel
+            channel = null
+            runCatching { disconnectedChannel?.close() }
+            publish(HotspotProviderSnapshot(
+                HotspotProviderState.FAILED,
+                failureReason = -3,
+                failureMessage = "Wi-Fi Direct channel disconnected. Restart sharing to recover."
+            ))
         }
         val config = try {
             WifiP2pConfig.Builder()
@@ -252,7 +259,11 @@ class WifiDirectHotspotProvider(
                             runCatching { activeChannel.close() }
                             publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
                         } else {
-                            publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = reason))
+                            publish(HotspotProviderSnapshot(
+                                HotspotProviderState.FAILED,
+                                failureReason = reason,
+                                failureMessage = "Wi-Fi Direct group removal failed. The owned group is still active."
+                            ))
                         }
                     }
                 }
