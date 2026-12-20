@@ -316,14 +316,16 @@ class HotspotManagerService : android.app.Service() {
             closeListeners()
             VpnHotspotSharingManager.updateHotspotIp(null)
             MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
-            MessageHelper.sendMsg2UI(
-                this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
-                HotspotProviderSnapshot(
-                    HotspotProviderState.FAILED,
-                    failureReason = -6,
-                    failureMessage = error.message ?: error.javaClass.simpleName
+            if (VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
+                MessageHelper.sendMsg2UI(
+                    this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
+                    HotspotProviderSnapshot(
+                        HotspotProviderState.FAILED,
+                        failureReason = -6,
+                        failureMessage = error.message ?: error.javaClass.simpleName
+                    )
                 )
-            )
+            }
         }
     }
 
