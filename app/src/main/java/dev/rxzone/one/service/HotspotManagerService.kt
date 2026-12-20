@@ -369,11 +369,11 @@ class HotspotManagerService : android.app.Service() {
         } catch (error: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to bind hotspot proxy listener", error)
             closeListeners()
-            val canRollback = previousIp == ip &&
-                previousHttpPort != null && previousSocksPort != null
+            val canRollback = previousHttpPort != null && previousSocksPort != null
             if (canRollback) {
                 runCatching {
                     VpnHotspotSharingManager.savePorts(previousHttpPort!!, previousSocksPort!!)
+                    if (previousIp != ip) return@runCatching
                     val address = InetAddress.getByName(previousIp!!)
                     val httpServer = HotspotHttpProxyServer(
                         onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP rollback failed", failure) },
