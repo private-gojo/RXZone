@@ -741,4 +741,5 @@
     <string name="hotspot_wifi_direct_failure_busy">Wi-Fi Direct is busy. Close other Wi-Fi Direct activity and retry.</string>
     <string name="hotspot_wifi_direct_failure_generic">Wi-Fi Direct could not start. Retry or check device compatibility.</string>
 
+    <string name="hotspot_port_settings_saved_rebind_requested">Port settings saved; listener rebind requested.</string>
 </resources>
