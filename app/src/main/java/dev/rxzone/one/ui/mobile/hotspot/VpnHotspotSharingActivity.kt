@@ -850,6 +850,9 @@ private fun VpnHotspotSharingScreen(
                                 httpCredentialMessage = result.getOrNull()
                                     ?: result.exceptionOrNull()?.message
                                     ?: if (httpUsername.isBlank()) "HTTP authentication disabled." else "HTTP credentials saved."
+                                if (result.isSuccess && result.getOrNull() == null && sharingActive) {
+                                    HotspotManagerService.reconfigure(context)
+                                }
                             }
                         ) { Text("Save HTTP") }
                         TextButton(onClick = {
@@ -858,6 +861,7 @@ private fun VpnHotspotSharingScreen(
                                 httpUsername = ""
                                 httpPassword = ""
                                 httpCredentialMessage = "HTTP credentials cleared."
+                                if (sharingActive) HotspotManagerService.reconfigure(context)
                             } else {
                                 httpCredentialMessage = result.exceptionOrNull()?.message.orEmpty()
                             }
@@ -898,6 +902,9 @@ private fun VpnHotspotSharingScreen(
                                 socksCredentialMessage = result.getOrNull()
                                     ?: result.exceptionOrNull()?.message
                                     ?: if (socksUsername.isBlank()) "SOCKS5 authentication disabled." else "SOCKS5 credentials saved."
+                                if (result.isSuccess && result.getOrNull() == null && sharingActive) {
+                                    HotspotManagerService.reconfigure(context)
+                                }
                             }
                         ) { Text("Save SOCKS5") }
                         TextButton(onClick = {
@@ -906,6 +913,7 @@ private fun VpnHotspotSharingScreen(
                                 socksUsername = ""
                                 socksPassword = ""
                                 socksCredentialMessage = "SOCKS5 credentials cleared."
+                                if (sharingActive) HotspotManagerService.reconfigure(context)
                             } else {
                                 socksCredentialMessage = result.exceptionOrNull()?.message.orEmpty()
                             }
