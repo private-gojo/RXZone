@@ -8,6 +8,7 @@ import dev.rxzone.one.AppConfig.ANG_PACKAGE
 import dev.rxzone.one.handler.AppLocaleManager
 import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.SettingsManager
+import dev.rxzone.one.hotspot.HotspotCredentialStore
 import dev.rxzone.one.ui.mobile.compose.ThemeManager
 
 class AngApplication : Application() {
@@ -36,6 +37,7 @@ class AngApplication : Application() {
         super.onCreate()
 
         MmkvManager.initialize(this)
+        HotspotCredentialStore.initialize(this)
 
         AppLocaleManager.initialize(this)
 
