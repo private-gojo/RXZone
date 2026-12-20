@@ -118,7 +118,7 @@ class HotspotHttpProxyServer(
                 socket.soTimeout = headerTimeoutMs
                 val input = socket.getInputStream()
                 val output = socket.getOutputStream()
-                val rawHead = readHeaderBlock(input) ?: return
+                val rawHead = readHeaderBlock(input, socket) ?: return
                 val request = parseRequestHead(rawHead)
                 if (!authenticateClient(request.headers)) {
                     writeAuthenticationRequired(output)
@@ -305,11 +305,15 @@ class HotspotHttpProxyServer(
         return ParsedRequest(method, version, host, port, path, hostHeader, headers, false)
     }
 
-    private fun readHeaderBlock(input: InputStream): ByteArray? {
+    private fun readHeaderBlock(input: InputStream, socket: Socket): ByteArray? {
         val buffer = ByteArrayOutputStream()
         var matched = 0
+        val deadlineNanos = System.nanoTime() + headerTimeoutMs.coerceAtLeast(1) * 1_000_000L
         val terminator = byteArrayOf(13, 10, 13, 10)
         while (buffer.size() < MAX_HEADER_BYTES) {
+            val remainingNanos = deadlineNanos - System.nanoTime()
+            if (remainingNanos <= 0) throw java.net.SocketTimeoutException("HTTP header deadline exceeded.")
+            socket.soTimeout = ((remainingNanos + 999_999L) / 1_000_000L).coerceAtLeast(1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
             val value = input.read()
             if (value < 0) return if (buffer.size() == 0) null else throw HttpRequestException("Incomplete HTTP headers.")
             buffer.write(value)
