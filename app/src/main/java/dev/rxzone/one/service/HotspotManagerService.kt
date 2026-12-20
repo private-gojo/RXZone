@@ -72,9 +72,10 @@ class HotspotManagerService : android.app.Service() {
             if (VpnHotspotSharingManager.providerMode() != VpnHotspotSharingManager.MODE_SYSTEM) return
             if (apDisabled) {
                 cancelSystemHotspotRetry()
+                VpnHotspotSharingManager.disable()
                 closeListeners()
-                VpnHotspotSharingManager.updateHotspotIp(null)
                 MessageHelper.sendMsg2UI(this@HotspotManagerService, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
+                stopSelf()
                 return
             }
             scheduleSystemHotspotRefresh(resetRetries = true)
