@@ -729,7 +729,7 @@ private fun VpnHotspotSharingScreen(
                             modifier = Modifier.size(24.dp).rotate(if (expanded) 180f else 0f)
                         )
                     }
-                    if (selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM) {
+                    if (expanded && selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(context.getString(R.string.hotspot_wifi_hotspot), style = MaterialTheme.typography.bodyLarge)
@@ -946,7 +946,7 @@ private fun VpnHotspotSharingScreen(
                             modifier = Modifier.size(24.dp).rotate(if (wifiDirectExpanded) 180f else 0f)
                         )
                     }
-                    if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
+                    if (wifiDirectExpanded && selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
