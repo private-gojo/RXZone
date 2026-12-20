@@ -240,8 +240,10 @@ class HotspotManagerService : android.app.Service() {
                     closeListeners()
                     VpnHotspotSharingManager.disable()
                     val failedProvider = wifiDirectProvider
-                    wifiDirectProvider = null
-                    failedProvider?.stop()
+                    if (failedProvider != null && !failedProvider.hasOwnedGroup()) {
+                        failedProvider.stop()
+                        wifiDirectProvider = null
+                    }
                 }
                 snapshot.state == HotspotProviderState.STOPPED -> {
                     closeListeners()
