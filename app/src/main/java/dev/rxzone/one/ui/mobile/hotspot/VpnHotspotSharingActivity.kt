@@ -1050,7 +1050,13 @@ private fun VpnHotspotSharingScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE,
                                 singleLine = true,
-                                label = { Text("Password") }
+                                label = { Text("Password") },
+                                visualTransformation = if (wifiDirectPassphraseVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                trailingIcon = {
+                                    TextButton(onClick = { wifiDirectPassphraseVisible = !wifiDirectPassphraseVisible }) {
+                                        Text(if (wifiDirectPassphraseVisible) "Hide" else "Show")
+                                    }
+                                }
                             )
                             Button(
                                 modifier = Modifier.fillMaxWidth(),
