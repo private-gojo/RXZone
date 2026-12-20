@@ -396,20 +396,24 @@ class HotspotManagerService : android.app.Service() {
                     LogUtil.e(AppConfig.TAG, "Hotspot listener rollback failed", rollbackError)
                 }
             }
-            if (httpServer == null || socksServer == null) {
+            val rollbackSucceeded = previousIp == ip &&
+                httpServer != null && socksServer != null &&
+                boundIp == previousIp &&
+                boundHttpPort == previousHttpPort &&
+                boundSocksPort == previousSocksPort
+            if (!rollbackSucceeded) {
                 VpnHotspotSharingManager.updateHotspotIp(null)
                 MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
-            }
-            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
-            if (VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
-                MessageHelper.sendMsg2UI(
-                    this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
-                    HotspotProviderSnapshot(
-                        HotspotProviderState.FAILED,
-                        failureReason = -6,
-                        failureMessage = error.message ?: error.javaClass.simpleName
+                if (VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
+                    MessageHelper.sendMsg2UI(
+                        this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
+                        HotspotProviderSnapshot(
+                            HotspotProviderState.FAILED,
+                            failureReason = -6,
+                            failureMessage = error.message ?: error.javaClass.simpleName
+                        )
                     )
-                )
+                }
             }
         }
     }
