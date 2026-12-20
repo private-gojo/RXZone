@@ -179,7 +179,14 @@ class HotspotManagerService : android.app.Service() {
             VpnHotspotSharingManager.MODE_SYSTEM -> scheduleSystemHotspotRefresh(resetRetries = true)
             VpnHotspotSharingManager.MODE_WIFI_DIRECT -> {
                 cancelSystemHotspotRetry()
-                wifiDirectProvider?.refreshGroupInfo()
+                val provider = wifiDirectProvider
+                if (provider == null || provider.state == HotspotProviderState.STOPPED ||
+                    provider.state == HotspotProviderState.FAILED
+                ) {
+                    startWifiDirect()
+                } else {
+                    provider.refreshGroupInfo()
+                }
             }
         }
     }
