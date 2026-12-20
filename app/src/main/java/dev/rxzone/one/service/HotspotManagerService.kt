@@ -450,7 +450,7 @@ class HotspotManagerService : android.app.Service() {
             NotificationChannelType.HOTSPOT_SHARING,
             getString(AppConfigHotspotStrings.title),
             if (active) getString(AppConfigHotspotStrings.content)
-            else "Hotspot sharing is waiting for a hotspot connection."
+            else getString(dev.rxzone.one.R.string.notification_hotspot_sharing_waiting)
         )
     }
 
