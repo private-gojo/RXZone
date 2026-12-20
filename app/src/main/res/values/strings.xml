@@ -29,11 +29,15 @@
     <string name="hotspot_hide_settings">Hide hotspot settings</string>
     <string name="hotspot_show_settings">Show hotspot settings</string>
     <string name="hotspot_guide_title">Guide</string>
-    <string name="hotspot_guide_step_1">1. Connect a profile in RXZone first.</string>
+    <string name="hotspot_guide_http_title">HTTP (Recommended)</string>
+    <string name="hotspot_guide_http_description">Wi-Fi settings → Proxy: Manual → Enter the hotspot IP address and HTTP port.</string>
+    <string name="hotspot_guide_socks5_title">SOCKS5 (Optional)</string>
+    <string name="hotspot_guide_socks5_description">For apps that support SOCKS5. Enter the hotspot IP address and SOCKS5 port.</string>
+    <string name="hotspot_guide_step_1">1. Connect to a VPN profile in RXZone.</string>
     <string name="hotspot_guide_step_2">2. Turn on Android hotspot.</string>
     <string name="hotspot_guide_step_3">3. When the proxy address appears, tap Start proxy sharing.</string>
-    <string name="hotspot_guide_step_4">4. Join the hotspot from the other device.</string>
-    <string name="hotspot_guide_step_5">5. On that device, set the proxy: Wi-Fi proxy (HTTP) or an app that supports SOCKS5. Apps that ignore proxy settings are not tunneled, and devices with no proxy go direct.</string>
+    <string name="hotspot_guide_step_4">4. Connect the other device to your hotspot.</string>
+    <string name="hotspot_guide_step_5">5. Configure the proxy on the connected device:</string>
 
     <!-- Notifications -->
     <string name="notification_channel_service">RXZone service</string>
@@ -640,12 +644,12 @@
 
     <string name="hotspot_start_wifi_direct">Start hotspot &amp; proxies</string>
     <string name="hotspot_stop_wifi_direct">Stop hotspot</string>
-    <string name="hotspot_guide_note_limits">HTTP and SOCKS5 support TCP traffic only. Android Wi-Fi proxy supports HTTP only and does not provide username or password fields.</string>
-    <string name="hotspot_guide_in_app_step_1">1. Connect a profile in RXZone first.</string>
-    <string name="hotspot_guide_in_app_step_2">2. Turn on Wi-Fi (no need to connect).</string>
+    <string name="hotspot_guide_note_limits">HTTP and SOCKS5 support TCP traffic only.</string>
+    <string name="hotspot_guide_in_app_step_1">1. Connect to a VPN profile in RXZone.</string>
+    <string name="hotspot_guide_in_app_step_2">2. Turn on Wi-Fi (no need to connect to a network).</string>
     <string name="hotspot_guide_in_app_step_3">3. Tap Start hotspot &amp; proxies.</string>
-    <string name="hotspot_guide_in_app_step_4">4. Join the network with the name and password (or QR).</string>
-    <string name="hotspot_guide_in_app_step_5">5. Set the proxy on that device. This network has no internet without the proxy.</string>
+    <string name="hotspot_guide_in_app_step_4">4. Connect to the network using its name and password, or scan the QR code.</string>
+    <string name="hotspot_guide_in_app_step_5">5. Configure the proxy on the connected device:</string>
     <string name="hotspot_system_hotspot">System Hotspot</string>
     <string name="hotspot_wifi_hotspot">Wi-Fi Hotspot</string>
     <string name="hotspot_detected">Hotspot detected</string>
@@ -680,7 +684,8 @@
     <string name="hotspot_core_lan_warning">Core LAN access is turned off while hotspot sharing is on. The tunnel will restart briefly.</string>
     <string name="hotspot_proxy_authentication">Proxy Authentication</string>
     <string name="hotspot_optional_client_credentials">Optional client credentials. Leave both fields blank to disable authentication. HTTP and SOCKS5 use separate credentials.</string>
-    <string name="hotspot_http_basic">HTTP Basic</string>
+    <string name="hotspot_http_basic">HTTP</string>
+    <string name="hotspot_http_auth_note">Android built-in Wi-Fi proxy has no username or password fields. Leave HTTP credentials blank when using it.</string>
     <string name="hotspot_http_username">HTTP username</string>
     <string name="hotspot_http_password">HTTP password</string>
     <string name="hotspot_hide">Hide</string>
@@ -690,7 +695,8 @@
     <string name="hotspot_http_credentials_cleared">HTTP credentials cleared.</string>
     <string name="hotspot_save_http">Save HTTP</string>
     <string name="hotspot_clear">Clear</string>
-    <string name="hotspot_socks5_username_password">SOCKS5 Username/Password</string>
+    <string name="hotspot_socks5_username_password">SOCKS5</string>
+    <string name="hotspot_socks5_auth_note">Enter the configured username and password only when SOCKS5 authentication is enabled. Otherwise, leave them blank.</string>
     <string name="hotspot_socks5_username">SOCKS5 username</string>
     <string name="hotspot_socks5_password">SOCKS5 password</string>
     <string name="hotspot_socks5_authentication_disabled">SOCKS5 authentication disabled.</string>
