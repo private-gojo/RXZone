@@ -245,8 +245,14 @@ class HotspotManagerService : android.app.Service() {
                             )
                             applyHotspotAddress(snapshot.ipv4Address)
                             if (boundIp == snapshot.ipv4Address && httpServer != null && socksServer != null) {
-                                updateHotspotNotification(active = true)
-                                MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
+                                val backendReady = HotspotBackendRegistry.getUpstream() != null
+                                updateHotspotNotification(active = backendReady)
+                                MessageHelper.sendMsg2UI(
+                                    this,
+                                    AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
+                                    if (backendReady) snapshot
+                                    else snapshot.copy(state = HotspotProviderState.STARTING)
+                                )
                             } else {
                                 failWifiDirect(snapshot, "Both hotspot proxy listeners could not be bound.")
                             }
