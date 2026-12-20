@@ -731,12 +731,6 @@ private fun VpnHotspotSharingScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(context.getString(R.string.hotspot_wifi_hotspot), style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    if (wifiEnabled) context.getString(R.string.hotspot_detected)
-                                    else context.getString(R.string.hotspot_open_android_hotspot_settings),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
                                     context.getString(
                                         if (directHotspotToggleAvailable) R.string.hotspot_direct_control_detected
                                         else R.string.hotspot_direct_control_not_detected
