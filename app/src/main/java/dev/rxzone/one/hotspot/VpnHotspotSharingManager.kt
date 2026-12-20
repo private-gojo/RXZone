@@ -105,8 +105,10 @@ object VpnHotspotSharingManager {
     fun socksCredentials(): HotspotProxyCredentials? =
         HotspotCredentialStore.loadPair(PREF_SOCKS_CREDENTIALS)
 
-    fun saveHttpCredentials(username: String, password: String): String? =
-        HotspotCredentialStore.savePair(PREF_HTTP_CREDENTIALS, username, password)
+    fun saveHttpCredentials(username: String, password: String): String? {
+        if (':' in username) return "HTTP username can't contain ':'."
+        return HotspotCredentialStore.savePair(PREF_HTTP_CREDENTIALS, username, password)
+    }
 
     fun saveSocksCredentials(username: String, password: String): String? =
         HotspotCredentialStore.savePair(PREF_SOCKS_CREDENTIALS, username, password)

@@ -33,6 +33,7 @@ class HotspotSocks5ProxyServer(
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
     private val running = AtomicBoolean(false)
     private val connectionSlots = Semaphore(maxActiveConnections.coerceAtLeast(1))
+    private val authenticationSlots = Semaphore(MAX_UNAUTHENTICATED_CONNECTIONS)
 
     @Volatile
     private var listener: ServerSocket? = null
@@ -116,11 +117,22 @@ class HotspotSocks5ProxyServer(
 
     private fun handleClient(client: Socket) {
         client.use { socket ->
+            var authenticationPermitHeld = false
             try {
+                val remoteIp = socket.inetAddress?.hostAddress ?: return
+                if (clientCredentials != null) {
+                    if (HotspotAuthThrottle.shared.isBlocked(remoteIp)) return
+                    if (!authenticationSlots.tryAcquire()) return
+                    authenticationPermitHeld = true
+                }
                 socket.soTimeout = handshakeTimeoutMs
                 val input = DataInputStream(DeadlineInputStream(socket, socket.getInputStream(), handshakeTimeoutMs))
                 val output = socket.getOutputStream()
-                if (!negotiateClient(input, output)) return
+                if (!negotiateClient(input, output, remoteIp)) return
+                if (authenticationPermitHeld) {
+                    authenticationSlots.release()
+                    authenticationPermitHeld = false
+                }
 
                 val request = readRequest(input)
                 if (request.command != CMD_CONNECT) {
@@ -145,12 +157,13 @@ class HotspotSocks5ProxyServer(
                 if (running.get()) onError(error)
                 runCatching { writeReply(socket.getOutputStream(), REPLY_GENERAL_FAILURE) }
             } finally {
+                if (authenticationPermitHeld) authenticationSlots.release()
                 clients.remove(socket)
             }
         }
     }
 
-    private fun negotiateClient(input: InputStream, output: OutputStream): Boolean {
+    internal fun negotiateClient(input: InputStream, output: OutputStream, remoteIp: String): Boolean {
         val version = input.read()
         val methodCount = input.read()
         if (version != SOCKS_VERSION || methodCount !in 1..255) {
@@ -166,6 +179,7 @@ class HotspotSocks5ProxyServer(
             }
         val requiredMethod = if (clientCredentials == null) METHOD_NO_AUTH else METHOD_USERNAME_PASSWORD
         if (requiredMethod !in methods) {
+            if (clientCredentials != null) HotspotAuthThrottle.shared.recordFailure(remoteIp)
             output.write(byteArrayOf(SOCKS_VERSION.toByte(), METHOD_UNACCEPTABLE.toByte()))
             output.flush()
             return false
@@ -173,7 +187,7 @@ class HotspotSocks5ProxyServer(
         output.write(byteArrayOf(SOCKS_VERSION.toByte(), requiredMethod.toByte()))
         output.flush()
         return if (requiredMethod == METHOD_USERNAME_PASSWORD) {
-            authenticateUsernamePassword(input, output, clientCredentials!!)
+            authenticateUsernamePassword(input, output, clientCredentials!!, remoteIp)
         } else true
     }
 
@@ -181,6 +195,7 @@ class HotspotSocks5ProxyServer(
         input: InputStream,
         output: OutputStream,
         credentials: HotspotProxyCredentials,
+        remoteIp: String,
     ): Boolean {
         val valid = runCatching {
             val version = input.read()
@@ -192,6 +207,8 @@ class HotspotSocks5ProxyServer(
             val password = readExact(input, passwordLength)
             credentials.matches(username, password)
         }.getOrDefault(false)
+        if (valid) HotspotAuthThrottle.shared.recordSuccess(remoteIp)
+        else HotspotAuthThrottle.shared.recordFailure(remoteIp)
         output.write(byteArrayOf(AUTH_VERSION.toByte(), (if (valid) AUTH_SUCCESS else AUTH_FAILURE).toByte()))
         output.flush()
         return valid
@@ -309,6 +326,7 @@ class HotspotSocks5ProxyServer(
         const val DEFAULT_HANDSHAKE_TIMEOUT_MS = 15_000
         const val MAX_ACTIVE_CONNECTIONS = 64
         const val IDLE_TIMEOUT_MS = 5 * 60 * 1000
+        const val MAX_UNAUTHENTICATED_CONNECTIONS = 16
         private const val RELAY_POLL_INTERVAL_MS = 30_000
 
         internal const val SOCKS_VERSION = 5

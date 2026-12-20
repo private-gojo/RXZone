@@ -162,6 +162,43 @@ class HotspotHttpProxyServerTest {
         }
     }
 
+    @Test
+    fun requiresBasicCredentialsAndAcceptsValidBasicToken() {
+        HotspotAuthThrottle.shared.clear()
+        val credentials = HotspotProxyCredentials("rx-user", "rx-pass")
+        val proxy = HotspotHttpProxyServer(
+            clientCredentials = credentials,
+            base64Decoder = { java.util.Base64.getDecoder().decode(it) },
+        )
+        val ip = "192.0.2.21"
+        assertFalse(proxy.authenticateClient(emptyList(), ip))
+        assertFalse(proxy.authenticateClient(listOf("Proxy-Authorization" to "Bearer token"), ip))
+        val badToken = java.util.Base64.getEncoder().encodeToString("rx-user:wrong".toByteArray())
+        assertFalse(proxy.authenticateClient(listOf("Proxy-Authorization" to "Basic $badToken"), ip))
+        val token = java.util.Base64.getEncoder().encodeToString("rx-user:rx-pass".toByteArray())
+        assertTrue(proxy.authenticateClient(listOf("Proxy-Authorization" to "Basic $token"), ip))
+        assertFalse(HotspotAuthThrottle.shared.isBlocked(ip))
+    }
+
+    @Test
+    fun missingHttpCredentialsReceives407Challenge() {
+        HotspotAuthThrottle.shared.clear()
+        val port = freePort()
+        HotspotHttpProxyServer(clientCredentials = HotspotProxyCredentials("rx-user", "rx-pass")).use { proxy ->
+            proxy.start(java.net.InetAddress.getLoopbackAddress(), port)
+            java.net.Socket("127.0.0.1", port).use { client ->
+                client.soTimeout = 3_000
+                client.getOutputStream().write(
+                    "GET http://example.com/ HTTP/1.1\r\nHost: example.com\r\n\r\n".toByteArray(StandardCharsets.ISO_8859_1)
+                )
+                client.getOutputStream().flush()
+                val response = client.getInputStream().bufferedReader(StandardCharsets.ISO_8859_1).readText()
+                assertTrue(response.startsWith("HTTP/1.1 407 Proxy Authentication Required"))
+                assertTrue(response.contains("Proxy-Authenticate: Basic realm=\"RXZone\", charset=\"UTF-8\""))
+            }
+        }
+    }
+
     private fun freePort(): Int = java.net.ServerSocket(0).use { it.localPort }
 
 }

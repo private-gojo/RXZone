@@ -28,11 +28,15 @@ class HotspotHttpProxyServer(
     private val onError: (Throwable) -> Unit = {},
     maxActiveConnections: Int = MAX_ACTIVE_CONNECTIONS,
     private val clientCredentials: HotspotProxyCredentials? = null,
+    private val base64Decoder: (String) -> ByteArray = {
+        android.util.Base64.decode(it, android.util.Base64.DEFAULT)
+    },
 ) : Closeable {
 
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
     private val running = AtomicBoolean(false)
     private val connectionSlots = Semaphore(maxActiveConnections.coerceAtLeast(1))
+    private val authenticationSlots = Semaphore(MAX_UNAUTHENTICATED_CONNECTIONS)
 
     @Volatile
     private var listener: ServerSocket? = null
@@ -121,15 +125,26 @@ class HotspotHttpProxyServer(
 
     private fun handleClient(client: Socket) {
         client.use { socket ->
+            var authenticationPermitHeld = false
             try {
+                val remoteIp = socket.inetAddress?.hostAddress ?: return
+                if (clientCredentials != null) {
+                    if (HotspotAuthThrottle.shared.isBlocked(remoteIp)) return
+                    if (!authenticationSlots.tryAcquire()) return
+                    authenticationPermitHeld = true
+                }
                 socket.soTimeout = headerTimeoutMs
                 val input = socket.getInputStream()
                 val output = socket.getOutputStream()
                 val rawHead = readHeaderBlock(input, socket) ?: return
                 val request = parseRequestHead(rawHead)
-                if (!authenticateClient(request.headers)) {
+                if (!authenticateClient(request.headers, remoteIp)) {
                     writeAuthenticationRequired(output)
                     return
+                }
+                if (authenticationPermitHeld) {
+                    authenticationSlots.release()
+                    authenticationPermitHeld = false
                 }
                 val upstream = connectThroughBackend(request.host, request.port)
                 if (upstream == null) {
@@ -181,33 +196,35 @@ class HotspotHttpProxyServer(
                 if (running.get()) onError(error)
                 runCatching { writeError(socket.getOutputStream(), 502, "Bad Gateway", "Unable to reach the requested destination through the tunnel.") }
             } finally {
+                if (authenticationPermitHeld) authenticationSlots.release()
                 clients.remove(socket)
             }
         }
     }
 
-    private fun authenticateClient(headers: List<Pair<String, String>>): Boolean {
+    internal fun authenticateClient(headers: List<Pair<String, String>>, remoteIp: String): Boolean {
         val credentials = clientCredentials ?: return true
         val values = headers.filter { it.first.equals("proxy-authorization", true) }
-        if (values.size != 1) return false
-        val value = values.single().second.trim()
-        val separator = value.indexOf(' ')
-        if (separator <= 0 || !value.substring(0, separator).equals("Basic", true)) return false
-        val decoded = runCatching {
-            android.util.Base64.decode(value.substring(separator + 1).trim(), android.util.Base64.DEFAULT)
-        }.getOrNull() ?: return false
-        val colon = decoded.indexOf(':'.code.toByte())
-        if (colon <= 0 || colon == decoded.lastIndex) return false
-        return credentials.matches(
-            decoded.copyOfRange(0, colon),
-            decoded.copyOfRange(colon + 1, decoded.size),
-        )
+        val value = values.singleOrNull()?.second?.trim()
+        val separator = value?.indexOf(' ') ?: -1
+        val decoded = if (separator > 0 && value!!.substring(0, separator).equals("Basic", true)) {
+            runCatching { base64Decoder(value.substring(separator + 1).trim()) }.getOrNull()
+        } else null
+        val colon = decoded?.indexOf(':'.code.toByte()) ?: -1
+        val valid = decoded != null && colon > 0 && colon < decoded.lastIndex &&
+            credentials.matches(
+                decoded.copyOfRange(0, colon),
+                decoded.copyOfRange(colon + 1, decoded.size),
+            )
+        if (valid) HotspotAuthThrottle.shared.recordSuccess(remoteIp)
+        else HotspotAuthThrottle.shared.recordFailure(remoteIp)
+        return valid
     }
 
     private fun writeAuthenticationRequired(output: OutputStream) {
         val response = (
             "HTTP/1.1 407 Proxy Authentication Required\r\n" +
-                "Proxy-Authenticate: Basic realm=\"RXZone\"\r\n" +
+                "Proxy-Authenticate: Basic realm=\"RXZone\", charset=\"UTF-8\"\r\n" +
                 "Connection: close\r\nContent-Length: 0\r\n\r\n"
             ).toByteArray(StandardCharsets.ISO_8859_1)
         output.write(response)
@@ -352,6 +369,7 @@ class HotspotHttpProxyServer(
         const val MAX_HEADER_BYTES = 32 * 1024
         const val MAX_ACTIVE_CONNECTIONS = 64
         const val IDLE_TIMEOUT_MS = 5 * 60 * 1000
+        const val MAX_UNAUTHENTICATED_CONNECTIONS = 16
         private const val RELAY_POLL_INTERVAL_MS = 30_000
     }
 }

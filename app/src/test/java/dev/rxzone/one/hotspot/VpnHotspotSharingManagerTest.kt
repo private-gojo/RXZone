@@ -8,6 +8,11 @@ import org.junit.jupiter.api.Test
 class VpnHotspotSharingManagerTest {
 
     @Test
+    fun rejectsColonInHttpUsernameOnly() {
+        assertEquals("HTTP username can't contain ':'.", VpnHotspotSharingManager.saveHttpCredentials("user:name", "password"))
+    }
+
+    @Test
     fun `accepts non-root port boundaries`() {
         assertNull(VpnHotspotSharingManager.validatePorts(1024, 65535))
     }
