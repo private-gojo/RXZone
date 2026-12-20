@@ -394,6 +394,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     override fun ScreenContent() {
         VpnHotspotSharingScreen(
             sharingActive = sharingActive,
+            sharingBackendReady = sharingBackendReady,
             sharingBusy = sharingBusy,
             hotspotIp = hotspotIp,
             systemHotspotEnabled = systemHotspotEnabled,
@@ -591,6 +592,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 @Composable
 private fun VpnHotspotSharingScreen(
     sharingActive: Boolean,
+    sharingBackendReady: Boolean,
     sharingBusy: Boolean,
     hotspotIp: String?,
     systemHotspotEnabled: Boolean,
