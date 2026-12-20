@@ -93,6 +93,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     private val systemHotspotProvider = SystemHotspotProvider()
     private var sharingActive by mutableStateOf(false)
+    private var sharingBackendReady by mutableStateOf(false)
     private var sharingBusy by mutableStateOf(false)
     private var hotspotIp by mutableStateOf<String?>(null)
     private var systemHotspotEnabled by mutableStateOf(false)
@@ -131,6 +132,10 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                     sharingActive = hotspotIp != null &&
                         VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_SYSTEM &&
                         VpnHotspotSharingManager.isEnabled()
+                    sharingBackendReady = intent.getBooleanExtra("backendReady", false)
+                    statusMessage = if (sharingActive && !sharingBackendReady) {
+                        getString(R.string.hotspot_sharing_waiting_for_vpn)
+                    } else ""
                 }
                 AppConfig.MSG_STATE_WIFI_DIRECT_STATUS -> {
                     val snapshot = intent.getSerializableExtra("content") as? HotspotProviderSnapshot
@@ -557,7 +562,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                         sharingBusy = false
                         sharingActive = true
                         hotspotIp = ip
-                        statusMessage = getString(R.string.hotspot_sharing_started)
+                        statusMessage = getString(R.string.hotspot_sharing_waiting_for_vpn)
                     } catch (error: Exception) {
                         sharingBusy = false
                         statusMessage = error.message ?: getString(R.string.hotspot_sharing_start_failed)
@@ -576,6 +581,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         VpnHotspotSharingManager.disable()
         HotspotManagerService.reconfigure(this)
         sharingActive = false
+        sharingBackendReady = false
         sharingBusy = false
         statusMessage = getString(R.string.hotspot_sharing_stopped)
     }
@@ -620,6 +626,11 @@ private fun VpnHotspotSharingScreen(
     }
     val wifiEnabled = hotspotIp != null
     val systemSharingActive = sharingActive && selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM
+    val systemSharingStatus = when {
+        !systemSharingActive -> context.getString(R.string.hotspot_sharing_stopped_status)
+        !sharingBackendReady -> context.getString(R.string.hotspot_sharing_waiting_for_vpn)
+        else -> context.getString(R.string.hotspot_sharing_running_status)
+    }
 
     LaunchedEffect(expanded) {
         onCardExpandedChanged(expanded)
@@ -658,7 +669,7 @@ private fun VpnHotspotSharingScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("System Hotspot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(
-                                context.getString(if (systemSharingActive) R.string.hotspot_sharing_running_status else R.string.hotspot_sharing_stopped_status),
+                                systemSharingStatus,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (systemSharingActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
