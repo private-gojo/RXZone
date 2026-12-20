@@ -13,7 +13,7 @@
     <string name="migration_fail">Data migration failed!</string>
     <string name="pull_down_to_refresh">Please pull down to refresh!</string>
 
-    <string name="title_vpn_hotspot_sharing">Hotspot Proxy Sharing</string>
+    <string name="title_vpn_hotspot_sharing">Hotspot Sharing</string>
     <string name="hotspot_enable_wifi_hotspot">Turn on your Wi-Fi hotspot to detect its IP address.</string>
     <string name="hotspot_invalid_ports">Use different ports from 1024 to 65535.</string>
     <string name="hotspot_sharing_started">Hotspot proxy listeners started.</string>
