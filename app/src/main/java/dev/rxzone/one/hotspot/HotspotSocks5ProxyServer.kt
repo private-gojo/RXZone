@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.Semaphore
 
 /**
  * SOCKS5 TCP CONNECT proxy for hotspot clients.
@@ -26,10 +27,12 @@ class HotspotSocks5ProxyServer(
     private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
     private val handshakeTimeoutMs: Int = DEFAULT_HANDSHAKE_TIMEOUT_MS,
     private val onError: (Throwable) -> Unit = {},
+    maxActiveConnections: Int = MAX_ACTIVE_CONNECTIONS,
 ) : Closeable {
 
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
     private val running = AtomicBoolean(false)
+    private val connectionSlots = Semaphore(maxActiveConnections.coerceAtLeast(1))
 
     @Volatile
     private var listener: ServerSocket? = null
@@ -68,13 +71,34 @@ class HotspotSocks5ProxyServer(
                     client.close()
                     break
                 }
+                if (!connectionSlots.tryAcquire()) {
+                    client.close()
+                    continue
+                }
                 clients.add(client)
-                Thread({ handleClient(client) }, "rx-hotspot-socks-client").apply {
-                    isDaemon = true
-                    start()
+                try {
+                    Thread({
+                        try {
+                            handleClient(client)
+                        } finally {
+                            connectionSlots.release()
+                        }
+                    }, "rx-hotspot-socks-client").apply {
+                        isDaemon = true
+                        start()
+                    }
+                } catch (error: Throwable) {
+                    clients.remove(client)
+                    connectionSlots.release()
+                    runCatching { client.close() }
+                    onError(error)
                 }
             } catch (error: IOException) {
-                if (running.get()) onError(error)
+                if (running.get()) {
+                    running.set(false)
+                    onError(error)
+                    runCatching { server.close() }
+                }
                 break
             } catch (error: Throwable) {
                 onError(error)
@@ -103,8 +127,8 @@ class HotspotSocks5ProxyServer(
                 }
 
                 upstream.use { remote ->
-                    socket.soTimeout = 0
-                    remote.soTimeout = 0
+                    socket.soTimeout = IDLE_TIMEOUT_MS
+                    remote.soTimeout = IDLE_TIMEOUT_MS
                     writeReply(output, REPLY_SUCCEEDED)
                     output.flush()
                     relayBidirectional(socket, remote)
@@ -240,6 +264,8 @@ class HotspotSocks5ProxyServer(
     companion object {
         const val DEFAULT_CONNECT_TIMEOUT_MS = 5_000
         const val DEFAULT_HANDSHAKE_TIMEOUT_MS = 15_000
+        const val MAX_ACTIVE_CONNECTIONS = 64
+        const val IDLE_TIMEOUT_MS = 5 * 60 * 1000
 
         internal const val SOCKS_VERSION = 5
         internal const val METHOD_NO_AUTH = 0
