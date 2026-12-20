@@ -108,6 +108,14 @@ class HotspotHttpProxyServer(
                 break
             } catch (error: Throwable) {
                 onError(error)
+                if (running.get()) {
+                    try {
+                        Thread.sleep(100)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        break
+                    }
+                }
             }
         }
     }
