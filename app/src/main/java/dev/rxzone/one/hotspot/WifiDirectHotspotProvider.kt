@@ -24,6 +24,7 @@ class WifiDirectHotspotProvider(
     private val handler = Handler(Looper.getMainLooper())
     private var addressRetryCount = 0
     private var createGroupAttempts = 0
+    private var ownsGroup = false
 
     fun currentSnapshot(): HotspotProviderSnapshot = current
 
@@ -90,6 +91,7 @@ class WifiDirectHotspotProvider(
         try {
             manager.createGroup(activeChannel, config, object : WifiP2pManager.ActionListener {
                 override fun onSuccess() {
+                    ownsGroup = true
                     createGroupAttempts = 0
                     refreshGroupInfo()
                 }
@@ -98,8 +100,13 @@ class WifiDirectHotspotProvider(
                     if (reason == WifiP2pManager.BUSY && createGroupAttempts < MAX_CREATE_GROUP_ATTEMPTS) {
                         try {
                             manager.requestGroupInfo(activeChannel) { group ->
-                                if (group != null) refreshGroupInfo()
-                                else handler.postDelayed({
+                                if (group != null) {
+                                    publish(HotspotProviderSnapshot(
+                                        HotspotProviderState.FAILED,
+                                        failureReason = WifiP2pManager.BUSY,
+                                        failureMessage = "An existing Wi-Fi Direct group is active. RXZone will not adopt it."
+                                    ))
+                                } else handler.postDelayed({
                                     if (channel === activeChannel &&
                                         current.state == HotspotProviderState.STARTING
                                     ) createGroup(config)
@@ -184,16 +191,26 @@ class WifiDirectHotspotProvider(
             publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
             return
         }
+        if (!ownsGroup) {
+            channel = null
+            runCatching { activeChannel.close() }
+            publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
+            return
+        }
         try {
             manager.removeGroup(activeChannel, object : WifiP2pManager.ActionListener {
                 override fun onSuccess() {
+                    ownsGroup = false
                     channel = null
+                    runCatching { activeChannel.close() }
                     publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
                 }
                 override fun onFailure(reason: Int) {
                     manager.requestGroupInfo(activeChannel) { group ->
                         if (group == null) {
+                            ownsGroup = false
                             channel = null
+                            runCatching { activeChannel.close() }
                             publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
                         } else {
                             publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = reason))
