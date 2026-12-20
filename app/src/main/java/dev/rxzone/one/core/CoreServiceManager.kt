@@ -24,6 +24,7 @@ import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.NotificationManager
 import dev.rxzone.one.handler.SettingsManager
 import dev.rxzone.one.hotspot.HotspotBackendRegistry
+import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.hotspot.XrayHotspotBackend
 import dev.rxzone.one.handler.SpeedtestManager
 import dev.rxzone.one.helper.MessageHelper
@@ -236,12 +237,18 @@ object CoreServiceManager {
     private fun registerXrayHotspotBackend() {
         unregisterXrayHotspotBackend()
         xrayHotspotRegistration = HotspotBackendRegistry.register("xray", XrayHotspotBackend)
+        if (VpnHotspotSharingManager.isEnabled()) {
+            getService()?.let { HotspotManagerService.reconfigure(it) }
+        }
     }
 
     private fun unregisterXrayHotspotBackend() {
         val registration = xrayHotspotRegistration ?: return
         xrayHotspotRegistration = null
         HotspotBackendRegistry.unregister(registration)
+        if (VpnHotspotSharingManager.isEnabled()) {
+            getService()?.let { HotspotManagerService.reconfigure(it) }
+        }
     }
 
     /**
