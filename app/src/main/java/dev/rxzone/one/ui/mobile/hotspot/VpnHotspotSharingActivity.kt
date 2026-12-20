@@ -677,8 +677,8 @@ private fun VpnHotspotSharingScreen(
     val showCoreLanWarning = sharingActive &&
         MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true
 
-    LaunchedEffect(expanded) {
-        onCardExpandedChanged(expanded)
+    LaunchedEffect(expanded, selectedProviderMode) {
+        onCardExpandedChanged(expanded || selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM)
     }
 
     Scaffold(
@@ -701,7 +701,7 @@ private fun VpnHotspotSharingScreen(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(12.dp).animateContentSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
@@ -887,6 +887,33 @@ private fun VpnHotspotSharingScreen(
                 }
             }
 
+            val initialHttpCredentials = remember {
+                runCatching { VpnHotspotSharingManager.httpCredentials() }
+            }
+            val initialSocksCredentials = remember {
+                runCatching { VpnHotspotSharingManager.socksCredentials() }
+            }
+            var httpUsername by rememberSaveable {
+                mutableStateOf(initialHttpCredentials.getOrNull()?.username.orEmpty())
+            }
+            var httpPassword by remember {
+                mutableStateOf(initialHttpCredentials.getOrNull()?.password.orEmpty())
+            }
+            var socksUsername by rememberSaveable {
+                mutableStateOf(initialSocksCredentials.getOrNull()?.username.orEmpty())
+            }
+            var socksPassword by remember {
+                mutableStateOf(initialSocksCredentials.getOrNull()?.password.orEmpty())
+            }
+            var httpPasswordVisible by rememberSaveable { mutableStateOf(false) }
+            var socksPasswordVisible by rememberSaveable { mutableStateOf(false) }
+            var httpCredentialMessage by rememberSaveable {
+                mutableStateOf(initialHttpCredentials.exceptionOrNull()?.message.orEmpty())
+            }
+            var socksCredentialMessage by rememberSaveable {
+                mutableStateOf(initialSocksCredentials.exceptionOrNull()?.message.orEmpty())
+            }
+
             var wifiDirectExpanded by rememberSaveable { mutableStateOf(false) }
             var selectedWifiDirectBand by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectBand()) }
             var wifiDirectSsid by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectSsid()) }
@@ -903,8 +930,8 @@ private fun VpnHotspotSharingScreen(
             }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(14.dp).animateContentSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(12.dp).animateContentSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable { wifiDirectExpanded = !wifiDirectExpanded },
@@ -951,7 +978,7 @@ private fun VpnHotspotSharingScreen(
                         }
                             Button(
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT && !sharingBusy && (
+                                enabled = wifiDirectSupported && selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT && !sharingBusy && (
                                     wifiDirectSnapshot.state == HotspotProviderState.ACTIVE ||
                                     portError == null
                                 ),
@@ -1230,33 +1257,6 @@ private fun VpnHotspotSharingScreen(
                 }
             }
 
-
-            val initialHttpCredentials = remember {
-                runCatching { VpnHotspotSharingManager.httpCredentials() }
-            }
-            val initialSocksCredentials = remember {
-                runCatching { VpnHotspotSharingManager.socksCredentials() }
-            }
-            var httpUsername by rememberSaveable {
-                mutableStateOf(initialHttpCredentials.getOrNull()?.username.orEmpty())
-            }
-            var httpPassword by remember {
-                mutableStateOf(initialHttpCredentials.getOrNull()?.password.orEmpty())
-            }
-            var socksUsername by rememberSaveable {
-                mutableStateOf(initialSocksCredentials.getOrNull()?.username.orEmpty())
-            }
-            var socksPassword by remember {
-                mutableStateOf(initialSocksCredentials.getOrNull()?.password.orEmpty())
-            }
-            var httpPasswordVisible by rememberSaveable { mutableStateOf(false) }
-            var socksPasswordVisible by rememberSaveable { mutableStateOf(false) }
-            var httpCredentialMessage by rememberSaveable {
-                mutableStateOf(initialHttpCredentials.exceptionOrNull()?.message.orEmpty())
-            }
-            var socksCredentialMessage by rememberSaveable {
-                mutableStateOf(initialSocksCredentials.exceptionOrNull()?.message.orEmpty())
-            }
 
             var authExpanded by rememberSaveable { mutableStateOf(false) }
             Card(modifier = Modifier.fillMaxWidth()) {
