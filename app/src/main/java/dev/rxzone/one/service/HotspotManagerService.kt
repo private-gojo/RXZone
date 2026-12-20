@@ -368,7 +368,7 @@ class HotspotManagerService : android.app.Service() {
             if (canRollback) {
                 runCatching {
                     VpnHotspotSharingManager.savePorts(previousHttpPort!!, previousSocksPort!!)
-                    val address = InetAddress.getByName(previousIp)
+                    val address = InetAddress.getByName(previousIp!!)
                     val httpServer = HotspotHttpProxyServer(
                         onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP rollback failed", failure) },
                         clientCredentials = previousHttpCredentials
