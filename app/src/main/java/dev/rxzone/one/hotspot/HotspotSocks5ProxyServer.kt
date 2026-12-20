@@ -28,6 +28,7 @@ class HotspotSocks5ProxyServer(
     private val handshakeTimeoutMs: Int = DEFAULT_HANDSHAKE_TIMEOUT_MS,
     private val onError: (Throwable) -> Unit = {},
     maxActiveConnections: Int = MAX_ACTIVE_CONNECTIONS,
+    private val clientCredentials: HotspotProxyCredentials? = null,
 ) : Closeable {
 
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
@@ -112,7 +113,7 @@ class HotspotSocks5ProxyServer(
                 socket.soTimeout = handshakeTimeoutMs
                 val input = DataInputStream(socket.getInputStream())
                 val output = socket.getOutputStream()
-                if (!negotiateNoAuth(input, output)) return
+                if (!negotiateClient(input, output)) return
 
                 val request = readRequest(input)
                 if (request.command != CMD_CONNECT) {
@@ -144,20 +145,51 @@ class HotspotSocks5ProxyServer(
         }
     }
 
-    private fun negotiateNoAuth(input: InputStream, output: OutputStream): Boolean {
+    private fun negotiateClient(input: InputStream, output: OutputStream): Boolean {
         val version = input.read()
         val methodCount = input.read()
         if (version != SOCKS_VERSION || methodCount !in 1..255) {
-            runCatching { output.write(byteArrayOf(SOCKS_VERSION.toByte(), METHOD_UNACCEPTABLE.toByte())) }
+            output.write(byteArrayOf(SOCKS_VERSION.toByte(), METHOD_UNACCEPTABLE.toByte()))
+            output.flush()
             return false
         }
-        var supportsNoAuth = false
-        repeat(methodCount) {
-            if (input.read() == METHOD_NO_AUTH) supportsNoAuth = true
+        val methods = runCatching { readExact(input, methodCount).map { it.toInt() and 0xff }.toSet() }
+            .getOrElse {
+                output.write(byteArrayOf(SOCKS_VERSION.toByte(), METHOD_UNACCEPTABLE.toByte()))
+                output.flush()
+                return false
+            }
+        val requiredMethod = if (clientCredentials == null) METHOD_NO_AUTH else METHOD_USERNAME_PASSWORD
+        if (requiredMethod !in methods) {
+            output.write(byteArrayOf(SOCKS_VERSION.toByte(), METHOD_UNACCEPTABLE.toByte()))
+            output.flush()
+            return false
         }
-        output.write(byteArrayOf(SOCKS_VERSION.toByte(), (if (supportsNoAuth) METHOD_NO_AUTH else METHOD_UNACCEPTABLE).toByte()))
+        output.write(byteArrayOf(SOCKS_VERSION.toByte(), requiredMethod.toByte()))
         output.flush()
-        return supportsNoAuth
+        return if (requiredMethod == METHOD_USERNAME_PASSWORD) {
+            authenticateUsernamePassword(input, output, clientCredentials!!)
+        } else true
+    }
+
+    private fun authenticateUsernamePassword(
+        input: InputStream,
+        output: OutputStream,
+        credentials: HotspotProxyCredentials,
+    ): Boolean {
+        val valid = runCatching {
+            val version = input.read()
+            val usernameLength = input.read()
+            if (version != AUTH_VERSION || usernameLength !in 1..255) return@runCatching false
+            val username = readExact(input, usernameLength)
+            val passwordLength = input.read()
+            if (passwordLength !in 1..255) return@runCatching false
+            val password = readExact(input, passwordLength)
+            credentials.matches(username, password)
+        }.getOrDefault(false)
+        output.write(byteArrayOf(AUTH_VERSION.toByte(), (if (valid) AUTH_SUCCESS else AUTH_FAILURE).toByte()))
+        output.flush()
+        return valid
     }
 
     internal fun readRequest(input: InputStream): SocksRequest {
@@ -269,6 +301,10 @@ class HotspotSocks5ProxyServer(
 
         internal const val SOCKS_VERSION = 5
         internal const val METHOD_NO_AUTH = 0
+        internal const val METHOD_USERNAME_PASSWORD = 2
+        private const val AUTH_VERSION = 1
+        private const val AUTH_SUCCESS = 0
+        private const val AUTH_FAILURE = 1
         internal const val METHOD_UNACCEPTABLE = 0xff
         internal const val CMD_CONNECT = 1
         internal const val ATYP_IPV4 = 1
