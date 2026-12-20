@@ -755,7 +755,7 @@ private fun VpnHotspotSharingScreen(
                             Text("Proxy sharing", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                             Text(
                                 context.getString(if (systemSharingActive) R.string.hotspot_sharing_running_status else R.string.hotspot_sharing_stopped_status),
-                                color = if (sharingActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (systemSharingActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.labelMedium
                             )
                         }
