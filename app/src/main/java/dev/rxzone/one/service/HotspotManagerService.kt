@@ -295,7 +295,7 @@ class HotspotManagerService : android.app.Service() {
             if (httpServer == null || boundHttpPort != httpPort) {
                 httpServer?.close()
                 httpServer = null
-                val server = HotspotHttpProxyServer { LogUtil.e(AppConfig.TAG, "Hotspot HTTP proxy error", it) }
+                val server = HotspotHttpProxyServer(onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP proxy error", error) })
                 server.start(address, httpPort)
                 httpServer = server
                 boundHttpPort = httpPort
@@ -303,7 +303,7 @@ class HotspotManagerService : android.app.Service() {
             if (socksServer == null || boundSocksPort != socksPort) {
                 socksServer?.close()
                 socksServer = null
-                val server = HotspotSocks5ProxyServer { LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 proxy error", it) }
+                val server = HotspotSocks5ProxyServer(onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 proxy error", error) })
                 server.start(address, socksPort)
                 socksServer = server
                 boundSocksPort = socksPort
