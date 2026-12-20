@@ -67,8 +67,14 @@ object MessageHelper {
      * @param what The message identifier.
      * @param content The message content.
      */
-    fun sendMsg2UI(ctx: Context, what: Int, content: Serializable, requestId: String? = null) {
-        sendMsg(ctx, AppConfig.BROADCAST_ACTION_ACTIVITY, what, content, requestId)
+    fun sendMsg2UI(
+        ctx: Context,
+        what: Int,
+        content: Serializable,
+        requestId: String? = null,
+        backendReady: Boolean? = null,
+    ) {
+        sendMsg(ctx, AppConfig.BROADCAST_ACTION_ACTIVITY, what, content, requestId, backendReady)
     }
 
     /**
@@ -150,10 +156,18 @@ object MessageHelper {
      * @param what The message identifier.
      * @param content The message content.
      */
-    private fun sendMsg(ctx: Context, action: String, what: Int, content: Serializable, requestId: String? = null) {
+    private fun sendMsg(
+        ctx: Context,
+        action: String,
+        what: Int,
+        content: Serializable,
+        requestId: String? = null,
+        backendReady: Boolean? = null,
+    ) {
         try {
             ctx.sendBroadcast(messageIntent(action, what, content).apply {
                 requestId?.let { putExtra(EXTRA_REQUEST_ID, it) }
+                backendReady?.let { putExtra("backendReady", it) }
             })
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to send message with action: $action", e)
