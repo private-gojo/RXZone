@@ -24,11 +24,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -748,7 +752,7 @@ private fun VpnHotspotSharingScreen(
                             }
                         }
                         Surface(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.widthIn(max = 220.dp),
                             shape = MaterialTheme.shapes.medium,
                             color = MaterialTheme.colorScheme.surfaceVariant
                         ) {
@@ -797,30 +801,24 @@ private fun VpnHotspotSharingScreen(
 
                         Text(context.getString(R.string.hotspot_proxy_configuration), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                OutlinedTextField(
-                                    value = httpPort,
-                                    onValueChange = { httpPort = it.filter(Char::isDigit).take(5); saveMessage = "" },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = !sharingBusy,
-                                    singleLine = true,
-                                    label = { Text(context.getString(R.string.hotspot_http_port_label)) },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                                )
-                                Text(context.getString(R.string.hotspot_http_proxy_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                OutlinedTextField(
-                                    value = socksPort,
-                                    onValueChange = { socksPort = it.filter(Char::isDigit).take(5); saveMessage = "" },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = !sharingBusy,
-                                    singleLine = true,
-                                    label = { Text(context.getString(R.string.hotspot_socks5_port_label)) },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                                )
-                                Text(context.getString(R.string.hotspot_socks5_proxy_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                            OutlinedTextField(
+                                value = httpPort,
+                                onValueChange = { httpPort = it.filter(Char::isDigit).take(5); saveMessage = "" },
+                                modifier = Modifier.width(140.dp),
+                                enabled = !sharingBusy,
+                                singleLine = true,
+                                label = { Text(context.getString(R.string.hotspot_http_port_label)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
+                            OutlinedTextField(
+                                value = socksPort,
+                                onValueChange = { socksPort = it.filter(Char::isDigit).take(5); saveMessage = "" },
+                                modifier = Modifier.width(140.dp),
+                                enabled = !sharingBusy,
+                                singleLine = true,
+                                label = { Text(context.getString(R.string.hotspot_socks5_port_label)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                            )
                         }
                         if (portError != null) {
                             Text(portError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -838,7 +836,11 @@ private fun VpnHotspotSharingScreen(
                                     }
                                 }
                             }
-                         ) { Text(context.getString(R.string.hotspot_save)) }
+                         ) {
+                            Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(context.getString(R.string.hotspot_save))
+                        }
                         if (saveMessage.isNotBlank()) {
                             Text(
                                 saveMessage,
@@ -866,7 +868,10 @@ private fun VpnHotspotSharingScreen(
                                     Text(context.getString(R.string.hotspot_guide_step_3), style = MaterialTheme.typography.bodySmall)
                                     Text(context.getString(R.string.hotspot_guide_step_4), style = MaterialTheme.typography.bodySmall)
                                     Text(context.getString(R.string.hotspot_guide_step_5), style = MaterialTheme.typography.bodySmall)
-                                    Text(context.getString(R.string.hotspot_guide_note_limits), style = MaterialTheme.typography.bodySmall)
+                                    Text(context.getString(R.string.hotspot_guide_http_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                    Text(context.getString(R.string.hotspot_guide_http_description), style = MaterialTheme.typography.bodySmall)
+                                    Text(context.getString(R.string.hotspot_guide_socks5_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                    Text(context.getString(R.string.hotspot_guide_socks5_description), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -1106,7 +1111,7 @@ private fun VpnHotspotSharingScreen(
                                 OutlinedTextField(
                                     value = httpPort,
                                     onValueChange = { httpPort = it.filter(Char::isDigit).take(5); wifiDirectSaveMessage = "" },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.width(140.dp),
                                     enabled = !sharingBusy,
                                     singleLine = true,
                                     label = { Text(context.getString(R.string.hotspot_http_port_label)) },
@@ -1115,7 +1120,7 @@ private fun VpnHotspotSharingScreen(
                                 OutlinedTextField(
                                     value = socksPort,
                                     onValueChange = { socksPort = it.filter(Char::isDigit).take(5); wifiDirectSaveMessage = "" },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.width(140.dp),
                                     enabled = !sharingBusy,
                                     singleLine = true,
                                     label = { Text(context.getString(R.string.hotspot_socks5_port_label)) },
@@ -1133,7 +1138,11 @@ private fun VpnHotspotSharingScreen(
                                         wifiDirectSaveMessage = message.orEmpty()
                                     }
                                 }
-                             ) { Text(context.getString(R.string.hotspot_save_proxy_ports)) }
+                             ) {
+                                Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(context.getString(R.string.hotspot_save))
+                            }
                             if (wifiDirectSaveMessage.isNotBlank()) {
                                 Text(wifiDirectSaveMessage, style = MaterialTheme.typography.bodySmall)
                             }
@@ -1186,6 +1195,8 @@ private fun VpnHotspotSharingScreen(
                                     modifier = Modifier.fillMaxWidth().clickable { wifiDirectGuideExpanded = !wifiDirectGuideExpanded },
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Icon(Icons.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
                                     Text(context.getString(R.string.hotspot_guide_title), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                     Icon(
                                         painter = painterResource(R.drawable.ic_expand_more_24dp),
@@ -1200,6 +1211,10 @@ private fun VpnHotspotSharingScreen(
                                         Text(context.getString(R.string.hotspot_guide_in_app_step_3), style = MaterialTheme.typography.bodySmall)
                                         Text(context.getString(R.string.hotspot_guide_in_app_step_4), style = MaterialTheme.typography.bodySmall)
                                         Text(context.getString(R.string.hotspot_guide_in_app_step_5), style = MaterialTheme.typography.bodySmall)
+                                    Text(context.getString(R.string.hotspot_guide_http_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                    Text(context.getString(R.string.hotspot_guide_http_description), style = MaterialTheme.typography.bodySmall)
+                                    Text(context.getString(R.string.hotspot_guide_socks5_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                    Text(context.getString(R.string.hotspot_guide_socks5_description), style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
@@ -1247,6 +1262,7 @@ private fun VpnHotspotSharingScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(context.getString(R.string.hotspot_http_basic), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(context.getString(R.string.hotspot_http_auth_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(
                         value = httpUsername,
                         onValueChange = { httpUsername = it; httpCredentialMessage = "" },
@@ -1299,6 +1315,7 @@ private fun VpnHotspotSharingScreen(
                     }
                     androidx.compose.material3.HorizontalDivider()
                     Text(context.getString(R.string.hotspot_socks5_username_password), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(context.getString(R.string.hotspot_socks5_auth_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(
                         value = socksUsername,
                         onValueChange = { socksUsername = it; socksCredentialMessage = "" },
