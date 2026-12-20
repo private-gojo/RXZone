@@ -301,8 +301,9 @@ class HotspotManagerService : android.app.Service() {
             this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
             snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -6, failureMessage = message)
         )
+        // Keep the provider until group removal is confirmed; FAILED callbacks retain
+        // ownership state so a later stop/restart can recover safely.
         wifiDirectProvider?.stop()
-        wifiDirectProvider = null
     }
 
     private fun applyHotspotAddress(ip: String?) {
