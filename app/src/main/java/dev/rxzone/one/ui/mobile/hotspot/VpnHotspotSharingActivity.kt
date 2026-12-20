@@ -1155,7 +1155,7 @@ private fun VpnHotspotSharingScreen(
                             val qrPassword = wifiDirectSnapshot.passphrase ?: wifiDirectPassphrase
                             val qrPayload = "WIFI:T:WPA;S:${qrSsid.wifiQrEscape()};P:${qrPassword.wifiQrEscape()};;"
                             val qrBitmap = remember(qrPayload) { createWifiQrBitmap(qrPayload) }
-                            if (wifiDirectSnapshot.state == HotspotProviderState.ACTIVE && qrBitmap != null)
+                            if (wifiDirectSnapshot.state == HotspotProviderState.ACTIVE && qrBitmap != null) {
                                 Image(
                                     bitmap = qrBitmap.asImageBitmap(),
                                     contentDescription = context.getString(R.string.hotspot_wifi_connection_qr_code),
