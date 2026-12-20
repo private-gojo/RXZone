@@ -13,7 +13,7 @@
     <string name="migration_fail">Data migration failed!</string>
     <string name="pull_down_to_refresh">Please pull down to refresh!</string>
 
-    <string name="title_vpn_hotspot_sharing">VPN Hotspot Sharing</string>
+    <string name="title_vpn_hotspot_sharing">Hotspot Proxy Sharing</string>
     <string name="hotspot_vpn_connected">RXZone VPN connected</string>
     <string name="hotspot_vpn_required">Connect RXZone VPN first.</string>
     <string name="hotspot_enable_wifi_hotspot">Turn on your Wi-Fi hotspot to detect its IP address.</string>
@@ -26,8 +26,8 @@
     <string name="hotspot_sharing_started">VPN hotspot sharing started.</string>
     <string name="hotspot_ports_saved">Proxy ports saved.</string>
     <string name="hotspot_ports_save_failed">Could not apply the new ports. Previous settings were restored.</string>
-    <string name="hotspot_sharing_start_failed">Could not start sharing. Check the VPN connection and ports.</string>
-    <string name="hotspot_sharing_stopped">VPN hotspot sharing stopped.</string>
+    <string name="hotspot_sharing_start_failed">Could not start proxy sharing. Check hotspot availability, permissions, and proxy ports.</string>
+    <string name="hotspot_sharing_stopped">Hotspot proxy sharing stopped.</string>
     <string name="hotspot_sharing_stop_reload_failed">Sharing stopped, but the core did not confirm its reload.</string>
     <string name="hotspot_start_sharing">Start Sharing</string>
     <string name="hotspot_stop_sharing">Stop Sharing</string>
@@ -41,7 +41,7 @@
     <string name="hotspot_guide_title">Guide</string>
     <string name="hotspot_guide_step_1">1. Enable your phone’s Wi-Fi hotspot.</string>
     <string name="hotspot_guide_step_2">2. Wait until the hotspot is detected.</string>
-    <string name="hotspot_guide_step_3">3. Start Hotshare.</string>
+    <string name="hotspot_guide_step_3">3. Start proxy sharing in RXZone.</string>
     <string name="hotspot_guide_step_4">4. Connect another device to your Wi-Fi hotspot.</string>
     <string name="hotspot_guide_step_5">5. Set the device proxy using the displayed IP address and port.</string>
 
@@ -52,6 +52,7 @@
     <string name="notification_channel_hotspot_sharing">Hotspot Sharing</string>
     <string name="notification_hotspot_sharing">RXZone Hotspot Sharing</string>
     <string name="notification_hotspot_sharing_active">HTTP and SOCKS5 proxy listeners are active.</string>
+    <string name="notification_hotspot_sharing_waiting">Waiting for a hotspot connection.</string>
     <string name="notification_action_stop_v2ray">Stop</string>
     <string name="toast_permission_denied">Permission denied</string>
     <string name="toast_permission_denied_notification">Notification permission denied</string>
