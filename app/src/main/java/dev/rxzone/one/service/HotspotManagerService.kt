@@ -193,7 +193,14 @@ class HotspotManagerService : android.app.Service() {
 
     private fun startWifiDirect() {
         val current = wifiDirectProvider
-        if (current != null && current.state != HotspotProviderState.STOPPED) return
+        if (current != null && current.state != HotspotProviderState.STOPPED) {
+            if (current.state == HotspotProviderState.FAILED && !current.hasActiveChannel()) {
+                // The channel was lost; a new provider can safely resume the persisted owned group.
+                wifiDirectProvider = null
+            } else {
+                return
+            }
+        }
         val provider = WifiDirectHotspotProvider(this) { snapshot ->
             if (snapshot.state != HotspotProviderState.ACTIVE) {
                 MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, snapshot)
