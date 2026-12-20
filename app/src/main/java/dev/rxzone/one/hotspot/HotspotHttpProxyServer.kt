@@ -13,6 +13,7 @@ import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.Semaphore
 
 /**
@@ -26,6 +27,7 @@ class HotspotHttpProxyServer(
     private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
     private val headerTimeoutMs: Int = DEFAULT_HEADER_TIMEOUT_MS,
     private val onError: (Throwable) -> Unit = {},
+    private val onFatal: () -> Unit = {},
     maxActiveConnections: Int = MAX_ACTIVE_CONNECTIONS,
     private val clientCredentials: HotspotProxyCredentials? = null,
     private val base64Decoder: (String) -> ByteArray = {
@@ -37,6 +39,7 @@ class HotspotHttpProxyServer(
     private val running = AtomicBoolean(false)
     private val connectionSlots = Semaphore(maxActiveConnections.coerceAtLeast(1))
     private val authenticationSlots = Semaphore(MAX_UNAUTHENTICATED_CONNECTIONS)
+    private val remoteIpConnections = ConcurrentHashMap<String, AtomicInteger>()
 
     @Volatile
     private var listener: ServerSocket? = null
@@ -72,6 +75,24 @@ class HotspotHttpProxyServer(
         acceptThread = null
     }
 
+    private fun tryAcquireRemoteIp(remoteIp: String): Boolean = synchronized(remoteIpConnections) {
+        val count = remoteIpConnections[remoteIp] ?: AtomicInteger().also {
+            remoteIpConnections[remoteIp] = it
+        }
+        if (count.get() >= MAX_CONNECTIONS_PER_REMOTE_IP) false
+        else {
+            count.incrementAndGet()
+            true
+        }
+    }
+
+    private fun releaseRemoteIp(remoteIp: String) {
+        synchronized(remoteIpConnections) {
+            val count = remoteIpConnections[remoteIp] ?: return
+            if (count.decrementAndGet() <= 0) remoteIpConnections.remove(remoteIp, count)
+        }
+    }
+
     private fun acceptClients(server: ServerSocket) {
         while (running.get()) {
             try {
@@ -84,12 +105,19 @@ class HotspotHttpProxyServer(
                     client.close()
                     continue
                 }
+                val remoteIp = client.inetAddress?.hostAddress.orEmpty()
+                if (!tryAcquireRemoteIp(remoteIp)) {
+                    connectionSlots.release()
+                    client.close()
+                    continue
+                }
                 clients.add(client)
                 try {
                     Thread({
                         try {
                             handleClient(client)
                         } finally {
+                            releaseRemoteIp(remoteIp)
                             connectionSlots.release()
                         }
                     }, "rx-hotspot-http-client").apply {
@@ -98,6 +126,7 @@ class HotspotHttpProxyServer(
                     }
                 } catch (error: Throwable) {
                     clients.remove(client)
+                    releaseRemoteIp(remoteIp)
                     connectionSlots.release()
                     runCatching { client.close() }
                     onError(error)
@@ -107,6 +136,7 @@ class HotspotHttpProxyServer(
                     running.set(false)
                     onError(error)
                     runCatching { server.close() }
+                    onFatal()
                 }
                 break
             } catch (error: Throwable) {
@@ -367,10 +397,11 @@ class HotspotHttpProxyServer(
         const val DEFAULT_CONNECT_TIMEOUT_MS = 5_000
         const val DEFAULT_HEADER_TIMEOUT_MS = 15_000
         const val MAX_HEADER_BYTES = 32 * 1024
-        const val MAX_ACTIVE_CONNECTIONS = 64
+        const val MAX_ACTIVE_CONNECTIONS = 128
         const val IDLE_TIMEOUT_MS = 5 * 60 * 1000
         const val MAX_UNAUTHENTICATED_CONNECTIONS = 16
         private const val RELAY_POLL_INTERVAL_MS = 30_000
+        private const val MAX_CONNECTIONS_PER_REMOTE_IP = 48
     }
 }
 

@@ -75,6 +75,10 @@ class HotspotManagerService : android.app.Service() {
     private val systemHotspotRetry = Runnable { refreshSystemHotspotAddress() }
     private val maxSystemHotspotRetries = 20
     private val systemHotspotRetryDelayMs = 500L
+    private val listenerRecoveryDelaysMs = longArrayOf(1_000L, 2_000L, 4_000L)
+    private var listenerRecoveryAttempts = 0
+    private var listenerRecoveryPending = false
+    private val listenerRecoveryRunnable = Runnable { attemptListenerRecovery() }
 
     private val hotspotReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -348,7 +352,11 @@ class HotspotManagerService : android.app.Service() {
             if (httpServer == null || boundHttpPort != httpPort || boundHttpCredentials != httpCredentials) {
                 httpServer?.close()
                 httpServer = null
-                val server = HotspotHttpProxyServer(onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP proxy error", error) }, clientCredentials = httpCredentials)
+                val server = HotspotHttpProxyServer(
+                    onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP proxy error", error) },
+                    onFatal = { handler.post { handleListenerFatal() } },
+                    clientCredentials = httpCredentials
+                )
                 server.start(address, httpPort)
                 httpServer = server
                 boundHttpPort = httpPort
@@ -357,7 +365,11 @@ class HotspotManagerService : android.app.Service() {
             if (socksServer == null || boundSocksPort != socksPort || boundSocksCredentials != socksCredentials) {
                 socksServer?.close()
                 socksServer = null
-                val server = HotspotSocks5ProxyServer(onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 proxy error", error) }, clientCredentials = socksCredentials)
+                val server = HotspotSocks5ProxyServer(
+                    onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 proxy error", error) },
+                    onFatal = { handler.post { handleListenerFatal() } },
+                    clientCredentials = socksCredentials
+                )
                 server.start(address, socksPort)
                 socksServer = server
                 boundSocksPort = socksPort
@@ -424,7 +436,91 @@ class HotspotManagerService : android.app.Service() {
         }
     }
 
+    private fun handleListenerFatal() {
+        if (
+            destroyed.get() || !VpnHotspotSharingManager.isEnabled() ||
+            listenerRecoveryPending
+        ) return
+
+        listenerRecoveryPending = true
+        listenerRecoveryAttempts = 0
+        closeListeners()
+        when (VpnHotspotSharingManager.providerMode()) {
+            VpnHotspotSharingManager.MODE_SYSTEM -> scheduleSystemHotspotRefresh(resetRetries = true)
+            VpnHotspotSharingManager.MODE_WIFI_DIRECT -> wifiDirectProvider?.refreshGroupInfo()
+        }
+        scheduleListenerRecoveryAttempt()
+    }
+
+    private fun scheduleListenerRecoveryAttempt() {
+        if (listenerRecoveryAttempts >= listenerRecoveryDelaysMs.size) {
+            finishListenerRecoveryFailure()
+            return
+        }
+        val delay = listenerRecoveryDelaysMs[listenerRecoveryAttempts++]
+        handler.removeCallbacks(listenerRecoveryRunnable)
+        handler.postDelayed(listenerRecoveryRunnable, delay)
+    }
+
+    private fun attemptListenerRecovery() {
+        if (destroyed.get() || !VpnHotspotSharingManager.isEnabled()) {
+            listenerRecoveryPending = false
+            listenerRecoveryAttempts = 0
+            return
+        }
+
+        val ip = when (VpnHotspotSharingManager.providerMode()) {
+            VpnHotspotSharingManager.MODE_SYSTEM -> SystemHotspotProvider().ipv4Address
+            VpnHotspotSharingManager.MODE_WIFI_DIRECT -> wifiDirectProvider?.currentSnapshot()?.ipv4Address
+            else -> null
+        }
+        val rebound = !ip.isNullOrBlank() &&
+            applyHotspotAddress(ip) &&
+            boundIp == ip && httpServer != null && socksServer != null
+        lastBindError = null
+        if (rebound) {
+            listenerRecoveryPending = false
+            listenerRecoveryAttempts = 0
+            if (VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
+                wifiDirectProvider?.currentSnapshot()?.let { snapshot ->
+                    MessageHelper.sendMsg2UI(
+                        this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
+                        snapshot.copy(
+                            state = HotspotProviderState.ACTIVE,
+                            backendReady = HotspotBackendRegistry.getUpstream() != null
+                        )
+                    )
+                }
+            }
+            return
+        }
+        closeListeners()
+        scheduleListenerRecoveryAttempt()
+    }
+
+    private fun finishListenerRecoveryFailure() {
+        listenerRecoveryPending = false
+        listenerRecoveryAttempts = 0
+        cancelSystemHotspotRetry()
+        closeListeners()
+        VpnHotspotSharingManager.updateHotspotIp(null)
+        MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
+        if (VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
+            val snapshot = wifiDirectProvider?.currentSnapshot()
+                ?: HotspotProviderSnapshot(HotspotProviderState.ACTIVE)
+            MessageHelper.sendMsg2UI(
+                this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
+                snapshot.copy(
+                    state = HotspotProviderState.FAILED,
+                    failureReason = -6,
+                    failureMessage = "Proxy listener stopped unexpectedly."
+                )
+            )
+        }
+    }
+
     private fun closeListeners() {
+        handler.removeCallbacks(listenerRecoveryRunnable)
         runCatching { httpServer?.close() }
         runCatching { socksServer?.close() }
         httpServer = null
