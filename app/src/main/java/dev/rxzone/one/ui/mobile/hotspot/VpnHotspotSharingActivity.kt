@@ -136,15 +136,20 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                     val snapshot = intent.getSerializableExtra("content") as? HotspotProviderSnapshot
                     if (snapshot != null) {
                         wifiDirectSnapshot = snapshot
-                        sharingActive = snapshot.state == HotspotProviderState.ACTIVE && snapshot.ipv4Address != null
-                        sharingBusy = snapshot.state == HotspotProviderState.STARTING
+                        val isWifiDirectMode =
+                            VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_WIFI_DIRECT
+                        if (isWifiDirectMode) {
+                            sharingActive = snapshot.state == HotspotProviderState.ACTIVE &&
+                                snapshot.ipv4Address != null
+                            sharingBusy = snapshot.state == HotspotProviderState.STARTING
+                        }
                         if (snapshot.state == HotspotProviderState.STOPPED && pendingProviderMode != null) {
                             selectedProviderMode = pendingProviderMode!!
                             VpnHotspotSharingManager.saveProviderMode(pendingProviderMode!!)
                             if (pendingProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) hotspotIp = null
                             pendingProviderMode = null
                         }
-                        if (snapshot.state == HotspotProviderState.FAILED) {
+                        if (snapshot.state == HotspotProviderState.FAILED && isWifiDirectMode) {
                             pendingProviderMode = null
                             sharingActive = false
                             sharingBusy = false
