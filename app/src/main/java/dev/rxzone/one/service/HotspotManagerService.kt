@@ -58,6 +58,8 @@ class HotspotManagerService : android.app.Service() {
     private var boundIp: String? = null
     private var boundHttpPort: Int? = null
     private var boundSocksPort: Int? = null
+    private var boundHttpCredentials: dev.rxzone.one.hotspot.HotspotProxyCredentials? = null
+    private var boundSocksCredentials: dev.rxzone.one.hotspot.HotspotProxyCredentials? = null
     private var wifiDirectProvider: WifiDirectHotspotProvider? = null
     private var systemHotspotRetryCount = 0
     private val destroyed = AtomicBoolean(false)
@@ -287,26 +289,30 @@ class HotspotManagerService : android.app.Service() {
         }
 
         try {
+            val httpCredentials = VpnHotspotSharingManager.httpCredentials()
+            val socksCredentials = VpnHotspotSharingManager.socksCredentials()
             val address = InetAddress.getByName(ip)
             if (boundIp != ip) {
                 closeListeners()
                 boundIp = ip
             }
-            if (httpServer == null || boundHttpPort != httpPort) {
+            if (httpServer == null || boundHttpPort != httpPort || boundHttpCredentials != httpCredentials) {
                 httpServer?.close()
                 httpServer = null
-                val server = HotspotHttpProxyServer(onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP proxy error", error) })
+                val server = HotspotHttpProxyServer(onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP proxy error", error) }, clientCredentials = httpCredentials)
                 server.start(address, httpPort)
                 httpServer = server
                 boundHttpPort = httpPort
+                boundHttpCredentials = httpCredentials
             }
-            if (socksServer == null || boundSocksPort != socksPort) {
+            if (socksServer == null || boundSocksPort != socksPort || boundSocksCredentials != socksCredentials) {
                 socksServer?.close()
                 socksServer = null
-                val server = HotspotSocks5ProxyServer(onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 proxy error", error) })
+                val server = HotspotSocks5ProxyServer(onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 proxy error", error) }, clientCredentials = socksCredentials)
                 server.start(address, socksPort)
                 socksServer = server
                 boundSocksPort = socksPort
+                boundSocksCredentials = socksCredentials
             }
             VpnHotspotSharingManager.updateHotspotIp(ip)
             MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, ip)
@@ -337,6 +343,8 @@ class HotspotManagerService : android.app.Service() {
         boundIp = null
         boundHttpPort = null
         boundSocksPort = null
+        boundHttpCredentials = null
+        boundSocksCredentials = null
         if (!destroyed.get()) updateHotspotNotification(active = false)
     }
 
