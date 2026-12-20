@@ -149,9 +149,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                             sharingActive = snapshot.state == HotspotProviderState.ACTIVE &&
                                 snapshot.ipv4Address != null
                             sharingBusy = snapshot.state == HotspotProviderState.STARTING
-                            statusMessage = if (
-                                snapshot.state == HotspotProviderState.ACTIVE && !snapshot.backendReady
-                            ) getString(R.string.hotspot_sharing_waiting_for_vpn) else ""
+                            statusMessage = ""
                         }
                         if (snapshot.state == HotspotProviderState.STOPPED && pendingProviderMode != null) {
                             selectedProviderMode = pendingProviderMode!!
