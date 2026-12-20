@@ -858,7 +858,10 @@ private fun VpnHotspotSharingScreen(
                                     Text("2.4 GHz")
                                 }
                                 Row(
-                                    modifier = Modifier.weight(1f).clickable(enabled = !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE) {
+                                    modifier = Modifier.weight(1f).clickable(
+                                        enabled = runtimeCapabilities.band5GhzSupported &&
+                                            !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE
+                                    ) {
                                         selectedWifiDirectBand = VpnHotspotSharingManager.WIFI_DIRECT_BAND_5GHZ
                                         VpnHotspotSharingManager.saveWifiDirectBand(selectedWifiDirectBand)
                                     },
@@ -866,13 +869,18 @@ private fun VpnHotspotSharingScreen(
                                 ) {
                                     RadioButton(
                                         selected = selectedWifiDirectBand == VpnHotspotSharingManager.WIFI_DIRECT_BAND_5GHZ,
-                                        enabled = !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE,
+                                        enabled = runtimeCapabilities.band5GhzSupported &&
+                                            !sharingBusy && wifiDirectSnapshot.state != HotspotProviderState.ACTIVE,
                                         onClick = {
                                             selectedWifiDirectBand = VpnHotspotSharingManager.WIFI_DIRECT_BAND_5GHZ
                                             VpnHotspotSharingManager.saveWifiDirectBand(selectedWifiDirectBand)
                                         }
                                     )
-                                    Text("5 GHz")
+                                    Text(
+                                        if (runtimeCapabilities.band5GhzSupported) "5 GHz" else "5 GHz (unsupported)",
+                                        color = if (runtimeCapabilities.band5GhzSupported) MaterialTheme.colorScheme.onSurface
+                                            else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                             OutlinedTextField(
