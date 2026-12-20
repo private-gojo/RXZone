@@ -69,6 +69,7 @@ class HotspotManagerService : android.app.Service() {
     private var boundHttpCredentials: dev.rxzone.one.hotspot.HotspotProxyCredentials? = null
     private var boundSocksCredentials: dev.rxzone.one.hotspot.HotspotProxyCredentials? = null
     private var wifiDirectProvider: WifiDirectHotspotProvider? = null
+    private var lastBindError: String? = null
     private var systemHotspotRetryCount = 0
     private val destroyed = AtomicBoolean(false)
     private val systemHotspotRetry = Runnable { refreshSystemHotspotAddress() }
@@ -162,13 +163,16 @@ class HotspotManagerService : android.app.Service() {
     private fun publishWifiDirectStatus() {
         val snapshot = wifiDirectProvider?.currentSnapshot()
             ?: HotspotProviderSnapshot(HotspotProviderState.STOPPED)
-        val ready = snapshot.state == HotspotProviderState.ACTIVE &&
+        val listenersBound = snapshot.state == HotspotProviderState.ACTIVE &&
             snapshot.ipv4Address != null &&
             boundIp == snapshot.ipv4Address &&
-            httpServer != null && socksServer != null &&
-            HotspotBackendRegistry.getUpstream() != null
-        val published = if (snapshot.state == HotspotProviderState.ACTIVE && !ready) {
-            snapshot.copy(state = HotspotProviderState.STARTING)
+            httpServer != null && socksServer != null
+        val backendReady = listenersBound && HotspotBackendRegistry.getUpstream() != null
+        val published = if (snapshot.state == HotspotProviderState.ACTIVE) {
+            snapshot.copy(
+                state = if (listenersBound) HotspotProviderState.ACTIVE else HotspotProviderState.STARTING,
+                backendReady = backendReady
+            )
         } else snapshot
         MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS, published)
     }
@@ -248,6 +252,7 @@ class HotspotManagerService : android.app.Service() {
                                 socksPort,
                                 alreadyBoundPorts
                             )
+                            lastBindError = null
                             val listenersApplied = applyHotspotAddress(snapshot.ipv4Address)
                             if (listenersApplied && boundIp == snapshot.ipv4Address && httpServer != null && socksServer != null) {
                                 val backendReady = HotspotBackendRegistry.getUpstream() != null
@@ -255,11 +260,12 @@ class HotspotManagerService : android.app.Service() {
                                 MessageHelper.sendMsg2UI(
                                     this,
                                     AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
-                                    if (backendReady) snapshot
-                                    else snapshot.copy(state = HotspotProviderState.STARTING)
+                                    snapshot.copy(state = HotspotProviderState.ACTIVE, backendReady = backendReady)
                                 )
-                            } else if (listenersApplied) {
-                                failWifiDirect(snapshot, "Both hotspot proxy listeners could not be bound.")
+                            } else {
+                                val bindError = lastBindError ?: "Could not open the hotspot proxy ports."
+                                lastBindError = null
+                                failWifiDirect(snapshot, bindError)
                             }
                         }.onFailure { failWifiDirect(snapshot, it.message ?: "Could not bind hotspot proxy ports.") }
                     }
@@ -375,6 +381,7 @@ class HotspotManagerService : android.app.Service() {
             return true
         } catch (error: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to bind hotspot proxy listener", error)
+            lastBindError = error.message ?: error.javaClass.simpleName
             closeListeners()
             val canRollback = previousHttpPort != null && previousSocksPort != null
             if (canRollback) {
@@ -417,16 +424,7 @@ class HotspotManagerService : android.app.Service() {
             if (!rollbackSucceeded) {
                 VpnHotspotSharingManager.updateHotspotIp(null)
                 MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, "")
-                if (VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
-                    MessageHelper.sendMsg2UI(
-                        this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
-                        HotspotProviderSnapshot(
-                            HotspotProviderState.FAILED,
-                            failureReason = -6,
-                            failureMessage = error.message ?: error.javaClass.simpleName
-                        )
-                    )
-                }
+
             }
             return rollbackSucceeded
         }

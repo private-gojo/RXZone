@@ -23,7 +23,8 @@ data class HotspotProviderSnapshot(
     val clientCount: Int = 0,
     val frequencyMhz: Int? = null,
     val failureReason: Int? = null,
-    val failureMessage: String? = null
+    val failureMessage: String? = null,
+    val backendReady: Boolean = true
 ) : java.io.Serializable
 
 fun interface HotspotProviderListener {

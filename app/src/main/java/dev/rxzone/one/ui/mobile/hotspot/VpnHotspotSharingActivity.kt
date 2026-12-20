@@ -147,6 +147,9 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                             sharingActive = snapshot.state == HotspotProviderState.ACTIVE &&
                                 snapshot.ipv4Address != null
                             sharingBusy = snapshot.state == HotspotProviderState.STARTING
+                            statusMessage = if (
+                                snapshot.state == HotspotProviderState.ACTIVE && !snapshot.backendReady
+                            ) getString(R.string.hotspot_sharing_waiting_for_vpn) else ""
                         }
                         if (snapshot.state == HotspotProviderState.STOPPED && pendingProviderMode != null) {
                             selectedProviderMode = pendingProviderMode!!
@@ -1195,6 +1198,17 @@ private fun VpnHotspotSharingScreen(
                                         wifiDirectSnapshot.state == HotspotProviderState.ACTIVE -> context.getString(R.string.hotspot_stop_sharing)
                                         else -> context.getString(R.string.hotspot_start_sharing)
                                     }
+                                )
+                            }
+                            if (
+                                selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT &&
+                                wifiDirectSnapshot.state == HotspotProviderState.ACTIVE &&
+                                !wifiDirectSnapshot.backendReady
+                            ) {
+                                Text(
+                                    context.getString(R.string.hotspot_sharing_waiting_for_vpn),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall
                                 )
                             }
                             if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT && statusMessage.isNotBlank()) {
