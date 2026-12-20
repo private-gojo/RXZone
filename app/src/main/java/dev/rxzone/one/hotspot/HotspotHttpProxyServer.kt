@@ -176,6 +176,10 @@ class HotspotHttpProxyServer(
                     authenticationSlots.release()
                     authenticationPermitHeld = false
                 }
+                if (!HotspotDestinationPolicy.isAllowed(request.host)) {
+                    writeError(output, 403, "Forbidden", "Destination not allowed.")
+                    return
+                }
                 val upstream = connectThroughBackend(request.host, request.port)
                 if (upstream == null) {
                     writeError(output, 503, "Service Unavailable", "Tunnel core SOCKS5 upstream is unavailable.")

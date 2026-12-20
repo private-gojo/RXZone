@@ -170,6 +170,10 @@ class HotspotSocks5ProxyServer(
                     return
                 }
 
+                if (!HotspotDestinationPolicy.isAllowed(request.host)) {
+                    writeReply(output, 2)
+                    return
+                }
                 val upstream = connectThroughBackend(request.host, request.port)
                 if (upstream == null) {
                     writeReply(output, REPLY_GENERAL_FAILURE)
