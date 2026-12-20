@@ -771,14 +771,7 @@ private fun VpnHotspotSharingScreen(
                                 }
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Text(context.getString(R.string.hotspot_proxy_sharing), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                systemSharingStatus,
-                                color = if (systemSharingActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                        }
+
                         Button(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM && !sharingBusy && (systemSharingActive || wifiEnabled && portError == null),
@@ -962,7 +955,7 @@ private fun VpnHotspotSharingScreen(
                             painter = painterResource(R.drawable.ic_expand_more_24dp),
                             contentDescription = context.getString(if (wifiDirectExpanded) R.string.hotspot_hide_in_app_settings else R.string.hotspot_show_in_app_settings),
                             tint = if (wifiDirectExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(32.dp).rotate(if (wifiDirectExpanded) 180f else 0f)
+                            modifier = Modifier.size(24.dp).rotate(if (wifiDirectExpanded) 180f else 0f)
                         )
                     }
                     if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
@@ -1216,42 +1209,11 @@ private fun VpnHotspotSharingScreen(
                                     }
                                 }
                             }
-                            if (showCoreLanWarning && selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
-                                Text(
-                                    context.getString(R.string.hotspot_core_lan_warning),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            if (
-                                selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT &&
-                                wifiDirectSnapshot.state == HotspotProviderState.ACTIVE &&
-                                !wifiDirectSnapshot.backendReady
-                            ) {
-                                Text(
-                                    context.getString(R.string.hotspot_sharing_waiting_for_vpn),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT && statusMessage.isNotBlank()) {
-                                Text(statusMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                            }
-                            if (wifiDirectSnapshot.failureReason != null && wifiDirectSnapshot.failureReason != 2 &&
-                                statusMessage.isBlank()
-                            ) {
-                                Text(
-                                    wifiDirectFailureMessage(context, wifiDirectSnapshot.failureReason),
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            if (wifiDirectSnapshot.failureReason == -10) {
-                                Button(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = onOpenWifiSettingsPanel
-                                 ) { Text(context.getString(R.string.hotspot_open_wifi_settings)) }
-                            }
+
+
+
+
+
                         }
                     }
                 }
