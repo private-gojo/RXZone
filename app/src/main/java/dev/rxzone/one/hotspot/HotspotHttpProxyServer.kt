@@ -12,7 +12,6 @@ import java.net.Socket
 import java.net.URI
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.Semaphore
 
@@ -139,8 +138,6 @@ class HotspotHttpProxyServer(
                 }
 
                 upstream.use { remote ->
-                    socket.soTimeout = IDLE_TIMEOUT_MS
-                    remote.soTimeout = IDLE_TIMEOUT_MS
                     if (request.isConnect) {
                         output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: RXZone\r\n\r\n".toByteArray(StandardCharsets.ISO_8859_1))
                         output.flush()
@@ -233,30 +230,7 @@ class HotspotHttpProxyServer(
     }
 
     private fun relayBidirectional(client: Socket, upstream: Socket) {
-        val completed = CountDownLatch(2)
-        fun pump(input: InputStream, output: OutputStream, shutdown: () -> Unit) {
-            try {
-                val buffer = ByteArray(16 * 1024)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    output.write(buffer, 0, count)
-                    output.flush()
-                }
-            } catch (_: IOException) {
-            } finally {
-                runCatching(shutdown)
-                completed.countDown()
-            }
-        }
-
-        Thread({
-            pump(client.getInputStream(), upstream.getOutputStream()) { upstream.shutdownOutput() }
-        }, "rx-hotspot-http-up").apply { isDaemon = true; start() }
-        Thread({
-            pump(upstream.getInputStream(), client.getOutputStream()) { client.shutdownOutput() }
-        }, "rx-hotspot-http-down").apply { isDaemon = true; start() }
-        completed.await()
+        HotspotRelay.relayBidirectional(client, upstream, IDLE_TIMEOUT_MS, RELAY_POLL_INTERVAL_MS, "rx-hotspot-http")
     }
 
     internal data class ParsedRequest(
@@ -378,6 +352,7 @@ class HotspotHttpProxyServer(
         const val MAX_HEADER_BYTES = 32 * 1024
         const val MAX_ACTIVE_CONNECTIONS = 64
         const val IDLE_TIMEOUT_MS = 5 * 60 * 1000
+        private const val RELAY_POLL_INTERVAL_MS = 30_000
     }
 }
 

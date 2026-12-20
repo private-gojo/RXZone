@@ -11,7 +11,6 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.charset.StandardCharsets
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.Semaphore
@@ -136,8 +135,6 @@ class HotspotSocks5ProxyServer(
                 }
 
                 upstream.use { remote ->
-                    socket.soTimeout = IDLE_TIMEOUT_MS
-                    remote.soTimeout = IDLE_TIMEOUT_MS
                     writeReply(output, REPLY_SUCCEEDED)
                     output.flush()
                     relayBidirectional(socket, remote)
@@ -254,28 +251,7 @@ class HotspotSocks5ProxyServer(
     }
 
     private fun relayBidirectional(client: Socket, upstream: Socket) {
-        val completed = CountDownLatch(2)
-        fun pump(input: InputStream, output: OutputStream, shutdown: () -> Unit) {
-            try {
-                val buffer = ByteArray(16 * 1024)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    output.write(buffer, 0, count)
-                    output.flush()
-                }
-            } catch (_: IOException) {
-            } finally {
-                runCatching(shutdown)
-                completed.countDown()
-            }
-        }
-
-        Thread({ pump(client.getInputStream(), upstream.getOutputStream()) { upstream.shutdownOutput() } },
-            "rx-hotspot-socks-up").apply { isDaemon = true; start() }
-        Thread({ pump(upstream.getInputStream(), client.getOutputStream()) { client.shutdownOutput() } },
-            "rx-hotspot-socks-down").apply { isDaemon = true; start() }
-        completed.await()
+        HotspotRelay.relayBidirectional(client, upstream, IDLE_TIMEOUT_MS, RELAY_POLL_INTERVAL_MS, "rx-hotspot-socks")
     }
 
     internal data class SocksRequest(
@@ -333,6 +309,7 @@ class HotspotSocks5ProxyServer(
         const val DEFAULT_HANDSHAKE_TIMEOUT_MS = 15_000
         const val MAX_ACTIVE_CONNECTIONS = 64
         const val IDLE_TIMEOUT_MS = 5 * 60 * 1000
+        private const val RELAY_POLL_INTERVAL_MS = 30_000
 
         internal const val SOCKS_VERSION = 5
         internal const val METHOD_NO_AUTH = 0
