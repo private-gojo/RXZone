@@ -493,7 +493,10 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     }
 
     private fun selectProviderMode(mode: String) {
-        if (mode == selectedProviderMode || sharingBusy) return
+        if (mode == selectedProviderMode || sharingBusy || sharingActive ||
+            wifiDirectSnapshot.state == HotspotProviderState.STARTING ||
+            wifiDirectSnapshot.state == HotspotProviderState.ACTIVE
+        ) return
         val currentProviderActive = sharingActive || (
             selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT &&
                 wifiDirectSnapshot.state != HotspotProviderState.STOPPED
@@ -672,6 +675,9 @@ private fun VpnHotspotSharingScreen(
         else -> VpnHotspotSharingManager.validatePorts(httpValue, socksValue)
     }
     val wifiEnabled = hotspotIp != null
+    val providerSelectionLocked = sharingBusy || sharingActive ||
+        wifiDirectSnapshot.state == HotspotProviderState.STARTING ||
+        wifiDirectSnapshot.state == HotspotProviderState.ACTIVE
     val systemSharingConfigured = VpnHotspotSharingManager.isEnabled() &&
         selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM
     val systemSharingStatus = when {
@@ -718,7 +724,12 @@ private fun VpnHotspotSharingScreen(
                     ) {
                         RadioButton(
                             selected = selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM,
-                            onClick = { onSelectProviderMode(VpnHotspotSharingManager.MODE_SYSTEM) }
+                            enabled = !providerSelectionLocked,
+                            onClick = {
+                                expanded = false
+                                wifiDirectExpanded = false
+                                onSelectProviderMode(VpnHotspotSharingManager.MODE_SYSTEM)
+                            }
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(context.getString(R.string.hotspot_system_hotspot), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -932,8 +943,12 @@ private fun VpnHotspotSharingScreen(
                     ) {
                         RadioButton(
                             selected = selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT,
-                            enabled = wifiDirectSupported,
-                            onClick = { onSelectProviderMode(VpnHotspotSharingManager.MODE_WIFI_DIRECT) }
+                            enabled = wifiDirectSupported && !providerSelectionLocked,
+                            onClick = {
+                                expanded = false
+                                wifiDirectExpanded = false
+                                onSelectProviderMode(VpnHotspotSharingManager.MODE_WIFI_DIRECT)
+                            }
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(context.getString(R.string.hotspot_in_app_hotspot_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
