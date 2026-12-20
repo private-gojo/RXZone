@@ -293,7 +293,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         )
         systemHotspotStopConfirmed = false
         if (!requestSystemHotspotToggle(enabled)) {
-            statusMessage = "Direct hotspot control is unavailable on this device. Use Android Hotspot Settings."
+            statusMessage = getString(R.string.hotspot_direct_control_unavailable)
             openHotspotSettings()
             return
         }
@@ -444,6 +444,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             onBack = { finish() },
             onCopy = { Utils.setClipboard(this, it) },
             onSystemHotspotToggle = ::handleSystemHotspotToggle,
+            onOpenHotspotSettings = ::openHotspotSettings,
             onOpenWifiSettingsPanel = ::openWifiSettingsPanel,
             onCardExpandedChanged = ::onHotspotCardExpandedChanged,
             onSavePorts = ::savePorts,
@@ -643,6 +644,7 @@ private fun VpnHotspotSharingScreen(
     onBack: () -> Unit,
     onCopy: (String) -> Unit,
     onSystemHotspotToggle: (Boolean) -> Unit,
+    onOpenHotspotSettings: () -> Unit,
     onOpenWifiSettingsPanel: () -> Unit,
     onCardExpandedChanged: (Boolean) -> Unit,
     onSavePorts: (Int, Int, (Boolean, String?) -> Unit) -> Unit,
@@ -747,7 +749,7 @@ private fun VpnHotspotSharingScreen(
                             if (directHotspotToggleAvailable) {
                                 Switch(checked = systemHotspotEnabled, onCheckedChange = onSystemHotspotToggle)
                             } else {
-                                Button(onClick = onOpenWifiSettingsPanel) {
+                                Button(onClick = onOpenHotspotSettings) {
                                     Text(context.getString(R.string.hotspot_open_hotspot_settings))
                                 }
                             }
