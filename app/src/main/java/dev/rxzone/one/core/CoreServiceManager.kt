@@ -164,6 +164,10 @@ object CoreServiceManager {
         if (!isRunning()) {
             error("Core failed to start")
         }
+        val allowCoreInboundFromLan =
+            MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true &&
+                !VpnHotspotSharingManager.isEnabled()
+        MmkvManager.encodeSettings(AppConfig.PREF_RUNTIME_PROXY_SHARING_ACTIVE, allowCoreInboundFromLan)
         registerXrayHotspotBackend()
 
         if (browserDialer != null) {
