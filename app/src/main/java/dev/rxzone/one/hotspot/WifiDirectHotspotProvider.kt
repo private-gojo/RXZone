@@ -27,6 +27,8 @@ class WifiDirectHotspotProvider(
     private var ownsGroup = false
 
     fun currentSnapshot(): HotspotProviderSnapshot = current
+    fun hasOwnedGroup(): Boolean = ownsGroup
+    fun hasActiveChannel(): Boolean = channel != null
 
     override val state: HotspotProviderState get() = current.state
     override val ssid: String? get() = current.ssid
