@@ -137,6 +137,17 @@ class HotspotHttpProxyServer(
                         output.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: RXZone\r\n\r\n".toByteArray(StandardCharsets.ISO_8859_1))
                         output.flush()
                     } else {
+                        val connectionTokens = request.headers
+                            .filter { it.first.equals("connection", true) }
+                            .flatMap { it.second.split(',') }
+                            .map { it.trim() }
+                        val upgradeValue = request.headers
+                            .firstOrNull { it.first.equals("upgrade", true) }
+                            ?.second
+                        val isWebSocketUpgrade = upgradeValue
+                            ?.split(',')
+                            ?.any { it.trim().equals("websocket", true) } == true &&
+                            connectionTokens.any { it.equals("upgrade", true) }
                         val forwarded = buildString {
                             append(request.method).append(' ').append(request.path).append(' ')
                                 .append(request.version).append("\r\n")
@@ -151,7 +162,8 @@ class HotspotHttpProxyServer(
                             if (request.headers.none { it.first.equals("host", true) }) {
                                 append("Host: ").append(request.hostHeader).append("\r\n")
                             }
-                            append("Connection: close\r\n\r\n")
+                            append(if (isWebSocketUpgrade) "Connection: Upgrade\r\n" else "Connection: close\r\n")
+                            append("\r\n")
                         }
                         remote.getOutputStream().write(forwarded.toByteArray(StandardCharsets.ISO_8859_1))
                         remote.getOutputStream().flush()
