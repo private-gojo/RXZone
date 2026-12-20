@@ -16,6 +16,7 @@ import dev.rxzone.one.helper.NotificationHelper
 import dev.rxzone.one.hotspot.HotspotAddressResolver
 import dev.rxzone.one.hotspot.HotspotHttpProxyServer
 import dev.rxzone.one.hotspot.HotspotProviderSnapshot
+import dev.rxzone.one.hotspot.HotspotBackendRegistry
 import dev.rxzone.one.hotspot.HotspotProviderState
 import dev.rxzone.one.hotspot.HotspotSocks5ProxyServer
 import dev.rxzone.one.hotspot.SystemHotspotProvider
@@ -157,7 +158,8 @@ class HotspotManagerService : android.app.Service() {
         val ready = snapshot.state == HotspotProviderState.ACTIVE &&
             snapshot.ipv4Address != null &&
             boundIp == snapshot.ipv4Address &&
-            httpServer != null && socksServer != null
+            httpServer != null && socksServer != null &&
+            HotspotBackendRegistry.getUpstream() != null
         val published = if (snapshot.state == HotspotProviderState.ACTIVE && !ready) {
             snapshot.copy(state = HotspotProviderState.STARTING)
         } else snapshot
@@ -320,8 +322,13 @@ class HotspotManagerService : android.app.Service() {
                 boundSocksCredentials = socksCredentials
             }
             VpnHotspotSharingManager.updateHotspotIp(ip)
-            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, ip)
-            updateHotspotNotification(active = true)
+            val backendReady = HotspotBackendRegistry.getUpstream() != null
+            MessageHelper.sendMsg2UI(
+                this,
+                AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED,
+                if (backendReady) ip else ""
+            )
+            updateHotspotNotification(active = backendReady)
         } catch (error: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to bind hotspot proxy listener", error)
             closeListeners()
