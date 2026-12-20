@@ -1212,7 +1212,7 @@ private fun wifiDirectFailureMessage(reason: Int?): String = when (reason) {
 }
 
 private fun String.wifiQrEscape(): String = replace("\\", "\\\\")
-    .replace(";", "\\;").replace(":", "\\:").replace(",", "\\,")
+    .replace("\"", "\\\"").replace(";", "\\;").replace(":", "\\:").replace(",", "\\,")
 
 private fun createWifiQrBitmap(content: String): Bitmap? = runCatching {
     val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 360, 360)
