@@ -263,6 +263,11 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     }
 
     private fun handleSystemHotspotToggle(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= 36) {
+            statusMessage = "Android requires privileged access for direct hotspot control. Use Android Hotspot Settings."
+            openHotspotSettings()
+            return
+        }
         if (!Settings.System.canWrite(this)) {
             statusMessage = "Allow RXZone to modify system settings to try direct hotspot control."
             openModifySystemSettings()
