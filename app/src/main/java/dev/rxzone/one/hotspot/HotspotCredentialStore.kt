@@ -106,8 +106,9 @@ internal object HotspotCredentialStore {
     fun clear(storageKey: String) {
         withStorageLock {
             val file = fileFor(storageKey)
-            if (file.exists() && !AtomicFile(file).delete()) {
-                throw IllegalStateException("Unable to clear hotspot credentials.")
+            if (file.exists()) {
+                AtomicFile(file).delete()
+                check(!file.exists()) { "Unable to clear hotspot credentials." }
             }
             MmkvManager.encodeSettings(storageKey, "")
         }
@@ -201,8 +202,14 @@ internal object HotspotCredentialStore {
         }
     }
 
-    private fun getOrCreateKey(): SecretKey =
-        getExistingKey() ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+    private fun getOrCreateKey(): SecretKey {
+        getExistingKey()?.let { return it }
+        val directory = storageDirectory
+            ?: throw IllegalStateException("Hotspot credential storage is not initialized.")
+        check(directory.listFiles()?.none { it.extension == "bin" && it.length() > 0L } != false) {
+            "Hotspot credential encryption key is missing. Clear all stored hotspot credentials before creating new ones."
+        }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
             init(
                 KeyGenParameterSpec.Builder(
                     KEY_ALIAS,
@@ -216,6 +223,7 @@ internal object HotspotCredentialStore {
             )
             generateKey()
         }
+    }
 
     private fun getExistingKey(): SecretKey? {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
