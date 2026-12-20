@@ -82,7 +82,43 @@ class WifiDirectHotspotProvider(
             return
         }
 
-        createGroup(config)
+        if (VpnHotspotSharingManager.hasOwnedWifiDirectGroup()) {
+            resumeOwnedGroup(config)
+        } else {
+            createGroup(config)
+        }
+    }
+
+    private fun resumeOwnedGroup(config: WifiP2pConfig) {
+        val activeChannel = channel ?: return
+        try {
+            manager.requestGroupInfo(activeChannel) { group ->
+                if (channel !== activeChannel || current.state != HotspotProviderState.STARTING) return@requestGroupInfo
+                if (group != null &&
+                    group.isGroupOwner &&
+                    group.networkName == VpnHotspotSharingManager.wifiDirectSsid()
+                ) {
+                    ownsGroup = true
+                    refreshGroupInfo()
+                } else if (group == null) {
+                    VpnHotspotSharingManager.markWifiDirectGroupOwned(false)
+                    createGroup(config)
+                } else {
+                    VpnHotspotSharingManager.markWifiDirectGroupOwned(false)
+                    publish(HotspotProviderSnapshot(
+                        HotspotProviderState.FAILED,
+                        failureReason = WifiP2pManager.BUSY,
+                        failureMessage = "A different Wi-Fi Direct group is active. RXZone will not adopt it."
+                    ))
+                }
+            }
+        } catch (error: SecurityException) {
+            publish(HotspotProviderSnapshot(
+                HotspotProviderState.FAILED,
+                failureReason = -9,
+                failureMessage = error.message
+            ))
+        }
     }
 
     private fun createGroup(config: WifiP2pConfig) {
@@ -92,6 +128,7 @@ class WifiDirectHotspotProvider(
             manager.createGroup(activeChannel, config, object : WifiP2pManager.ActionListener {
                 override fun onSuccess() {
                     ownsGroup = true
+                    VpnHotspotSharingManager.markWifiDirectGroupOwned(true)
                     createGroupAttempts = 0
                     refreshGroupInfo()
                 }
@@ -201,6 +238,7 @@ class WifiDirectHotspotProvider(
             manager.removeGroup(activeChannel, object : WifiP2pManager.ActionListener {
                 override fun onSuccess() {
                     ownsGroup = false
+                    VpnHotspotSharingManager.markWifiDirectGroupOwned(false)
                     channel = null
                     runCatching { activeChannel.close() }
                     publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
@@ -209,6 +247,7 @@ class WifiDirectHotspotProvider(
                     manager.requestGroupInfo(activeChannel) { group ->
                         if (group == null) {
                             ownsGroup = false
+                            VpnHotspotSharingManager.markWifiDirectGroupOwned(false)
                             channel = null
                             runCatching { activeChannel.close() }
                             publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
