@@ -206,7 +206,7 @@ internal object HotspotCredentialStore {
         getExistingKey()?.let { return it }
         val directory = storageDirectory
             ?: throw IllegalStateException("Hotspot credential storage is not initialized.")
-        check(directory.listFiles()?.none { it.extension == "bin" && it.length() > 0L } != false) {
+        check(directory.listFiles()?.none { it.extension == "bin" && it.length() > 0L } == true) {
             "Hotspot credential encryption key is missing. Clear all stored hotspot credentials before creating new ones."
         }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
