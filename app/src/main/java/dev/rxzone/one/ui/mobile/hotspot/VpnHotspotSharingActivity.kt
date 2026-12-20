@@ -656,6 +656,7 @@ private fun VpnHotspotSharingScreen(
     onSaveWifiDirectCredentials: (String, String) -> String?
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var wifiDirectExpanded by rememberSaveable { mutableStateOf(false) }
     var systemGuideExpanded by rememberSaveable { mutableStateOf(false) }
     var wifiDirectGuideExpanded by rememberSaveable { mutableStateOf(false) }
     var httpPort by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.httpPort().toString()) }
@@ -904,7 +905,6 @@ private fun VpnHotspotSharingScreen(
                 mutableStateOf(initialSocksCredentials.exceptionOrNull()?.message.orEmpty())
             }
 
-            var wifiDirectExpanded by rememberSaveable { mutableStateOf(false) }
             var selectedWifiDirectBand by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectBand()) }
             var wifiDirectSsid by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectSsid()) }
             var wifiDirectSaveMessage by rememberSaveable { mutableStateOf("") }
