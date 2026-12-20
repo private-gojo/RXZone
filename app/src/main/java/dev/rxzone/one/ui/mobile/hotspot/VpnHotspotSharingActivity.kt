@@ -422,7 +422,6 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             startMethod.invoke(manager, request, Executor { command -> command.run() }, callback)
         }
     }.isSuccess
-        }
     }
 
 
