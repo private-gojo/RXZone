@@ -93,6 +93,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     private var sharingBusy by mutableStateOf(false)
     private var hotspotIp by mutableStateOf<String?>(null)
     private var systemHotspotEnabled by mutableStateOf(false)
+    private var systemHotspotStateKnown by mutableStateOf(false)
     private var wifiDirectSnapshot by mutableStateOf(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
     private var selectedProviderMode by mutableStateOf(VpnHotspotSharingManager.providerMode())
     private var pendingProviderMode: String? = null
@@ -106,10 +107,14 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.getIntExtra("wifi_state", -1)) {
                 WIFI_AP_STATE_DISABLED -> {
+                    systemHotspotStateKnown = true
                     systemHotspotEnabled = false
                     systemHotspotStopConfirmed = true
                 }
-                10, 12, 13 -> systemHotspotEnabled = true
+                10, 12, 13 -> {
+                    systemHotspotStateKnown = true
+                    systemHotspotEnabled = true
+                }
             }
             scheduleHotspotRefresh()
         }
@@ -191,12 +196,18 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     private suspend fun refreshHotspotState() {
         if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) return
         val state = withContext(Dispatchers.IO) { readSystemHotspotState() }
-        if (state != null) systemHotspotEnabled = state
+        if (state != null) {
+            systemHotspotStateKnown = true
+            systemHotspotEnabled = state
+        }
         val detectedIp = withContext(Dispatchers.IO) {
             systemHotspotProvider.ipv4Address
         }
         hotspotIp = detectedIp
-        if (state == null && detectedIp != null) systemHotspotEnabled = true
+        if (state == null && detectedIp != null) {
+            systemHotspotStateKnown = true
+            systemHotspotEnabled = true
+        }
     }
 
     private fun scheduleHotspotRefresh(apDisabled: Boolean = false) {
@@ -263,7 +274,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             repeat(20) {
                 delay(250)
                 val actualState = withContext(Dispatchers.IO) { readSystemHotspotState() }
-                if (actualState == enabled || (actualState == null && systemHotspotEnabled == enabled)) {
+                if (actualState == enabled || (actualState == null && systemHotspotStateKnown && systemHotspotEnabled == enabled)) {
                     systemHotspotEnabled = enabled
                     if (!enabled) hotspotIp = null
                     statusMessage = if (enabled) "System Hotspot turned on." else "System Hotspot turned off."
