@@ -248,6 +248,11 @@ class HotspotManagerService : android.app.Service() {
                 snapshot.state == HotspotProviderState.STOPPED -> {
                     closeListeners()
                     VpnHotspotSharingManager.disable()
+                    wifiDirectProvider = null
+                    MessageHelper.sendMsg2UI(
+                        this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
+                        HotspotProviderSnapshot(HotspotProviderState.STOPPED)
+                    )
                     if (!destroyed.get()) stopSelf()
                 }
             }
@@ -261,15 +266,14 @@ class HotspotManagerService : android.app.Service() {
         VpnHotspotSharingManager.disable()
         val provider = wifiDirectProvider
         if (provider == null) {
-            stopSelf()
-        } else {
-            provider.stop()
-            wifiDirectProvider = null
             MessageHelper.sendMsg2UI(
                 this, AppConfig.MSG_STATE_WIFI_DIRECT_STATUS,
                 HotspotProviderSnapshot(HotspotProviderState.STOPPED)
             )
             stopSelf()
+        } else {
+            // Keep the provider reference until removeGroup confirms success or absence.
+            provider.stop()
         }
     }
 
