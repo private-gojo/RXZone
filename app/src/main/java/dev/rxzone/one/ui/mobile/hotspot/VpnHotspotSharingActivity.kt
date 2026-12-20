@@ -790,13 +790,13 @@ private fun VpnHotspotSharingScreen(
             var httpUsername by rememberSaveable {
                 mutableStateOf(initialHttpCredentials.getOrNull()?.username.orEmpty())
             }
-            var httpPassword by rememberSaveable {
+            var httpPassword by remember {
                 mutableStateOf(initialHttpCredentials.getOrNull()?.password.orEmpty())
             }
             var socksUsername by rememberSaveable {
                 mutableStateOf(initialSocksCredentials.getOrNull()?.username.orEmpty())
             }
-            var socksPassword by rememberSaveable {
+            var socksPassword by remember {
                 mutableStateOf(initialSocksCredentials.getOrNull()?.password.orEmpty())
             }
             var httpPasswordVisible by rememberSaveable { mutableStateOf(false) }
