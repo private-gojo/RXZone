@@ -28,6 +28,7 @@ object VpnHotspotSharingManager {
     private const val PREF_WIFI_DIRECT_SSID = "pref_vpn_hotspot_wifi_direct_ssid"
     private const val PREF_WIFI_DIRECT_PASSPHRASE = "pref_vpn_hotspot_wifi_direct_passphrase"
     private const val PREF_WIFI_DIRECT_BAND = "pref_vpn_hotspot_wifi_direct_band"
+    private const val PREF_WIFI_DIRECT_OWNED_GROUP = "pref_vpn_hotspot_wifi_direct_owned_group"
     private const val PREF_HTTP_CREDENTIALS = "pref_vpn_hotspot_http_credentials_v1"
     private const val PREF_SOCKS_CREDENTIALS = "pref_vpn_hotspot_socks_credentials_v1"
     const val MODE_SYSTEM = "system"
@@ -45,6 +46,13 @@ object VpnHotspotSharingManager {
     fun saveProviderMode(mode: String) {
         require(mode == MODE_SYSTEM || mode == MODE_WIFI_DIRECT)
         MmkvManager.encodeSettings(PREF_PROVIDER_MODE, mode)
+    }
+
+    fun hasOwnedWifiDirectGroup(): Boolean =
+        MmkvManager.decodeSettingsBool(PREF_WIFI_DIRECT_OWNED_GROUP, false)
+
+    fun markWifiDirectGroupOwned(owned: Boolean) {
+        MmkvManager.encodeSettings(PREF_WIFI_DIRECT_OWNED_GROUP, owned)
     }
 
     fun wifiDirectBand(): String =
