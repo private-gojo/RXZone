@@ -10,6 +10,8 @@ import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import dev.rxzone.one.AppConfig
+import dev.rxzone.one.core.CoreServiceManager
+import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.enums.NotificationChannelType
 import dev.rxzone.one.helper.MessageHelper
 import dev.rxzone.one.helper.NotificationHelper
@@ -167,6 +169,14 @@ class HotspotManagerService : android.app.Service() {
     }
 
     private fun reconfigure() {
+        val shouldAllowCoreLanInbound =
+            MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true &&
+                !VpnHotspotSharingManager.isEnabled()
+        val configuredCoreLanInbound =
+            MmkvManager.decodeSettingsBool(AppConfig.PREF_RUNTIME_PROXY_SHARING_ACTIVE)
+        if (CoreServiceManager.isRunning() && configuredCoreLanInbound != shouldAllowCoreLanInbound) {
+            CoreServiceManager.reloadCore()
+        }
         if (!VpnHotspotSharingManager.isEnabled()) {
             cancelSystemHotspotRetry()
             closeListeners()
