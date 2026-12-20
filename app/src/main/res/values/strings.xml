@@ -640,7 +640,7 @@
 
     <string name="hotspot_start_wifi_direct">Start hotspot &amp; proxies</string>
     <string name="hotspot_stop_wifi_direct">Stop hotspot</string>
-    <string name="hotspot_guide_note_limits">HTTP and SOCKS5 carry TCP only (no UDP, calls or games). Android's Wi-Fi proxy supports HTTP only and has no username/password field.</string>
+    <string name="hotspot_guide_note_limits">HTTP and SOCKS5 support TCP traffic only. Android Wi-Fi proxy supports HTTP only and does not provide username or password fields.</string>
     <string name="hotspot_guide_in_app_step_1">1. Connect a profile in RXZone first.</string>
     <string name="hotspot_guide_in_app_step_2">2. Turn on Wi-Fi (no need to connect).</string>
     <string name="hotspot_guide_in_app_step_3">3. Tap Start hotspot &amp; proxies.</string>

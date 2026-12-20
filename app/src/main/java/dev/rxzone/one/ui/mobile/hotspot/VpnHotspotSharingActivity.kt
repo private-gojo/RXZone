@@ -947,7 +947,7 @@ private fun VpnHotspotSharingScreen(
                             if (result.isSuccess) {
                                 httpUsername = ""
                                 httpPassword = ""
-                                httpCredentialMessage = getString(R.string.hotspot_http_credentials_cleared)
+                                httpCredentialMessage = context.getString(R.string.hotspot_http_credentials_cleared)
                                 if (sharingActive) HotspotManagerService.reconfigure(context)
                             } else {
                                 httpCredentialMessage = result.exceptionOrNull()?.message.orEmpty()
@@ -999,7 +999,7 @@ private fun VpnHotspotSharingScreen(
                             if (result.isSuccess) {
                                 socksUsername = ""
                                 socksPassword = ""
-                                socksCredentialMessage = getString(R.string.hotspot_socks5_credentials_cleared)
+                                socksCredentialMessage = context.getString(R.string.hotspot_socks5_credentials_cleared)
                                 if (sharingActive) HotspotManagerService.reconfigure(context)
                             } else {
                                 socksCredentialMessage = result.exceptionOrNull()?.message.orEmpty()
@@ -1023,7 +1023,7 @@ private fun VpnHotspotSharingScreen(
                     .onSuccess { wifiDirectPassphrase = it }
                     .onFailure {
                         wifiDirectSaveMessage = it.message
-                            ?: getString(R.string.hotspot_wifi_direct_passphrase_unavailable)
+                            ?: context.getString(R.string.hotspot_wifi_direct_passphrase_unavailable)
                     }
             }
             Card(modifier = Modifier.fillMaxWidth()) {
