@@ -8,8 +8,8 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.net.Uri
-import android.net.TetheringManager
 import android.net.wifi.WifiManager
+import java.lang.reflect.Proxy
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.animation.animateContentSize
@@ -80,6 +80,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.Executor
 
 class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
@@ -91,6 +92,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     private var sharingActive by mutableStateOf(false)
     private var sharingBusy by mutableStateOf(false)
     private var hotspotIp by mutableStateOf<String?>(null)
+    private var systemHotspotEnabled by mutableStateOf(false)
     private var wifiDirectSnapshot by mutableStateOf(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
     private var selectedProviderMode by mutableStateOf(VpnHotspotSharingManager.providerMode())
     private var pendingProviderMode: String? = null
@@ -102,9 +104,14 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     private val hotspotStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            val apDisabled = intent?.getIntExtra("wifi_state", -1) == WIFI_AP_STATE_DISABLED
-            if (apDisabled) systemHotspotStopConfirmed = true
-            scheduleHotspotRefresh(apDisabled)
+            when (intent?.getIntExtra("wifi_state", -1)) {
+                WIFI_AP_STATE_DISABLED -> {
+                    systemHotspotEnabled = false
+                    systemHotspotStopConfirmed = true
+                }
+                10, 12, 13 -> systemHotspotEnabled = true
+            }
+            scheduleHotspotRefresh()
         }
     }
 
@@ -183,6 +190,8 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     private suspend fun refreshHotspotState() {
         if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) return
+        val state = withContext(Dispatchers.IO) { readSystemHotspotState() }
+        if (state != null) systemHotspotEnabled = state
         val detectedIp = withContext(Dispatchers.IO) {
             systemHotspotProvider.ipv4Address
         }
@@ -234,56 +243,95 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     }
 
     private fun handleSystemHotspotToggle(enabled: Boolean) {
-        if (enabled) {
-            openHotspotSettings()
+        if (!Settings.System.canWrite(this)) {
+            statusMessage = "Allow RXZone to modify system settings to try direct hotspot control."
+            openModifySystemSettings()
             return
         }
 
-        statusMessage = "Turning off System Hotspot…"
+        statusMessage = if (enabled) "Turning on System Hotspot…" else "Turning off System Hotspot…"
         systemHotspotStopConfirmed = false
-        if (!requestSystemHotspotStop()) {
-            statusMessage = "Direct System Hotspot OFF is not supported by this device."
+        if (!requestSystemHotspotToggle(enabled)) {
+            statusMessage = "Direct hotspot control is unavailable on this device. Use Android Hotspot Settings."
+            openHotspotSettings()
             return
         }
 
         hotspotRefreshJob?.cancel()
         hotspotRefreshJob = lifecycleScope.launch {
-            repeat(12) {
-                delay(300)
-                refreshHotspotState()
-                if (systemHotspotStopConfirmed || hotspotIp == null) {
-                    hotspotIp = null
-                    statusMessage = "System Hotspot turned off."
+            repeat(20) {
+                delay(250)
+                val actualState = withContext(Dispatchers.IO) { readSystemHotspotState() }
+                if (actualState == enabled) {
+                    systemHotspotEnabled = enabled
+                    if (!enabled) hotspotIp = null
+                    statusMessage = if (enabled) "System Hotspot turned on." else "System Hotspot turned off."
                     return@launch
                 }
             }
-            statusMessage = "Android did not confirm that System Hotspot was turned off."
+            statusMessage = "Android did not confirm the requested hotspot state. Use Android Hotspot Settings."
+            openHotspotSettings()
             scheduleHotspotRefresh()
         }
     }
 
-    private fun requestSystemHotspotStop(): Boolean {
-        val tetheringRequested = runCatching {
-            val manager = getSystemService(TetheringManager::class.java)
-                ?: throw IllegalStateException("Tethering service unavailable")
-            val method = manager.javaClass.getDeclaredMethod("stopTethering", Int::class.javaPrimitiveType)
-            method.isAccessible = true
-            method.invoke(manager, 0)
-        }.isSuccess
-        if (tetheringRequested) return true
+    private fun openModifySystemSettings() {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_WRITE_SETTINGS,
+            Uri.parse("package:$packageName")
+        )
+        runCatching { startActivity(intent) }
+            .onFailure { openHotspotSettings() }
+    }
 
-        return runCatching {
-            val manager = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
-            val configurationClass = Class.forName("android.net.wifi.WifiConfiguration")
+    private fun readSystemHotspotState(): Boolean? = runCatching {
+        val manager = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
+        val method = manager.javaClass.getDeclaredMethod("getWifiApState")
+        method.isAccessible = true
+        when (method.invoke(manager) as Int) {
+            WIFI_AP_STATE_DISABLED -> false
+            10, 12, 13 -> true
+            else -> null
+        }
+    }.getOrNull()
+
+    private fun requestSystemHotspotToggle(enabled: Boolean): Boolean = runCatching {
+        val manager = getSystemService("tethering")
+            ?: throw IllegalStateException("Tethering service unavailable")
+
+        if (!enabled) {
             val method = manager.javaClass.getDeclaredMethod(
-                "setWifiApEnabled",
-                configurationClass,
-                Boolean::class.javaPrimitiveType
+                "stopTethering",
+                Int::class.javaPrimitiveType
             )
             method.isAccessible = true
-            method.invoke(manager, null, false)
-        }.isSuccess
-    }
+            method.invoke(manager, 0)
+        } else {
+            val requestClass = Class.forName("android.net.TetheringManager\$TetheringRequest")
+            val builderClass = Class.forName("android.net.TetheringManager\$TetheringRequest\$Builder")
+            val builder = builderClass.getConstructor(Int::class.javaPrimitiveType).newInstance(0)
+            val request = builderClass.getMethod("build").invoke(builder)
+            val callbackClass = Class.forName("android.net.TetheringManager\$StartTetheringCallback")
+            val callback = Proxy.newProxyInstance(
+                callbackClass.classLoader,
+                arrayOf(callbackClass)
+            ) { _, method, _ ->
+                when (method.name) {
+                    "toString" -> "RXZoneStartTetheringCallback"
+                    "hashCode" -> System.identityHashCode(this)
+                    "equals" -> false
+                    else -> null
+                }
+            }
+            val startMethod = manager.javaClass.methods.firstOrNull {
+                it.name == "startTethering" &&
+                    it.parameterTypes.size == 3 &&
+                    it.parameterTypes[0].name == requestClass.name &&
+                    it.parameterTypes[2].name == callbackClass.name
+            } ?: throw NoSuchMethodException("TetheringManager.startTethering")
+            startMethod.invoke(manager, request, Executor { command -> command.run() }, callback)
+        }
+    }.isSuccess
 
 
     @Composable
@@ -292,6 +340,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             sharingActive = sharingActive,
             sharingBusy = sharingBusy,
             hotspotIp = hotspotIp,
+            systemHotspotEnabled = systemHotspotEnabled,
             statusMessage = statusMessage,
             selectedProviderMode = selectedProviderMode,
             wifiDirectSnapshot = wifiDirectSnapshot,
@@ -487,6 +536,7 @@ private fun VpnHotspotSharingScreen(
     sharingActive: Boolean,
     sharingBusy: Boolean,
     hotspotIp: String?,
+    systemHotspotEnabled: Boolean,
     statusMessage: String,
     selectedProviderMode: String,
     wifiDirectSnapshot: HotspotProviderSnapshot,
@@ -579,7 +629,7 @@ private fun VpnHotspotSharingScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Switch(checked = wifiEnabled, onCheckedChange = onSystemHotspotToggle)
+                            Switch(checked = systemHotspotEnabled, onCheckedChange = onSystemHotspotToggle)
                         }
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
