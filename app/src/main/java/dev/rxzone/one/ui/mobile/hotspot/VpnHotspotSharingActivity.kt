@@ -709,7 +709,10 @@ private fun VpnHotspotSharingScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            expanded = !expanded
+                            if (expanded) wifiDirectExpanded = false
+                        },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -921,7 +924,10 @@ private fun VpnHotspotSharingScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { wifiDirectExpanded = !wifiDirectExpanded },
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            wifiDirectExpanded = !wifiDirectExpanded
+                            if (wifiDirectExpanded) expanded = false
+                        },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
