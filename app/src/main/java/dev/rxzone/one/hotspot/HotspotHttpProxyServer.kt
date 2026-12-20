@@ -189,7 +189,7 @@ class HotspotHttpProxyServer(
         val separator = value.indexOf(' ')
         if (separator <= 0 || !value.substring(0, separator).equals("Basic", true)) return false
         val decoded = runCatching {
-            java.util.Base64.getDecoder().decode(value.substring(separator + 1).trim())
+            android.util.Base64.decode(value.substring(separator + 1).trim(), android.util.Base64.DEFAULT)
         }.getOrNull() ?: return false
         val colon = decoded.indexOf(':'.code.toByte())
         if (colon <= 0 || colon == decoded.lastIndex) return false
