@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.net.Uri
+import android.net.TetheringManager
+import android.net.wifi.WifiManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.animation.animateContentSize
@@ -96,10 +98,12 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     private var hotspotCardExpanded = false
     private var hotspotPollJob: Job? = null
     private var hotspotRefreshJob: Job? = null
+    private var systemHotspotStopConfirmed = false
 
     private val hotspotStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val apDisabled = intent?.getIntExtra("wifi_state", -1) == WIFI_AP_STATE_DISABLED
+            if (apDisabled) systemHotspotStopConfirmed = true
             scheduleHotspotRefresh(apDisabled)
         }
     }
@@ -229,6 +233,59 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         }.onFailure { runCatching { startActivity(wifiIntent) } }
     }
 
+    private fun handleSystemHotspotToggle(enabled: Boolean) {
+        if (enabled) {
+            openHotspotSettings()
+            return
+        }
+
+        statusMessage = "Turning off System Hotspot…"
+        systemHotspotStopConfirmed = false
+        if (!requestSystemHotspotStop()) {
+            statusMessage = "Direct System Hotspot OFF is not supported by this device."
+            return
+        }
+
+        hotspotRefreshJob?.cancel()
+        hotspotRefreshJob = lifecycleScope.launch {
+            repeat(12) {
+                delay(300)
+                refreshHotspotState()
+                if (systemHotspotStopConfirmed || hotspotIp == null) {
+                    hotspotIp = null
+                    statusMessage = "System Hotspot turned off."
+                    return@launch
+                }
+            }
+            statusMessage = "Android did not confirm that System Hotspot was turned off."
+            scheduleHotspotRefresh()
+        }
+    }
+
+    private fun requestSystemHotspotStop(): Boolean {
+        val tetheringRequested = runCatching {
+            val manager = getSystemService(TetheringManager::class.java)
+                ?: throw IllegalStateException("Tethering service unavailable")
+            val method = manager.javaClass.getDeclaredMethod("stopTethering", Int::class.javaPrimitiveType)
+            method.isAccessible = true
+            method.invoke(manager, 0)
+        }.isSuccess
+        if (tetheringRequested) return true
+
+        return runCatching {
+            val manager = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
+            val configurationClass = Class.forName("android.net.wifi.WifiConfiguration")
+            val method = manager.javaClass.getDeclaredMethod(
+                "setWifiApEnabled",
+                configurationClass,
+                Boolean::class.javaPrimitiveType
+            )
+            method.isAccessible = true
+            method.invoke(manager, null, false)
+        }.isSuccess
+    }
+
+
     @Composable
     override fun ScreenContent() {
         VpnHotspotSharingScreen(
@@ -241,7 +298,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             wifiDirectSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_DIRECT),
             onBack = { finish() },
             onCopy = { Utils.setClipboard(this, it) },
-            onOpenHotspotSettings = ::openHotspotSettings,
+            onSystemHotspotToggle = ::handleSystemHotspotToggle,
             onOpenWifiSettingsPanel = ::openWifiSettingsPanel,
             onCardExpandedChanged = ::onHotspotCardExpandedChanged,
             onSavePorts = ::savePorts,
@@ -436,7 +493,7 @@ private fun VpnHotspotSharingScreen(
     wifiDirectSupported: Boolean,
     onBack: () -> Unit,
     onCopy: (String) -> Unit,
-    onOpenHotspotSettings: () -> Unit,
+    onSystemHotspotToggle: (Boolean) -> Unit,
     onOpenWifiSettingsPanel: () -> Unit,
     onCardExpandedChanged: (Boolean) -> Unit,
     onSavePorts: (Int, Int, (Boolean, String?) -> Unit) -> Unit,
@@ -522,7 +579,7 @@ private fun VpnHotspotSharingScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Switch(checked = wifiEnabled, onCheckedChange = { onOpenHotspotSettings() })
+                            Switch(checked = wifiEnabled, onCheckedChange = onSystemHotspotToggle)
                         }
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
