@@ -438,7 +438,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         sharingBusy = true
         HotspotManagerService.reconfigure(this)
         sharingBusy = false
-        onComplete(true, getString(R.string.hotspot_ports_saved))
+        onComplete(true, "Port settings saved; listener rebind requested.")
     }
 
     private fun selectProviderMode(mode: String) {
