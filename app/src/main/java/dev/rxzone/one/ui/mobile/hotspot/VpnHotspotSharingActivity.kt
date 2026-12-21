@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -590,6 +591,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     private fun stopWifiDirectSharing() {
         sharingBusy = true
+        VpnHotspotSharingManager.disable()
         HotspotManagerService.stopWifiDirect(this)
     }
 
@@ -699,12 +701,10 @@ private fun VpnHotspotSharingScreen(
     val providerLocked = sharingBusy || sharingActive || directStarting || directActive
     val activeNow = if (isSystem) sharingActive else directActive
     val host = if (isSystem) hotspotIp else wifiDirectSnapshot.ipv4Address
-    val networkReady = if (isSystem) systemHotspotEnabled && hotspotIp != null else directActive
+    val networkReady = if (isSystem) systemHotspotEnabled else directActive
     val canStart = if (isSystem) systemHotspotEnabled && hotspotIp != null else wifiDirectSupported
     val statusTitle = when {
-        activeNow && (if (isSystem) sharingBackendReady else wifiDirectSnapshot.backendReady) ->
-            "Sharing this connection"
-        activeNow -> context.getString(R.string.hotspot_sharing_waiting_for_vpn)
+        activeNow -> "Sharing this connection"
         networkReady -> "Network is up"
         else -> "Nothing shared yet"
     }
@@ -822,8 +822,8 @@ private fun VpnHotspotSharingScreen(
                             }
                         }
                         androidx.compose.material3.HorizontalDivider()
-                        DetailValue("HTTP port", VpnHotspotSharingManager.httpPort().toString(), onCopy)
-                        DetailValue("SOCKS5 port", VpnHotspotSharingManager.socksPort().toString(), onCopy)
+                        if (httpEnabled) DetailValue("HTTP port", VpnHotspotSharingManager.httpPort().toString(), onCopy)
+                        if (socksEnabled) DetailValue("SOCKS5 port", VpnHotspotSharingManager.socksPort().toString(), onCopy)
                         DetailValue("Username", sessionCredentials?.username ?: "Unavailable", onCopy)
                         DetailValue("Password", sessionCredentials?.password ?: "Unavailable", onCopy)
                     }
@@ -961,10 +961,30 @@ private fun VpnHotspotSharingScreen(
             onDismissRequest = { qrDialogOpen = false },
             title = { Text(context.getString(R.string.hotspot_wifi_connection_qr_code)) },
             text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(bitmap = qrBitmap.asImageBitmap(),
-                        contentDescription = context.getString(R.string.hotspot_wifi_connection_qr_code),
-                        modifier = Modifier.size(220.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Image(bitmap = qrBitmap.asImageBitmap(),
+                            contentDescription = context.getString(R.string.hotspot_wifi_connection_qr_code),
+                            modifier = Modifier.size(220.dp))
+                        if (!directActive) {
+                            Surface(
+                                modifier = Modifier.size(220.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                                shape = MaterialTheme.shapes.large
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(18.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(context.getString(R.string.hotspot_qr_locked), fontWeight = FontWeight.SemiBold)
+                                    Text(context.getString(R.string.hotspot_qr_start_to_scan),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
                     Text(qrSsid, style = MaterialTheme.typography.bodySmall)
                 }
             },
