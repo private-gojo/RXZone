@@ -773,10 +773,12 @@ private fun VpnHotspotSharingScreen(
                         Column(Modifier.weight(1f)) {
                             Text(context.getString(if (isSystem) R.string.hotspot_system_hotspot else R.string.hotspot_in_app_hotspot_title),
                                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                if (isSystem) status else context.getString(R.string.hotspot_connected_devices_format, wifiDirectSnapshot.clientCount),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (!isSystem) {
+                                Text(
+                                    context.getString(R.string.hotspot_connected_devices_format, wifiDirectSnapshot.clientCount),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         Surface(
                             shape = MaterialTheme.shapes.extraLarge,
@@ -878,7 +880,17 @@ private fun VpnHotspotSharingScreen(
                             else -> context.getString(if (isSystem) R.string.hotspot_start_sharing else R.string.hotspot_start_wifi_direct)
                         })
                     }
-                    if (statusMessage.isNotBlank()) Text(statusMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    val visibleStatusMessage = statusMessage.takeIf { message ->
+                        message.isNotBlank() && message !in setOf(
+                            context.getString(R.string.hotspot_sharing_waiting_for_vpn),
+                            context.getString(R.string.hotspot_sharing_stopped),
+                            context.getString(R.string.hotspot_turning_on_android_hotspot),
+                            context.getString(R.string.hotspot_turning_off_android_hotspot),
+                            context.getString(R.string.hotspot_android_hotspot_turned_on),
+                            context.getString(R.string.hotspot_android_hotspot_turned_off)
+                        )
+                    }
+                    if (visibleStatusMessage != null) Text(visibleStatusMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     if (!isSystem && wifiDirectSnapshot.failureReason != null && wifiDirectSnapshot.failureReason != 2 && statusMessage.isBlank()) {
                         Text(wifiDirectFailureMessage(context, wifiDirectSnapshot.failureReason), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error)
