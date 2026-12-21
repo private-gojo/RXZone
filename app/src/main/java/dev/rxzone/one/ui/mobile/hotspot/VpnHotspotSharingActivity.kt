@@ -778,7 +778,8 @@ private fun VpnHotspotSharingScreen(
                         }
                     }
                     Button(modifier = Modifier.fillMaxWidth(),
-                        enabled = !sharingBusy && (sharingActive || (portError == null && hotspotIp != null)),
+                        enabled = !sharingBusy && !directActive && !directStarting &&
+                            (sharingActive || (portError == null && hotspotIp != null)),
                         onClick = {
                             if (sharingActive) onStopSharing()
                             else if (httpValue != null && socksValue != null) {
@@ -865,7 +866,8 @@ private fun VpnHotspotSharingScreen(
                         color = MaterialTheme.colorScheme.error)
                     Button(modifier = Modifier.fillMaxWidth(),
                         enabled = !sharingBusy && !directStarting &&
-                            (directActive || (wifiDirectSupported && portError == null && wifiDirectSsid.isNotBlank() && wifiDirectPassphrase.length in 8..63)),
+                            (directActive || (!sharingActive && wifiDirectSupported && portError == null &&
+                                wifiDirectSsid.isNotBlank() && wifiDirectPassphrase.length in 8..63)),
                         onClick = {
                             if (directActive) onStopWifiDirect()
                             else {
