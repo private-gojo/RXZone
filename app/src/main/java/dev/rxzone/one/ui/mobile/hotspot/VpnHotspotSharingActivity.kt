@@ -711,6 +711,7 @@ private fun VpnHotspotSharingScreen(
     val sessionCredentials = remember(activeNow) {
         if (activeNow) runCatching { VpnHotspotSharingManager.sessionCredentials() }.getOrNull() else null
     }
+    val coreLanWarning = activeNow && MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true
     val snapshotHasGroupCredentials = wifiDirectSnapshot.state == HotspotProviderState.STARTING ||
         wifiDirectSnapshot.state == HotspotProviderState.ACTIVE
     val qrSsid = if (snapshotHasGroupCredentials) wifiDirectSnapshot.ssid ?: wifiDirectSsid else wifiDirectSsid
@@ -805,6 +806,15 @@ private fun VpnHotspotSharingScreen(
                         Text(wifiDirectFailureMessage(context, wifiDirectSnapshot.failureReason),
                             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
+                    if (!isSystem && wifiDirectSnapshot.failureReason == -10) {
+                        TextButton(onClick = onOpenWifiSettingsPanel) {
+                            Text(context.getString(R.string.hotspot_open_wifi_settings))
+                        }
+                    }
+                    if (coreLanWarning) {
+                        Text(context.getString(R.string.hotspot_core_lan_warning),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
 
@@ -883,6 +893,18 @@ private fun VpnHotspotSharingScreen(
                             }
                         }
                     } else {
+                        if (!wifiDirectSupported) {
+                            Text(context.getString(R.string.hotspot_wifi_direct_not_supported),
+                                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (directActive) {
+                            Text(context.getString(R.string.hotspot_connected_devices_format, wifiDirectSnapshot.clientCount),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(context.getString(R.string.hotspot_wifi_direct_speed_note),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(context.getString(R.string.hotspot_wifi_direct_group_note),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(context.getString(R.string.hotspot_wifi_band), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(VpnHotspotSharingManager.WIFI_DIRECT_BAND_24GHZ to "2.4 GHz",
