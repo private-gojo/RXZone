@@ -131,7 +131,10 @@ object VpnHotspotSharingManager {
         }
         val username = token(5)
         val password = token(8)
-        HotspotCredentialStore.savePair(PREF_SESSION_CREDENTIALS, username, password)?.let { return it }
+        val credentialError = runCatching {
+            HotspotCredentialStore.savePair(PREF_SESSION_CREDENTIALS, username, password)
+        }.getOrElse { it.message ?: "Unable to generate proxy credentials." }
+        if (credentialError != null) return credentialError
         MmkvManager.encodeSettings(PREF_HTTP_SELECTED, httpEnabled)
         MmkvManager.encodeSettings(PREF_SOCKS_SELECTED, socksEnabled)
         return null
@@ -283,7 +286,7 @@ object VpnHotspotSharingManager {
     fun disable() {
         MmkvManager.encodeSettings(PREF_ENABLED, false)
         MmkvManager.encodeSettings(PREF_HOTSPOT_IP, "")
-        HotspotCredentialStore.clear(PREF_SESSION_CREDENTIALS)
+        runCatching { HotspotCredentialStore.clear(PREF_SESSION_CREDENTIALS) }
     }
 
     private fun isIpv4(value: String): Boolean {
