@@ -171,7 +171,8 @@ class HotspotHttpProxyServerTest {
             base64Decoder = { java.util.Base64.getDecoder().decode(it) },
         )
         val ip = "192.0.2.21"
-        assertFalse(proxy.authenticateClient(emptyList(), ip))
+        repeat(6) { assertFalse(proxy.authenticateClient(emptyList(), ip)) }
+        assertFalse(HotspotAuthThrottle.shared.isBlocked(ip))
         assertFalse(proxy.authenticateClient(listOf("Proxy-Authorization" to "Bearer token"), ip))
         val badToken = java.util.Base64.getEncoder().encodeToString("rx-user:wrong".toByteArray())
         assertFalse(proxy.authenticateClient(listOf("Proxy-Authorization" to "Basic $badToken"), ip))

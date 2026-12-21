@@ -395,12 +395,16 @@ class HotspotManagerService : android.app.Service() {
 
         val previousHttpPort = boundHttpPort
         val previousSocksPort = boundSocksPort
-        val previousHttpCredentials = boundHttpCredentials
-        val previousSocksCredentials = boundSocksCredentials
         val previousIp = boundIp
         try {
-            val httpCredentials = VpnHotspotSharingManager.httpCredentials()
-            val socksCredentials = VpnHotspotSharingManager.socksCredentials()
+            val listenerCredentials = HotspotListenerCredentialsPolicy.resolve(
+                sessionCredentials = VpnHotspotSharingManager.sessionCredentials(),
+                httpEnabled = VpnHotspotSharingManager.isHttpEnabled(),
+                socksEnabled = VpnHotspotSharingManager.isSocksEnabled(),
+                httpNoPassword = VpnHotspotSharingManager.isHttpNoPasswordEnabled(),
+            )
+            val httpCredentials = listenerCredentials.http
+            val socksCredentials = listenerCredentials.socks
             val address = InetAddress.getByName(ip)
             if (boundIp != ip) {
                 closeListeners()
@@ -472,17 +476,23 @@ class HotspotManagerService : android.app.Service() {
                     val address = InetAddress.getByName(previousIp!!)
                     val rollbackHttpPort = previousHttpPort ?: VpnHotspotSharingManager.httpPort()
                     val rollbackSocksPort = previousSocksPort ?: VpnHotspotSharingManager.socksPort()
+                    val rollbackCredentials = HotspotListenerCredentialsPolicy.resolve(
+                        sessionCredentials = VpnHotspotSharingManager.sessionCredentials(),
+                        httpEnabled = VpnHotspotSharingManager.isHttpEnabled(),
+                        socksEnabled = VpnHotspotSharingManager.isSocksEnabled(),
+                        httpNoPassword = VpnHotspotSharingManager.isHttpNoPasswordEnabled(),
+                    )
                     val rollbackHttpServer = if (VpnHotspotSharingManager.isHttpEnabled()) {
                         HotspotHttpProxyServer(
                             onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP rollback failed", failure) },
-                            clientCredentials = previousHttpCredentials
+                            clientCredentials = rollbackCredentials.http
                         ).also { it.start(address, rollbackHttpPort) }
                     } else null
                     val rollbackSocksServer = try {
                         if (VpnHotspotSharingManager.isSocksEnabled()) {
                             HotspotSocks5ProxyServer(
                                 onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 rollback failed", failure) },
-                                clientCredentials = previousSocksCredentials
+                                clientCredentials = rollbackCredentials.socks
                             ).also { it.start(address, rollbackSocksPort) }
                         } else null
                     } catch (rollbackError: Exception) {
@@ -494,8 +504,8 @@ class HotspotManagerService : android.app.Service() {
                     boundIp = previousIp
                     boundHttpPort = previousHttpPort.takeIf { rollbackHttpServer != null }
                     boundSocksPort = previousSocksPort.takeIf { rollbackSocksServer != null }
-                    boundHttpCredentials = previousHttpCredentials.takeIf { rollbackHttpServer != null }
-                    boundSocksCredentials = previousSocksCredentials.takeIf { rollbackSocksServer != null }
+                    boundHttpCredentials = rollbackCredentials.http.takeIf { rollbackHttpServer != null }
+                    boundSocksCredentials = rollbackCredentials.socks.takeIf { rollbackSocksServer != null }
                     VpnHotspotSharingManager.updateHotspotIp(previousIp)
                     MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, previousIp)
                     updateHotspotNotification(active = true)

@@ -680,6 +680,7 @@ private fun VpnHotspotSharingScreen(
     var qrDialogOpen by rememberSaveable { mutableStateOf(false) }
     var httpEnabled by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.isHttpEnabled()) }
     var socksEnabled by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.isSocksEnabled()) }
+    var httpNoPassword by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.isHttpNoPasswordEnabled()) }
     var httpPort by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.httpPort().toString()) }
     var socksPort by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.socksPort().toString()) }
     var selectedWifiDirectBand by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectBand()) }
@@ -779,6 +780,23 @@ private fun VpnHotspotSharingScreen(
                             }
                         }
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(context.getString(R.string.hotspot_http_no_password), fontWeight = FontWeight.Medium)
+                            if (httpNoPassword) {
+                                Text(context.getString(R.string.hotspot_http_no_password_warning),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        Switch(
+                            checked = httpNoPassword,
+                            onCheckedChange = {
+                                httpNoPassword = it
+                                VpnHotspotSharingManager.saveHttpNoPasswordEnabled(it)
+                            },
+                            enabled = !providerLocked
+                        )
+                    }
                     Button(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !sharingBusy && (activeNow || (canStart && (httpEnabled || socksEnabled))),
@@ -836,8 +854,14 @@ private fun VpnHotspotSharingScreen(
                         androidx.compose.material3.HorizontalDivider()
                         if (httpEnabled) DetailValue("HTTP port", VpnHotspotSharingManager.httpPort().toString(), onCopy)
                         if (socksEnabled) DetailValue("SOCKS5 port", VpnHotspotSharingManager.socksPort().toString(), onCopy)
-                        DetailValue("Username", sessionCredentials?.username ?: "Unavailable", onCopy)
-                        DetailValue("Password", sessionCredentials?.password ?: "Unavailable", onCopy)
+                        if (httpEnabled && httpNoPassword) {
+                            Text("HTTP authentication: None", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (socksEnabled || (httpEnabled && !httpNoPassword)) {
+                            val credentialLabel = if (socksEnabled && httpNoPassword) "SOCKS5" else "Proxy"
+                            DetailValue("$credentialLabel username", sessionCredentials?.username ?: "Unavailable", onCopy)
+                            DetailValue("$credentialLabel password", sessionCredentials?.password ?: "Unavailable", onCopy)
+                        }
                     }
                 }
             }

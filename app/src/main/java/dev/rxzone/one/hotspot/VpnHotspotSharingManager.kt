@@ -36,6 +36,7 @@ object VpnHotspotSharingManager {
     private const val PREF_HTTP_SELECTED = "pref_vpn_hotspot_http_selected"
     private const val PREF_SOCKS_SELECTED = "pref_vpn_hotspot_socks_selected"
     private const val PREF_SESSION_CREDENTIALS = "pref_vpn_hotspot_session_credentials_v1"
+    private const val PREF_HTTP_NO_PASSWORD = "pref_vpn_hotspot_http_no_password"
     const val MODE_SYSTEM = "system"
     const val MODE_WIFI_DIRECT = "wifi_direct"
     const val WIFI_DIRECT_BAND_24GHZ = "2.4"
@@ -121,6 +122,12 @@ object VpnHotspotSharingManager {
 
     fun isHttpEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_HTTP_SELECTED, true)
     fun isSocksEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_SOCKS_SELECTED, true)
+
+    fun isHttpNoPasswordEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_HTTP_NO_PASSWORD, false)
+
+    fun saveHttpNoPasswordEnabled(enabled: Boolean) {
+        MmkvManager.encodeSettings(PREF_HTTP_NO_PASSWORD, enabled)
+    }
 
     fun startSession(httpEnabled: Boolean, socksEnabled: Boolean): String? {
         if (!httpEnabled && !socksEnabled) return "Select HTTP or SOCKS5."

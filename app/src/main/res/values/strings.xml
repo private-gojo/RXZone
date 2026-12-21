@@ -30,7 +30,9 @@
     <string name="hotspot_show_settings">Show hotspot settings</string>
     <string name="hotspot_guide_title">Guide</string>
     <string name="hotspot_guide_http_title">HTTP (Recommended)</string>
-    <string name="hotspot_guide_http_description">Wi-Fi settings → Proxy: Manual → Enter the hotspot IP address and HTTP port.</string>
+    <string name="hotspot_guide_http_description">Use the hotspot IP and HTTP port in a proxy app. When No password is OFF, enter the generated username and password. Android built-in Wi-Fi proxy settings do not support proxy authentication.</string>
+    <string name="hotspot_http_no_password">HTTP: No password</string>
+    <string name="hotspot_http_no_password_warning">Any device connected to this hotspot can use the HTTP proxy without credentials.</string>
     <string name="hotspot_guide_socks5_title">SOCKS5 (Optional)</string>
     <string name="hotspot_guide_socks5_description">For apps that support SOCKS5. Enter the hotspot IP address and SOCKS5 port.</string>
     <string name="hotspot_guide_step_1">1. Connect to a VPN profile in RXZone.</string>
