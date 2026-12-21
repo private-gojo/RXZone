@@ -1006,7 +1006,7 @@ private fun VpnHotspotSharingScreen(
                             modifier = Modifier.size(220.dp))
                         Surface(
                             modifier = Modifier.size(48.dp),
-                            color = androidx.compose.ui.graphics.Color.White,
+                            color = androidx.compose.ui.graphics.Color.Black,
                             shape = MaterialTheme.shapes.small
                         ) {
                             Image(
