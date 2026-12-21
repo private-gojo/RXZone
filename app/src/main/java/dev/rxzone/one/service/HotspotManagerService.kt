@@ -470,18 +470,20 @@ class HotspotManagerService : android.app.Service() {
                     )
                     if (previousIp != ip) return@runCatching
                     val address = InetAddress.getByName(previousIp!!)
+                    val rollbackHttpPort = previousHttpPort ?: VpnHotspotSharingManager.httpPort()
+                    val rollbackSocksPort = previousSocksPort ?: VpnHotspotSharingManager.socksPort()
                     val rollbackHttpServer = if (VpnHotspotSharingManager.isHttpEnabled()) {
                         HotspotHttpProxyServer(
                             onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP rollback failed", failure) },
                             clientCredentials = previousHttpCredentials
-                        ).also { it.start(address, previousHttpPort) }
+                        ).also { it.start(address, rollbackHttpPort) }
                     } else null
                     val rollbackSocksServer = try {
                         if (VpnHotspotSharingManager.isSocksEnabled()) {
                             HotspotSocks5ProxyServer(
                                 onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 rollback failed", failure) },
                                 clientCredentials = previousSocksCredentials
-                            ).also { it.start(address, previousSocksPort) }
+                            ).also { it.start(address, rollbackSocksPort) }
                         } else null
                     } catch (rollbackError: Exception) {
                         rollbackHttpServer?.close()
