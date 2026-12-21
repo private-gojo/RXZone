@@ -708,7 +708,7 @@ private fun VpnHotspotSharingScreen(
         !isSystem && directActive && !wifiDirectSnapshot.backendReady -> context.getString(R.string.hotspot_sharing_waiting_for_vpn)
         !isSystem && directActive -> context.getString(R.string.hotspot_wifi_direct_group_active)
         !isSystem && wifiDirectSnapshot.state == HotspotProviderState.FAILED -> context.getString(R.string.hotspot_failed)
-        else -> context.getString(R.string.hotspot_stopped_status)
+        else -> context.getString(R.string.hotspot_sharing_stopped_status)
     }
     val coreLanWarning = activeNow && MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true
     val qrSsid = wifiDirectSnapshot.ssid ?: wifiDirectSsid
