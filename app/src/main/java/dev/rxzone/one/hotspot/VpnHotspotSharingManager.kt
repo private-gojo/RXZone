@@ -33,6 +33,9 @@ object VpnHotspotSharingManager {
     private const val PREF_HTTP_CREDENTIALS = "pref_vpn_hotspot_http_credentials_v1"
     private const val PREF_SOCKS_CREDENTIALS = "pref_vpn_hotspot_socks_credentials_v1"
     private const val PREF_PROXY_AUTH_ENABLED = "pref_vpn_hotspot_proxy_auth_enabled"
+    private const val PREF_HTTP_SELECTED = "pref_vpn_hotspot_http_selected"
+    private const val PREF_SOCKS_SELECTED = "pref_vpn_hotspot_socks_selected"
+    private const val PREF_SESSION_CREDENTIALS = "pref_vpn_hotspot_session_credentials_v1"
     const val MODE_SYSTEM = "system"
     const val MODE_WIFI_DIRECT = "wifi_direct"
     const val WIFI_DIRECT_BAND_24GHZ = "2.4"
@@ -116,11 +119,32 @@ object VpnHotspotSharingManager {
     fun storedSocksCredentials(): HotspotProxyCredentials? =
         HotspotCredentialStore.loadPair(PREF_SOCKS_CREDENTIALS)
 
+    fun isHttpEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_HTTP_SELECTED, true)
+    fun isSocksEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_SOCKS_SELECTED, true)
+
+    fun startSession(httpEnabled: Boolean, socksEnabled: Boolean): String? {
+        if (!httpEnabled && !socksEnabled) return "Select HTTP or SOCKS5."
+        val alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+        val random = SecureRandom()
+        fun token(length: Int) = buildString(length) {
+            repeat(length) { append(alphabet[random.nextInt(alphabet.length)]) }
+        }
+        val username = token(5)
+        val password = token(8)
+        HotspotCredentialStore.savePair(PREF_SESSION_CREDENTIALS, username, password)?.let { return it }
+        MmkvManager.encodeSettings(PREF_HTTP_SELECTED, httpEnabled)
+        MmkvManager.encodeSettings(PREF_SOCKS_SELECTED, socksEnabled)
+        return null
+    }
+
     fun httpCredentials(): HotspotProxyCredentials? =
-        if (proxyAuthenticationEnabled()) storedHttpCredentials() else null
+        if (isHttpEnabled()) HotspotCredentialStore.loadPair(PREF_SESSION_CREDENTIALS) else null
 
     fun socksCredentials(): HotspotProxyCredentials? =
-        if (proxyAuthenticationEnabled()) storedSocksCredentials() else null
+        if (isSocksEnabled()) HotspotCredentialStore.loadPair(PREF_SESSION_CREDENTIALS) else null
+
+    fun sessionCredentials(): HotspotProxyCredentials? =
+        HotspotCredentialStore.loadPair(PREF_SESSION_CREDENTIALS)
 
     fun saveProxyAuthentication(
         enabled: Boolean,
@@ -205,11 +229,16 @@ object VpnHotspotSharingManager {
         httpPort: Int,
         socksPort: Int,
         ignoredPorts: Set<Int> = emptySet(),
+        httpEnabled: Boolean = isHttpEnabled(),
+        socksEnabled: Boolean = isSocksEnabled(),
     ): String? {
         validatePorts(httpPort, socksPort)?.let { return it }
         if (!isIpv4(ip)) return "Hotspot IPv4 address is unavailable."
 
-        listOf("HTTP" to httpPort, "SOCKS5" to socksPort).forEach { (name, port) ->
+        buildList {
+            if (httpEnabled) add("HTTP" to httpPort)
+            if (socksEnabled) add("SOCKS5" to socksPort)
+        }.forEach { (name, port) ->
             if (port in ignoredPorts) return@forEach
             try {
                 ServerSocket().use { socket ->
@@ -254,6 +283,7 @@ object VpnHotspotSharingManager {
     fun disable() {
         MmkvManager.encodeSettings(PREF_ENABLED, false)
         MmkvManager.encodeSettings(PREF_HOTSPOT_IP, "")
+        HotspotCredentialStore.clear(PREF_SESSION_CREDENTIALS)
     }
 
     private fun isIpv4(value: String): Boolean {
