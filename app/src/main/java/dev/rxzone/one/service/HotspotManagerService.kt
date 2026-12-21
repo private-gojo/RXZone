@@ -306,7 +306,9 @@ class HotspotManagerService : android.app.Service() {
                             CoreServiceManager.requestReloadIfInboundPolicyChanged()
                             lastBindError = null
                             val listenersApplied = applyHotspotAddress(snapshot.ipv4Address)
-                            if (listenersApplied && boundIp == snapshot.ipv4Address && httpServer != null && socksServer != null) {
+                            if (listenersApplied && boundIp == snapshot.ipv4Address &&
+                                (!VpnHotspotSharingManager.isHttpEnabled() || httpServer != null) &&
+                                (!VpnHotspotSharingManager.isSocksEnabled() || socksServer != null)) {
                                 val backendReady = HotspotBackendRegistry.getUpstream() != null
                                 updateHotspotNotification(active = backendReady)
                                 MessageHelper.sendMsg2UI(
@@ -403,31 +405,45 @@ class HotspotManagerService : android.app.Service() {
                 closeListeners()
                 boundIp = ip
             }
-            if (httpServer == null || boundHttpPort != httpPort || boundHttpCredentials != httpCredentials) {
+            if (VpnHotspotSharingManager.isHttpEnabled()) {
+                if (httpServer == null || boundHttpPort != httpPort || boundHttpCredentials != httpCredentials) {
+                    httpServer?.close()
+                    httpServer = null
+                    val server = HotspotHttpProxyServer(
+                        onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP proxy error", error) },
+                        onFatal = { handler.post { handleListenerFatal() } },
+                        clientCredentials = httpCredentials
+                    )
+                    server.start(address, httpPort)
+                    httpServer = server
+                    boundHttpPort = httpPort
+                    boundHttpCredentials = httpCredentials
+                }
+            } else {
                 httpServer?.close()
                 httpServer = null
-                val server = HotspotHttpProxyServer(
-                    onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP proxy error", error) },
-                    onFatal = { handler.post { handleListenerFatal() } },
-                    clientCredentials = httpCredentials
-                )
-                server.start(address, httpPort)
-                httpServer = server
-                boundHttpPort = httpPort
-                boundHttpCredentials = httpCredentials
+                boundHttpPort = null
+                boundHttpCredentials = null
             }
-            if (socksServer == null || boundSocksPort != socksPort || boundSocksCredentials != socksCredentials) {
+            if (VpnHotspotSharingManager.isSocksEnabled()) {
+                if (socksServer == null || boundSocksPort != socksPort || boundSocksCredentials != socksCredentials) {
+                    socksServer?.close()
+                    socksServer = null
+                    val server = HotspotSocks5ProxyServer(
+                        onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 proxy error", error) },
+                        onFatal = { handler.post { handleListenerFatal() } },
+                        clientCredentials = socksCredentials
+                    )
+                    server.start(address, socksPort)
+                    socksServer = server
+                    boundSocksPort = socksPort
+                    boundSocksCredentials = socksCredentials
+                }
+            } else {
                 socksServer?.close()
                 socksServer = null
-                val server = HotspotSocks5ProxyServer(
-                    onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 proxy error", error) },
-                    onFatal = { handler.post { handleListenerFatal() } },
-                    clientCredentials = socksCredentials
-                )
-                server.start(address, socksPort)
-                socksServer = server
-                boundSocksPort = socksPort
-                boundSocksCredentials = socksCredentials
+                boundSocksPort = null
+                boundSocksCredentials = null
             }
             VpnHotspotSharingManager.updateHotspotIp(ip)
             val backendReady = HotspotBackendRegistry.getUpstream() != null
