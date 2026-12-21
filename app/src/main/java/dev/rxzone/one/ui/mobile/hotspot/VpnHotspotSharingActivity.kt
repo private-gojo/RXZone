@@ -608,6 +608,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                 }
                 val bindError = VpnHotspotSharingManager.validateBindings(ip, httpPort, socksPort)
                 if (bindError != null) {
+                    VpnHotspotSharingManager.disable()
                     statusMessage = bindError
                 } else {
                     sharingBusy = true
@@ -619,6 +620,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                         hotspotIp = ip
                         statusMessage = getString(R.string.hotspot_sharing_waiting_for_vpn)
                     } catch (error: Exception) {
+                        VpnHotspotSharingManager.disable()
                         sharingBusy = false
                         statusMessage = error.message ?: getString(R.string.hotspot_sharing_start_failed)
                     }
@@ -754,7 +756,7 @@ private fun VpnHotspotSharingScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Surface(
-                            modifier = Modifier.weight(1f).clickable(enabled = !providerLocked) { httpEnabled = !httpEnabled },
+                            modifier = Modifier.weight(1f),
                             shape = MaterialTheme.shapes.large,
                             color = if (httpEnabled) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
                         ) {
@@ -764,7 +766,7 @@ private fun VpnHotspotSharingScreen(
                             }
                         }
                         Surface(
-                            modifier = Modifier.weight(1f).clickable(enabled = !providerLocked) { socksEnabled = !socksEnabled },
+                            modifier = Modifier.weight(1f),
                             shape = MaterialTheme.shapes.large,
                             color = if (socksEnabled) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
                         ) {
