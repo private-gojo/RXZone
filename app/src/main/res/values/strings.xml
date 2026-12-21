@@ -732,6 +732,9 @@
     <string name="hotspot_save_wifi_details">Save Wi-Fi details</string>
     <string name="hotspot_save_proxy_ports">Save proxy ports</string>
     <string name="hotspot_proxy_host">Proxy Host</string>
+    <string name="hotspot_proxy_ip">Proxy IP</string>
+    <string name="hotspot_system_hotspot_standby">System Hotspot Standby</string>
+    <string name="hotspot_in_app_hotspot_standby">In-App Hotspot Standby</string>
     <string name="hotspot_waiting_wifi_direct_interface">Waiting for Wi-Fi Direct interface…</string>
     <string name="hotspot_interface_format">Interface: %1$s</string>
     <string name="hotspot_operating_band_format">Operating band: %1$s</string>
