@@ -32,6 +32,7 @@ object VpnHotspotSharingManager {
     private const val PREF_WIFI_DIRECT_OWNED_GROUP = "pref_vpn_hotspot_wifi_direct_owned_group"
     private const val PREF_HTTP_CREDENTIALS = "pref_vpn_hotspot_http_credentials_v1"
     private const val PREF_SOCKS_CREDENTIALS = "pref_vpn_hotspot_socks_credentials_v1"
+    private const val PREF_PROXY_AUTH_ENABLED = "pref_vpn_hotspot_proxy_auth_enabled"
     const val MODE_SYSTEM = "system"
     const val MODE_WIFI_DIRECT = "wifi_direct"
     const val WIFI_DIRECT_BAND_24GHZ = "2.4"
@@ -100,11 +101,38 @@ object VpnHotspotSharingManager {
         return null
     }
 
-    fun httpCredentials(): HotspotProxyCredentials? =
+    fun proxyAuthenticationEnabled(): Boolean =
+        MmkvManager.decodeSettingsBool(PREF_PROXY_AUTH_ENABLED, false)
+
+    fun storedHttpCredentials(): HotspotProxyCredentials? =
         HotspotCredentialStore.loadPair(PREF_HTTP_CREDENTIALS)
 
-    fun socksCredentials(): HotspotProxyCredentials? =
+    fun storedSocksCredentials(): HotspotProxyCredentials? =
         HotspotCredentialStore.loadPair(PREF_SOCKS_CREDENTIALS)
+
+    fun httpCredentials(): HotspotProxyCredentials? =
+        if (proxyAuthenticationEnabled()) storedHttpCredentials() else null
+
+    fun socksCredentials(): HotspotProxyCredentials? =
+        if (proxyAuthenticationEnabled()) storedSocksCredentials() else null
+
+    fun saveProxyAuthentication(
+        enabled: Boolean,
+        httpUsername: String,
+        httpPassword: String,
+        socksUsername: String,
+        socksPassword: String,
+    ): String? {
+        if (!enabled) {
+            MmkvManager.encodeSettings(PREF_PROXY_AUTH_ENABLED, false)
+            return null
+        }
+        if (':' in httpUsername) return "HTTP username can't contain ':'."
+        HotspotCredentialStore.savePair(PREF_HTTP_CREDENTIALS, httpUsername, httpPassword)?.let { return it }
+        HotspotCredentialStore.savePair(PREF_SOCKS_CREDENTIALS, socksUsername, socksPassword)?.let { return it }
+        MmkvManager.encodeSettings(PREF_PROXY_AUTH_ENABLED, true)
+        return null
+    }
 
     fun saveHttpCredentials(username: String, password: String): String? {
         if (':' in username) return "HTTP username can't contain ':'."
