@@ -700,7 +700,7 @@ private fun VpnHotspotSharingScreen(
     val providerLocked = sharingBusy || sharingActive || directStarting || directActive
     val activeNow = if (isSystem) sharingActive else directActive
     val host = if (isSystem) hotspotIp else wifiDirectSnapshot.ipv4Address
-    val canStart = portError == null && if (isSystem) hotspotIp != null else wifiDirectSupported
+    val canStart = portError == null && (if (isSystem) hotspotIp != null else wifiDirectSupported)
     val status = when {
         sharingBusy || directStarting -> context.getString(R.string.hotspot_sharing_busy)
         isSystem && sharingActive && !sharingBackendReady -> context.getString(R.string.hotspot_sharing_waiting_for_vpn)
@@ -708,7 +708,7 @@ private fun VpnHotspotSharingScreen(
         !isSystem && directActive && !wifiDirectSnapshot.backendReady -> context.getString(R.string.hotspot_sharing_waiting_for_vpn)
         !isSystem && directActive -> context.getString(R.string.hotspot_wifi_direct_group_active)
         !isSystem && wifiDirectSnapshot.state == HotspotProviderState.FAILED -> context.getString(R.string.hotspot_failed)
-        else -> context.getString(R.string.hotspot_standby)
+        else -> context.getString(R.string.hotspot_stopped_status)
     }
     val coreLanWarning = activeNow && MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true
     val qrSsid = wifiDirectSnapshot.ssid ?: wifiDirectSsid
@@ -835,7 +835,7 @@ private fun VpnHotspotSharingScreen(
                         }
                         OutlinedTextField(value = wifiDirectSsid, onValueChange = { wifiDirectSsid = it; wifiDirectSaveMessage = "" },
                             modifier = Modifier.fillMaxWidth(), enabled = !sharingBusy && !directActive, singleLine = true,
-                            label = { Text(context.getString(R.string.hotspot_wifi_name)) })
+                            label = { Text(context.getString(R.string.hotspot_wifi_name_ssid)) })
                         OutlinedTextField(value = wifiDirectPassphrase, onValueChange = { wifiDirectPassphrase = it; wifiDirectSaveMessage = "" },
                             modifier = Modifier.fillMaxWidth(), enabled = !sharingBusy && !directActive, singleLine = true,
                             label = { Text(context.getString(R.string.hotspot_password)) },
@@ -859,7 +859,7 @@ private fun VpnHotspotSharingScreen(
 
                     Button(
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !sharingBusy && if (isSystem) (sharingActive || canStart) else wifiDirectSupported && (directActive || canStart),
+                        enabled = !sharingBusy && (if (isSystem) (sharingActive || canStart) else wifiDirectSupported && (directActive || canStart)),
                         onClick = {
                             if (isSystem) {
                                 if (sharingActive) onStopSharing()
