@@ -1023,7 +1023,7 @@ private fun VpnHotspotSharingScreen(
                             contentDescription = context.getString(R.string.hotspot_wifi_connection_qr_code),
                             modifier = Modifier.size(220.dp))
                         if (!directActive) {
-                            Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                                 shape = MaterialTheme.shapes.large) {
                                 Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
