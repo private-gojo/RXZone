@@ -467,26 +467,30 @@ class HotspotManagerService : android.app.Service() {
                     VpnHotspotSharingManager.savePorts(previousHttpPort!!, previousSocksPort!!)
                     if (previousIp != ip) return@runCatching
                     val address = InetAddress.getByName(previousIp!!)
-                    val httpServer = HotspotHttpProxyServer(
-                        onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP rollback failed", failure) },
-                        clientCredentials = previousHttpCredentials
-                    ).also { it.start(address, previousHttpPort) }
-                    val socksServer = try {
-                        HotspotSocks5ProxyServer(
-                            onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 rollback failed", failure) },
-                            clientCredentials = previousSocksCredentials
-                        ).also { it.start(address, previousSocksPort) }
+                    val rollbackHttpServer = if (VpnHotspotSharingManager.isHttpEnabled()) {
+                        HotspotHttpProxyServer(
+                            onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP rollback failed", failure) },
+                            clientCredentials = previousHttpCredentials
+                        ).also { it.start(address, previousHttpPort) }
+                    } else null
+                    val rollbackSocksServer = try {
+                        if (VpnHotspotSharingManager.isSocksEnabled()) {
+                            HotspotSocks5ProxyServer(
+                                onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 rollback failed", failure) },
+                                clientCredentials = previousSocksCredentials
+                            ).also { it.start(address, previousSocksPort) }
+                        } else null
                     } catch (rollbackError: Exception) {
-                        httpServer.close()
+                        rollbackHttpServer?.close()
                         throw rollbackError
                     }
-                    this.httpServer = httpServer
-                    this.socksServer = socksServer
+                    this.httpServer = rollbackHttpServer
+                    this.socksServer = rollbackSocksServer
                     boundIp = previousIp
-                    boundHttpPort = previousHttpPort
-                    boundSocksPort = previousSocksPort
-                    boundHttpCredentials = previousHttpCredentials
-                    boundSocksCredentials = previousSocksCredentials
+                    boundHttpPort = previousHttpPort.takeIf { rollbackHttpServer != null }
+                    boundSocksPort = previousSocksPort.takeIf { rollbackSocksServer != null }
+                    boundHttpCredentials = previousHttpCredentials.takeIf { rollbackHttpServer != null }
+                    boundSocksCredentials = previousSocksCredentials.takeIf { rollbackSocksServer != null }
                     VpnHotspotSharingManager.updateHotspotIp(previousIp)
                     MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, previousIp)
                     updateHotspotNotification(active = true)
