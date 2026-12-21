@@ -102,7 +102,13 @@ object VpnHotspotSharingManager {
     }
 
     fun proxyAuthenticationEnabled(): Boolean =
-        MmkvManager.decodeSettingsBool(PREF_PROXY_AUTH_ENABLED, false)
+        MmkvManager.decodeSettingsBool(
+            PREF_PROXY_AUTH_ENABLED,
+            runCatching {
+                HotspotCredentialStore.loadPair(PREF_HTTP_CREDENTIALS) != null ||
+                    HotspotCredentialStore.loadPair(PREF_SOCKS_CREDENTIALS) != null
+            }.getOrDefault(false)
+        )
 
     fun storedHttpCredentials(): HotspotProxyCredentials? =
         HotspotCredentialStore.loadPair(PREF_HTTP_CREDENTIALS)
@@ -128,9 +134,24 @@ object VpnHotspotSharingManager {
             return null
         }
         if (':' in httpUsername) return "HTTP username can't contain ':'."
+        validateProxyCredentialPair("HTTP", httpUsername, httpPassword)?.let { return it }
+        validateProxyCredentialPair("SOCKS5", socksUsername, socksPassword)?.let { return it }
         HotspotCredentialStore.savePair(PREF_HTTP_CREDENTIALS, httpUsername, httpPassword)?.let { return it }
         HotspotCredentialStore.savePair(PREF_SOCKS_CREDENTIALS, socksUsername, socksPassword)?.let { return it }
         MmkvManager.encodeSettings(PREF_PROXY_AUTH_ENABLED, true)
+        return null
+    }
+
+    private fun validateProxyCredentialPair(protocol: String, username: String, password: String): String? {
+        if (username.isBlank() && password.isBlank()) return null
+        if (username.isBlank() || password.isBlank()) {
+            return "$protocol: enter both username and password, or leave both blank."
+        }
+        if (username.toByteArray(Charsets.UTF_8).size !in 1..255 ||
+            password.toByteArray(Charsets.UTF_8).size !in 1..255
+        ) {
+            return "$protocol: username and password must each be 1 to 255 UTF-8 bytes."
+        }
         return null
     }
 
