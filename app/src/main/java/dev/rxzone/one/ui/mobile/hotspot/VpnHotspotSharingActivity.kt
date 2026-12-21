@@ -748,7 +748,7 @@ private fun VpnHotspotSharingScreen(
                             color = if (activeNow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         Column(Modifier.weight(1f)) {
                             Text(statusTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                            if (activeNow && !sharingBackendReady && isSystem) {
+                            if (activeNow && !(if (isSystem) sharingBackendReady else wifiDirectSnapshot.backendReady)) {
                                 Text(context.getString(R.string.hotspot_sharing_waiting_for_vpn),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -835,31 +835,35 @@ private fun VpnHotspotSharingScreen(
                     Text("Create a network", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Surface(
-                            modifier = Modifier.weight(1f).clickable(enabled = !providerLocked) {
-                                onSelectProviderMode(VpnHotspotSharingManager.MODE_SYSTEM)
-                            },
+                            modifier = Modifier.weight(1f),
                             shape = MaterialTheme.shapes.large,
                             color = if (isSystem) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
                         ) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = isSystem, onClick = {
-                                    onSelectProviderMode(VpnHotspotSharingManager.MODE_SYSTEM)
-                                }, enabled = !providerLocked)
-                                Text("Wi-Fi Hotspot", style = MaterialTheme.typography.labelLarge)
+                            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Wi-Fi Hotspot", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                                Switch(
+                                    checked = isSystem,
+                                    onCheckedChange = { enabled ->
+                                        onSelectProviderMode(if (enabled) VpnHotspotSharingManager.MODE_SYSTEM else VpnHotspotSharingManager.MODE_WIFI_DIRECT)
+                                    },
+                                    enabled = !providerLocked && (isSystem || wifiDirectSupported)
+                                )
                             }
                         }
                         Surface(
-                            modifier = Modifier.weight(1f).clickable(enabled = !providerLocked && wifiDirectSupported) {
-                                onSelectProviderMode(VpnHotspotSharingManager.MODE_WIFI_DIRECT)
-                            },
+                            modifier = Modifier.weight(1f),
                             shape = MaterialTheme.shapes.large,
                             color = if (!isSystem) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
                         ) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = !isSystem, onClick = {
-                                    onSelectProviderMode(VpnHotspotSharingManager.MODE_WIFI_DIRECT)
-                                }, enabled = !providerLocked && wifiDirectSupported)
-                                Text("Wi-Fi Direct", style = MaterialTheme.typography.labelLarge)
+                            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Wi-Fi Direct", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                                Switch(
+                                    checked = !isSystem,
+                                    onCheckedChange = { enabled ->
+                                        onSelectProviderMode(if (enabled) VpnHotspotSharingManager.MODE_WIFI_DIRECT else VpnHotspotSharingManager.MODE_SYSTEM)
+                                    },
+                                    enabled = !providerLocked && (isSystem || wifiDirectSupported)
+                                )
                             }
                         }
                     }
