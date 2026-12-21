@@ -461,10 +461,13 @@ class HotspotManagerService : android.app.Service() {
             LogUtil.e(AppConfig.TAG, "Failed to bind hotspot proxy listener", error)
             lastBindError = error.message ?: error.javaClass.simpleName
             closeListeners()
-            val canRollback = previousHttpPort != null && previousSocksPort != null
+            val canRollback = previousIp != null && (previousHttpPort != null || previousSocksPort != null)
             if (canRollback) {
                 runCatching {
-                    VpnHotspotSharingManager.savePorts(previousHttpPort!!, previousSocksPort!!)
+                    VpnHotspotSharingManager.savePorts(
+                        previousHttpPort ?: VpnHotspotSharingManager.httpPort(),
+                        previousSocksPort ?: VpnHotspotSharingManager.socksPort()
+                    )
                     if (previousIp != ip) return@runCatching
                     val address = InetAddress.getByName(previousIp!!)
                     val rollbackHttpServer = if (VpnHotspotSharingManager.isHttpEnabled()) {
