@@ -927,7 +927,12 @@ private fun VpnHotspotSharingScreen(
                             wifiDirectSsid = it
                             wifiDirectSaveMessage = ""
                         }, modifier = Modifier.fillMaxWidth(), enabled = !providerLocked, singleLine = true,
-                            label = { Text(context.getString(R.string.hotspot_wifi_name_ssid)) })
+                            label = { Text(context.getString(R.string.hotspot_wifi_name_ssid)) },
+                            trailingIcon = {
+                                IconButton(onClick = { onCopy(wifiDirectSsid) }) {
+                                    Icon(painterResource(R.drawable.ic_content_copy_24dp), contentDescription = "Copy Wi-Fi name")
+                                }
+                            })
                         OutlinedTextField(value = wifiDirectPassphrase, onValueChange = {
                             wifiDirectPassphrase = it
                             wifiDirectSaveMessage = ""
@@ -935,8 +940,13 @@ private fun VpnHotspotSharingScreen(
                             label = { Text(context.getString(R.string.hotspot_password)) },
                             visualTransformation = if (wifiDirectPassphraseVisible) VisualTransformation.None else PasswordVisualTransformation(),
                             trailingIcon = {
-                                TextButton(onClick = { wifiDirectPassphraseVisible = !wifiDirectPassphraseVisible }) {
-                                    Text(context.getString(if (wifiDirectPassphraseVisible) R.string.hotspot_hide else R.string.hotspot_show))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { onCopy(wifiDirectPassphrase) }) {
+                                        Icon(painterResource(R.drawable.ic_content_copy_24dp), contentDescription = "Copy Wi-Fi password")
+                                    }
+                                    TextButton(onClick = { wifiDirectPassphraseVisible = !wifiDirectPassphraseVisible }) {
+                                        Text(context.getString(if (wifiDirectPassphraseVisible) R.string.hotspot_hide else R.string.hotspot_show))
+                                    }
                                 }
                             })
                         Row(verticalAlignment = Alignment.CenterVertically) {
