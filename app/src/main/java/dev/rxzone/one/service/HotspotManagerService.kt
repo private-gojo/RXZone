@@ -220,7 +220,8 @@ class HotspotManagerService : android.app.Service() {
         val listenersBound = snapshot.state == HotspotProviderState.ACTIVE &&
             snapshot.ipv4Address != null &&
             boundIp == snapshot.ipv4Address &&
-            httpServer != null && socksServer != null
+            (!VpnHotspotSharingManager.isHttpEnabled() || httpServer != null) &&
+            (!VpnHotspotSharingManager.isSocksEnabled() || socksServer != null)
         val backendReady = listenersBound && HotspotBackendRegistry.getUpstream() != null
         val published = if (snapshot.state == HotspotProviderState.ACTIVE) {
             snapshot.copy(
@@ -494,7 +495,8 @@ class HotspotManagerService : android.app.Service() {
                 }
             }
             val rollbackSucceeded = previousIp == ip &&
-                httpServer != null && socksServer != null &&
+                (!VpnHotspotSharingManager.isHttpEnabled() || httpServer != null) &&
+                (!VpnHotspotSharingManager.isSocksEnabled() || socksServer != null) &&
                 boundIp == previousIp &&
                 boundHttpPort == previousHttpPort &&
                 boundSocksPort == previousSocksPort
@@ -547,7 +549,9 @@ class HotspotManagerService : android.app.Service() {
         }
         val rebound = !ip.isNullOrBlank() &&
             applyHotspotAddress(ip) &&
-            boundIp == ip && httpServer != null && socksServer != null
+            boundIp == ip &&
+            (!VpnHotspotSharingManager.isHttpEnabled() || httpServer != null) &&
+            (!VpnHotspotSharingManager.isSocksEnabled() || socksServer != null)
         lastBindError = null
         if (rebound) {
             listenerRecoveryPending = false
