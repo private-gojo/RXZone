@@ -992,6 +992,17 @@ private fun VpnHotspotSharingScreen(
                         Image(bitmap = qrBitmap.asImageBitmap(),
                             contentDescription = context.getString(R.string.hotspot_wifi_connection_qr_code),
                             modifier = Modifier.size(220.dp))
+                        Surface(
+                            modifier = Modifier.size(48.dp),
+                            color = androidx.compose.ui.graphics.Color.White,
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Image(
+                                painter = painterResource(R.mipmap.ic_launcher),
+                                contentDescription = null,
+                                modifier = Modifier.padding(5.dp)
+                            )
+                        }
                         if (!directActive) {
                             Surface(
                                 modifier = Modifier.size(220.dp),
