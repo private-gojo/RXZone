@@ -80,6 +80,8 @@ import dev.rxzone.one.hotspot.HotspotProviderSnapshot
 import dev.rxzone.one.hotspot.HotspotProviderState
 import dev.rxzone.one.hotspot.HotspotRuntimeCapabilities
 import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.QRCodeWriter
 import dev.rxzone.one.ui.mobile.base.HelperBaseComponentActivity
 import dev.rxzone.one.util.Utils
@@ -1008,9 +1010,9 @@ private fun VpnHotspotSharingScreen(
                             shape = MaterialTheme.shapes.small
                         ) {
                             Image(
-                                painter = painterResource(R.mipmap.ic_launcher),
+                                painter = painterResource(R.mipmap.ic_launcher_foreground),
                                 contentDescription = null,
-                                modifier = Modifier.padding(5.dp)
+                                modifier = Modifier
                             )
                         }
                         if (!directActive) {
@@ -1070,12 +1072,15 @@ private fun String.wifiQrEscape(): String = replace("\\", "\\\\")
     .replace("\"", "\\\"").replace(";", "\\;").replace(":", "\\:").replace(",", "\\,")
 
 private fun createWifiQrBitmap(content: String): Bitmap? = runCatching {
-    val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 360, 360)
-    Bitmap.createBitmap(360, 360, Bitmap.Config.ARGB_8888).also { bitmap ->
+    val hints = mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.H)
+    val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 360, 360, hints)
+    val pixels = IntArray(360 * 360)
+    for (y in 0 until 360) {
         for (x in 0 until 360) {
-            for (y in 0 until 360) {
-                bitmap.setPixel(x, y, if (matrix[x, y]) Color.BLACK else Color.WHITE)
-            }
+            pixels[y * 360 + x] = if (matrix[x, y]) Color.BLACK else Color.WHITE
         }
+    }
+    Bitmap.createBitmap(360, 360, Bitmap.Config.ARGB_8888).apply {
+        setPixels(pixels, 0, 360, 0, 0, 360, 360)
     }
 }.getOrNull()
