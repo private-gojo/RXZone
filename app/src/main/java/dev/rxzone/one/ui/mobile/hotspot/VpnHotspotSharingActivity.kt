@@ -677,14 +677,12 @@ private fun VpnHotspotSharingScreen(
     var socksCredentialMessage by rememberSaveable { mutableStateOf(initialSocks.exceptionOrNull()?.message.orEmpty()) }
     var selectedWifiDirectBand by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectBand()) }
     var wifiDirectSsid by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectSsid()) }
-    var wifiDirectPassphrase by remember { mutableStateOf("") }
+    val initialWifiDirectPassphrase = remember { runCatching { VpnHotspotSharingManager.wifiDirectPassphrase() } }
+    var wifiDirectPassphrase by remember { mutableStateOf(initialWifiDirectPassphrase.getOrDefault("")) }
     var wifiDirectPassphraseVisible by remember { mutableStateOf(false) }
-    var wifiDirectSaveMessage by rememberSaveable { mutableStateOf("") }
-
-    LaunchedEffect(Unit) {
-        runCatching { VpnHotspotSharingManager.wifiDirectPassphrase() }
-            .onSuccess { wifiDirectPassphrase = it }
-            .onFailure { wifiDirectSaveMessage = it.message ?: context.getString(R.string.hotspot_wifi_direct_passphrase_unavailable) }
+    var wifiDirectSaveMessage by rememberSaveable {
+        mutableStateOf(initialWifiDirectPassphrase.exceptionOrNull()?.message
+            ?: if (initialWifiDirectPassphrase.isFailure) context.getString(R.string.hotspot_wifi_direct_passphrase_unavailable) else "")
     }
     LaunchedEffect(selectedProviderMode) {
         onCardExpandedChanged(selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM)
@@ -702,7 +700,8 @@ private fun VpnHotspotSharingScreen(
     val host = if (isSystem) hotspotIp else wifiDirectSnapshot.ipv4Address
     val canStart = portError == null && (if (isSystem) hotspotIp != null else wifiDirectSupported)
     val status = when {
-        sharingBusy || directStarting -> context.getString(R.string.hotspot_sharing_busy)
+        isSystem && sharingBusy -> context.getString(R.string.hotspot_sharing_busy)
+        !isSystem && directStarting -> context.getString(R.string.hotspot_starting_wifi_direct_group)
         isSystem && sharingActive && !sharingBackendReady -> context.getString(R.string.hotspot_sharing_waiting_for_vpn)
         isSystem && sharingActive -> context.getString(R.string.hotspot_sharing_running_status)
         !isSystem && directActive && !wifiDirectSnapshot.backendReady -> context.getString(R.string.hotspot_sharing_waiting_for_vpn)
@@ -711,10 +710,14 @@ private fun VpnHotspotSharingScreen(
         else -> context.getString(R.string.hotspot_sharing_stopped_status)
     }
     val coreLanWarning = activeNow && MmkvManager.decodeSettingsBool(AppConfig.PREF_PROXY_SHARING) == true
-    val qrSsid = wifiDirectSnapshot.ssid ?: wifiDirectSsid
-    val qrPassword = wifiDirectSnapshot.passphrase ?: wifiDirectPassphrase
+    val snapshotHasGroupCredentials = wifiDirectSnapshot.state == HotspotProviderState.STARTING ||
+        wifiDirectSnapshot.state == HotspotProviderState.ACTIVE
+    val qrSsid = if (snapshotHasGroupCredentials) wifiDirectSnapshot.ssid ?: wifiDirectSsid else wifiDirectSsid
+    val qrPassword = if (snapshotHasGroupCredentials) wifiDirectSnapshot.passphrase ?: wifiDirectPassphrase else wifiDirectPassphrase
     val qrPayload = "WIFI:T:WPA;S:" + qrSsid.wifiQrEscape() + ";P:" + qrPassword.wifiQrEscape() + ";;"
-    val qrBitmap = remember(qrPayload) { createWifiQrBitmap(qrPayload) }
+    val qrBitmap = remember(qrPayload) {
+        if (qrSsid.isNotBlank() && qrPassword.length >= 8) createWifiQrBitmap(qrPayload) else null
+    }
 
     Scaffold(topBar = {
         TopAppBar(
@@ -849,7 +852,7 @@ private fun VpnHotspotSharingScreen(
                             wifiDirectSaveMessage = onSaveWifiDirectCredentials(wifiDirectSsid, wifiDirectPassphrase)
                                 ?: context.getString(R.string.hotspot_wifi_direct_credentials_saved)
                         }) { Text(context.getString(R.string.hotspot_save)) }
-                        if (directActive && qrBitmap != null) {
+                        if (qrBitmap != null) {
                             Image(bitmap = qrBitmap.asImageBitmap(),
                                 contentDescription = context.getString(R.string.hotspot_wifi_connection_qr_code),
                                 modifier = Modifier.size(168.dp).align(Alignment.CenterHorizontally))
@@ -875,7 +878,7 @@ private fun VpnHotspotSharingScreen(
                         }
                     ) {
                         Text(when {
-                            sharingBusy || directStarting -> context.getString(R.string.hotspot_sharing_busy)
+                            isSystem && sharingBusy -> context.getString(R.string.hotspot_sharing_busy)
                             activeNow -> context.getString(if (isSystem) R.string.hotspot_stop_sharing else R.string.hotspot_stop_wifi_direct)
                             else -> context.getString(if (isSystem) R.string.hotspot_start_sharing else R.string.hotspot_start_wifi_direct)
                         })
