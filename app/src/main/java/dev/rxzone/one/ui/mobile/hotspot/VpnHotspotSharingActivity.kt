@@ -709,7 +709,7 @@ private fun VpnHotspotSharingScreen(
         else -> "Nothing shared yet"
     }
     val sessionCredentials = remember(activeNow) {
-        if (activeNow) VpnHotspotSharingManager.sessionCredentials() else null
+        if (activeNow) runCatching { VpnHotspotSharingManager.sessionCredentials() }.getOrNull() else null
     }
     val snapshotHasGroupCredentials = wifiDirectSnapshot.state == HotspotProviderState.STARTING ||
         wifiDirectSnapshot.state == HotspotProviderState.ACTIVE
