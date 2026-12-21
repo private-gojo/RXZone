@@ -945,7 +945,7 @@ private fun VpnHotspotSharingScreen(
                                 Text(context.getString(if (httpPasswordVisible) R.string.hotspot_hide else R.string.hotspot_show))
                             } })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(Modifier.weight(1f), onClick = {
+                            Button(modifier = Modifier.weight(1f), onClick = {
                                 val result = runCatching { VpnHotspotSharingManager.saveHttpCredentials(httpUsername, httpPassword) }
                                 httpCredentialMessage = result.getOrNull() ?: result.exceptionOrNull()?.message
                                     ?: context.getString(if (httpUsername.isBlank()) R.string.hotspot_http_authentication_disabled else R.string.hotspot_http_credentials_saved)
@@ -973,7 +973,7 @@ private fun VpnHotspotSharingScreen(
                                 Text(context.getString(if (socksPasswordVisible) R.string.hotspot_hide else R.string.hotspot_show))
                             } })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(Modifier.weight(1f), onClick = {
+                            Button(modifier = Modifier.weight(1f), onClick = {
                                 val result = runCatching { VpnHotspotSharingManager.saveSocksCredentials(socksUsername, socksPassword) }
                                 socksCredentialMessage = result.getOrNull() ?: result.exceptionOrNull()?.message
                                     ?: context.getString(if (socksUsername.isBlank()) R.string.hotspot_socks5_authentication_disabled else R.string.hotspot_socks5_credentials_saved)
