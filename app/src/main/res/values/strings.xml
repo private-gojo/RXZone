@@ -683,6 +683,11 @@
     <string name="hotspot_proxy_sharing">Proxy sharing</string>
     <string name="hotspot_core_lan_warning">Core LAN access is turned off while hotspot sharing is on. The tunnel will restart briefly.</string>
     <string name="hotspot_proxy_authentication">Proxy Authentication</string>
+    <string name="hotspot_generate_qr_code">Generate QR Code</string>
+    <string name="hotspot_qr_locked">QR code locked</string>
+    <string name="hotspot_qr_start_to_scan">Start Wi-Fi Direct to unlock scanning.</string>
+    <string name="hotspot_save_ports">Save Ports</string>
+    <string name="hotspot_proxy_settings_saved">Proxy settings saved.</string>
     <string name="hotspot_optional_client_credentials">Optional client credentials. Leave both fields blank to disable authentication. HTTP and SOCKS5 use separate credentials.</string>
     <string name="hotspot_http_basic">HTTP</string>
     <string name="hotspot_http_auth_note">Android built-in Wi-Fi proxy has no username or password fields. Leave HTTP credentials blank when using it.</string>
