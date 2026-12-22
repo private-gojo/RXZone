@@ -6,9 +6,27 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 class HotspotSocks5ProxyServerTest {
+    private val credentials = HotspotProxyCredentials("rx-user", "rx-pass")
+
+    @Test
+    fun noAuthMethodDoesNotRecordAuthenticationFailures() {
+        val ip = "192.0.2.34"
+        HotspotAuthThrottle.shared.clear()
+        val authenticated = HotspotSocks5ProxyServer(clientCredentials = credentials)
+        repeat(4) {
+            assertEquals(false, authenticated.negotiateClient(ByteArrayInputStream(byteArrayOf(5, 1, 2, 1, 1, 120, 1, 120)), ByteArrayOutputStream(), ip))
+        }
+        val output = ByteArrayOutputStream()
+        assertEquals(true, HotspotSocks5ProxyServer().negotiateClient(ByteArrayInputStream(byteArrayOf(5, 1, 0)), output, ip))
+        assertEquals(listOf<Byte>(5, 0), output.toByteArray().toList())
+        assertEquals(false, authenticated.negotiateClient(ByteArrayInputStream(byteArrayOf(5, 1, 2, 1, 1, 120, 1, 120)), ByteArrayOutputStream(), ip))
+        assertEquals(true, HotspotAuthThrottle.shared.isBlocked(ip))
+    }
+
     private val server = HotspotSocks5ProxyServer()
 
     @Test
