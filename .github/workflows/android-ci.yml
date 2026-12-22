@@ -8,11 +8,13 @@ on:
       - feature/vpn-hotspot-sharing-rxzone
       - spike/wifi-direct-hotspot
       - fix/hotspot-runtime-capabilities
+      - fix/**
       - feature/hotspot-standalone
   pull_request:
     branches:
       - identity/rxzone-package
       - develop
+      - feature/hotspot-standalone
   workflow_dispatch:
 
 permissions:
@@ -98,6 +100,7 @@ jobs:
         run: |
           mkdir -p ../../app/build/reports/licenses
           "$(go env GOPATH)/bin/go-licenses" report ./... > ../../app/build/reports/licenses/androidlibxraylite-go.csv
+
       - name: Generate in-app Third-party licenses screen
         run: python3 scripts/generate_third_party_licenses.py
 
@@ -108,6 +111,7 @@ jobs:
           path: app/src/main/assets/open_source_licenses.html
           if-no-files-found: error
           retention-days: 7
+
       - name: Upload release dependency license reports
         if: success()
         uses: actions/upload-artifact@v7

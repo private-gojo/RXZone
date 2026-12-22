@@ -6,9 +6,27 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 class HotspotSocks5ProxyServerTest {
+    private val credentials = HotspotProxyCredentials("rx-user", "rx-pass")
+
+    @Test
+    fun noAuthMethodDoesNotRecordAuthenticationFailures() {
+        val ip = "192.0.2.34"
+        HotspotAuthThrottle.shared.clear()
+        val authenticated = HotspotSocks5ProxyServer(clientCredentials = credentials)
+        repeat(4) {
+            assertEquals(false, authenticated.negotiateClient(ByteArrayInputStream(byteArrayOf(5, 1, 2, 1, 1, 120, 1, 120)), ByteArrayOutputStream(), ip))
+        }
+        val output = ByteArrayOutputStream()
+        assertEquals(true, HotspotSocks5ProxyServer().negotiateClient(ByteArrayInputStream(byteArrayOf(5, 1, 0)), output, ip))
+        assertEquals(listOf<Byte>(5, 0), output.toByteArray().toList())
+        assertEquals(false, authenticated.negotiateClient(ByteArrayInputStream(byteArrayOf(5, 1, 2, 1, 1, 120, 1, 120)), ByteArrayOutputStream(), ip))
+        assertEquals(true, HotspotAuthThrottle.shared.isBlocked(ip))
+    }
+
     private val server = HotspotSocks5ProxyServer()
 
     @Test
@@ -148,6 +166,26 @@ class HotspotSocks5ProxyServerTest {
     }
 
     @Test
+    fun blockedClientIsRejectedBeforeValidSocksCredentialsAreChecked() {
+        HotspotAuthThrottle.shared.clear()
+        val proxy = HotspotSocks5ProxyServer(clientCredentials = HotspotProxyCredentials("rx-user", "rx-pass"))
+        fun packet(password: String): ByteArray {
+            val user = "rx-user".toByteArray()
+            val pass = password.toByteArray()
+            return byteArrayOf(5, 1, 2, 1, user.size.toByte()) + user + byteArrayOf(pass.size.toByte()) + pass
+        }
+        repeat(5) {
+            val output = java.io.ByteArrayOutputStream()
+            assertFalse(proxy.negotiateClient(ByteArrayInputStream(packet("wrong")), output, "192.0.2.33"))
+        }
+        assertTrue(HotspotAuthThrottle.shared.isBlocked("192.0.2.33"))
+        val validOutput = java.io.ByteArrayOutputStream()
+        assertFalse(proxy.negotiateClient(ByteArrayInputStream(packet("rx-pass")), validOutput, "192.0.2.33"))
+        assertEquals(listOf(5, HotspotSocks5ProxyServer.METHOD_UNACCEPTABLE), validOutput.toByteArray().map { it.toInt() and 0xff })
+        assertTrue(HotspotAuthThrottle.shared.isBlocked("192.0.2.33"))
+    }
+
+    @Test
     fun rejectsWrongSocksCredentialsAndAcceptsCorrectCredentials() {
         HotspotAuthThrottle.shared.clear()
         val proxy = HotspotSocks5ProxyServer(clientCredentials = HotspotProxyCredentials("rx-user", "rx-pass"))
@@ -162,6 +200,7 @@ class HotspotSocks5ProxyServerTest {
         val correctOutput = java.io.ByteArrayOutputStream()
         assertTrue(proxy.negotiateClient(ByteArrayInputStream(packet("rx-pass")), correctOutput, "192.0.2.32"))
         assertEquals(listOf(5, 2, 1, 0), correctOutput.toByteArray().map { it.toInt() and 0xff })
+        assertFalse(HotspotAuthThrottle.shared.isBlocked("192.0.2.32"))
     }
 
     private fun freePort(): Int = java.net.ServerSocket(0).use { it.localPort }
