@@ -197,6 +197,11 @@ class HotspotSocks5ProxyServer(
     }
 
     internal fun negotiateClient(input: InputStream, output: OutputStream, remoteIp: String): Boolean {
+        if (clientCredentials != null && HotspotAuthThrottle.shared.isBlocked(remoteIp)) {
+            output.write(byteArrayOf(SOCKS_VERSION.toByte(), METHOD_UNACCEPTABLE.toByte()))
+            output.flush()
+            return false
+        }
         val version = input.read()
         val methodCount = input.read()
         if (version != SOCKS_VERSION || methodCount !in 1..255) {
@@ -230,7 +235,6 @@ class HotspotSocks5ProxyServer(
         credentials: HotspotProxyCredentials,
         remoteIp: String,
     ): Boolean {
-        val blocked = HotspotAuthThrottle.shared.isBlocked(remoteIp)
         val valid = runCatching {
             val version = input.read()
             val usernameLength = input.read()
@@ -242,7 +246,7 @@ class HotspotSocks5ProxyServer(
             credentials.matches(username, password)
         }.getOrDefault(false)
         if (valid) HotspotAuthThrottle.shared.recordSuccess(remoteIp)
-        else if (!blocked) HotspotAuthThrottle.shared.recordFailure(remoteIp)
+        else HotspotAuthThrottle.shared.recordFailure(remoteIp)
         output.write(byteArrayOf(AUTH_VERSION.toByte(), (if (valid) AUTH_SUCCESS else AUTH_FAILURE).toByte()))
         output.flush()
         return valid

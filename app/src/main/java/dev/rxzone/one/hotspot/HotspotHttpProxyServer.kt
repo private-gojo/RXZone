@@ -237,7 +237,7 @@ class HotspotHttpProxyServer(
 
     internal fun authenticateClient(headers: List<Pair<String, String>>, remoteIp: String): Boolean {
         val credentials = clientCredentials ?: return true
-        val blocked = HotspotAuthThrottle.shared.isBlocked(remoteIp)
+        if (HotspotAuthThrottle.shared.isBlocked(remoteIp)) return false
         val values = headers.filter { it.first.equals("proxy-authorization", true) }
         if (values.isEmpty()) return false
         val value = values.singleOrNull()?.second?.trim()
@@ -252,7 +252,7 @@ class HotspotHttpProxyServer(
                 decoded.copyOfRange(colon + 1, decoded.size),
             )
         if (valid) HotspotAuthThrottle.shared.recordSuccess(remoteIp)
-        else if (!blocked) HotspotAuthThrottle.shared.recordFailure(remoteIp)
+        else HotspotAuthThrottle.shared.recordFailure(remoteIp)
         return valid
     }
 

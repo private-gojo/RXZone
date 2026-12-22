@@ -46,6 +46,9 @@ class WifiDirectHotspotProvider(
     private fun isCurrentSession(generation: Long): Boolean =
         isWifiDirectSessionCallbackCurrent(generation, sessionGeneration, stopping)
 
+    private fun isCurrentStop(generation: Long): Boolean =
+        sessionGeneration == generation && stopping
+
     override fun start() {
         if (current.state == HotspotProviderState.STARTING ||
             current.state == HotspotProviderState.ACTIVE ||

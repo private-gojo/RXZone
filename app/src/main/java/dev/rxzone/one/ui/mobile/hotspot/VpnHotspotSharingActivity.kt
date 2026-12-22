@@ -80,6 +80,7 @@ import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.hotspot.HotspotProviderSnapshot
 import dev.rxzone.one.hotspot.HotspotProviderState
 import dev.rxzone.one.hotspot.HotspotRuntimeCapabilities
+import dev.rxzone.one.hotspot.reduceWifiDirectSnapshot
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
