@@ -1094,7 +1094,22 @@ private fun VpnHotspotSharingScreen(
                         Text(context.getString(R.string.hotspot_guide_step_3), style = MaterialTheme.typography.bodySmall)
                         Text(context.getString(R.string.hotspot_guide_step_4), style = MaterialTheme.typography.bodySmall)
                         Text(context.getString(R.string.hotspot_guide_step_5), style = MaterialTheme.typography.bodySmall)
-                        Text(context.getString(R.string.hotspot_guide_note_title), style = MaterialTheme.typography.labelLarge)
+                        Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        context.getString(R.string.hotspot_guide_note_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                         Text(context.getString(R.string.hotspot_guide_note), style = MaterialTheme.typography.bodySmall)
                         Text(context.getString(R.string.hotspot_guide_http_title), style = MaterialTheme.typography.labelLarge)
                         Text(context.getString(R.string.hotspot_guide_http_description), style = MaterialTheme.typography.bodySmall)
