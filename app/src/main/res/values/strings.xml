@@ -60,7 +60,7 @@
     <string name="hotspot_guide_step_3">3. Tap Start Sharing.</string>
     <string name="hotspot_guide_step_4">4. Connect the other device to the network you created.</string>
     <string name="hotspot_guide_step_5">5. Set its proxy using the Connection details shown in RXZone.</string>
-    <string name="hotspot_guide_note_title">Note</string>
+    <string name="hotspot_guide_note_title">Important</string>
     <string name="hotspot_guide_note">Only the selected proxy protocols are available. Devices and apps that do not use the configured proxy connect directly and do not pass through the VPN tunnel.</string>
     <!-- Notifications -->
     <string name="notification_channel_service">RXZone service</string>
