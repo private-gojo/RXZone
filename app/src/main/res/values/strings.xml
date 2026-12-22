@@ -21,8 +21,13 @@
     <string name="hotspot_ports_saved">Proxy ports saved.</string>
     <string name="hotspot_sharing_start_failed">Could not start proxy sharing. Check that the ports are free.</string>
     <string name="hotspot_sharing_stopped">Hotspot proxy sharing stopped.</string>
-    <string name="hotspot_start_sharing">Start proxy sharing</string>
-    <string name="hotspot_stop_sharing">Stop proxy sharing</string>
+    <string name="hotspot_start_sharing">Start Sharing</string>
+    <string name="hotspot_stop_sharing">Stop Sharing</string>
+    <string name="hotspot_provider_android">Android Hotspot</string>
+    <string name="hotspot_provider_wifi_direct">Wi-Fi Direct</string>
+    <string name="hotspot_state_pending">Pending</string>
+    <string name="hotspot_state_enabled">On</string>
+    <string name="hotspot_state_turn_on">Turn on the Android hotspot</string>
     <string name="hotspot_sharing_busy">Applying...</string>
     <string name="hotspot_sharing_running_status">HTTP and SOCKS5 proxy listeners active.</string>
     <string name="hotspot_sharing_stopped_status">Stopped</string>

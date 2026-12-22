@@ -97,7 +97,10 @@ import java.util.concurrent.Executor
 class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     private companion object {
+        const val WIFI_AP_STATE_DISABLING = 10
         const val WIFI_AP_STATE_DISABLED = 11
+        const val WIFI_AP_STATE_ENABLING = 12
+        const val WIFI_AP_STATE_ENABLED = 13
     }
 
     private val systemHotspotProvider = SystemHotspotProvider()
@@ -108,6 +111,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     private var systemHotspotEnabled by mutableStateOf(false)
     private var directHotspotToggleAvailable by mutableStateOf(false)
     private var systemHotspotStateKnown by mutableStateOf(false)
+    private var systemHotspotPending by mutableStateOf(false)
     private var wifiDirectSnapshot by mutableStateOf(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
     private var selectedProviderMode by mutableStateOf(VpnHotspotSharingManager.providerMode())
     private var pendingProviderMode: String? = null
@@ -115,19 +119,29 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     private var hotspotCardExpanded = false
     private var hotspotPollJob: Job? = null
     private var hotspotRefreshJob: Job? = null
+    private var hotspotConfirmationJob: Job? = null
     private var systemHotspotStopConfirmed = false
 
     private val hotspotStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.getIntExtra("wifi_state", -1)) {
+                WIFI_AP_STATE_DISABLING, WIFI_AP_STATE_ENABLING -> {
+                    systemHotspotStateKnown = true
+                    systemHotspotEnabled = false
+                    systemHotspotPending = true
+                    systemHotspotStopConfirmed = false
+                }
                 WIFI_AP_STATE_DISABLED -> {
                     systemHotspotStateKnown = true
                     systemHotspotEnabled = false
+                    systemHotspotPending = false
                     systemHotspotStopConfirmed = true
                 }
-                10, 12, 13 -> {
+                WIFI_AP_STATE_ENABLED -> {
                     systemHotspotStateKnown = true
                     systemHotspotEnabled = true
+                    systemHotspotPending = false
+                    systemHotspotStopConfirmed = false
                 }
             }
             scheduleHotspotRefresh()
@@ -192,6 +206,11 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             this, hotspotStateReceiver, hotspotFilter, Utils.receiverFlags()
         )
         directHotspotToggleAvailable = probeDirectHotspotToggle()
+        if (!isWifiDirectSupported() && selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) {
+            selectedProviderMode = VpnHotspotSharingManager.MODE_SYSTEM
+            VpnHotspotSharingManager.saveProviderMode(VpnHotspotSharingManager.MODE_SYSTEM)
+            pendingProviderMode = null
+        }
         startHotspotPolling()
         MessageHelper.sendMsg2Service(this, AppConfig.MSG_REGISTER_CLIENT, "")
         sharingActive = false
@@ -212,6 +231,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     override fun onStop() {
         hotspotPollJob?.cancel()
         hotspotRefreshJob?.cancel()
+        hotspotConfirmationJob?.cancel()
         runCatching { unregisterReceiver(hotspotStateReceiver) }
         MessageHelper.sendMsg2Service(this, AppConfig.MSG_UNREGISTER_CLIENT, "")
         runCatching { unregisterReceiver(serviceReceiver) }
@@ -221,9 +241,22 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
     private suspend fun refreshHotspotState() {
         if (selectedProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) return
         val state = withContext(Dispatchers.IO) { readSystemHotspotState() }
-        if (state != null) {
-            systemHotspotStateKnown = true
-            systemHotspotEnabled = state
+        when (state) {
+            WIFI_AP_STATE_ENABLED -> {
+                systemHotspotStateKnown = true
+                systemHotspotEnabled = true
+                systemHotspotPending = false
+            }
+            WIFI_AP_STATE_DISABLED -> {
+                systemHotspotStateKnown = true
+                systemHotspotEnabled = false
+                systemHotspotPending = false
+            }
+            WIFI_AP_STATE_DISABLING, WIFI_AP_STATE_ENABLING -> {
+                systemHotspotStateKnown = true
+                systemHotspotEnabled = false
+                systemHotspotPending = true
+            }
         }
         val detectedIp = withContext(Dispatchers.IO) {
             systemHotspotProvider.ipv4Address
@@ -232,6 +265,7 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         if (state == null && detectedIp != null) {
             systemHotspotStateKnown = true
             systemHotspotEnabled = true
+            systemHotspotPending = false
         }
     }
 
@@ -288,37 +322,35 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         }
         directHotspotToggleAvailable = true
         if (!Settings.System.canWrite(this)) {
-            statusMessage = getString(R.string.hotspot_allow_write_settings)
+            statusMessage = ""
             openModifySystemSettings()
             return
         }
 
-        statusMessage = getString(
-            if (enabled) R.string.hotspot_turning_on_android_hotspot
-            else R.string.hotspot_turning_off_android_hotspot
-        )
+        statusMessage = ""
+        systemHotspotPending = true
         systemHotspotStopConfirmed = false
         if (!requestSystemHotspotToggle(enabled)) {
+            systemHotspotPending = false
             statusMessage = getString(R.string.hotspot_direct_control_unavailable)
             openHotspotSettings()
             return
         }
 
-        hotspotRefreshJob?.cancel()
-        hotspotRefreshJob = lifecycleScope.launch {
+        hotspotConfirmationJob?.cancel()
+        hotspotConfirmationJob = lifecycleScope.launch {
             repeat(20) {
                 delay(250)
                 val actualState = withContext(Dispatchers.IO) { readSystemHotspotState() }
-                if (actualState == enabled || (actualState == null && systemHotspotStateKnown && systemHotspotEnabled == enabled)) {
+                val confirmed = if (enabled) actualState == WIFI_AP_STATE_ENABLED else actualState == WIFI_AP_STATE_DISABLED
+                if (confirmed) {
                     systemHotspotEnabled = enabled
+                    systemHotspotPending = false
                     if (!enabled) hotspotIp = null
-                    statusMessage = getString(
-                        if (enabled) R.string.hotspot_android_hotspot_turned_on
-                        else R.string.hotspot_android_hotspot_turned_off
-                    )
                     return@launch
                 }
             }
+            systemHotspotPending = false
             statusMessage = getString(R.string.hotspot_hotspot_state_unconfirmed)
             openHotspotSettings()
             scheduleHotspotRefresh()
@@ -334,15 +366,11 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             .onFailure { openHotspotSettings() }
     }
 
-    private fun readSystemHotspotState(): Boolean? = runCatching {
+    private fun readSystemHotspotState(): Int? = runCatching {
         val manager = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
         val method = manager.javaClass.getDeclaredMethod("getWifiApState")
         method.isAccessible = true
-        when (method.invoke(manager) as Int) {
-            WIFI_AP_STATE_DISABLED -> false
-            10, 12, 13 -> true
-            else -> null
-        }
+        method.invoke(manager) as Int
     }.getOrNull()
 
     private fun probeDirectHotspotToggle(): Boolean = runCatching {
@@ -445,7 +473,8 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
             statusMessage = statusMessage,
             selectedProviderMode = selectedProviderMode,
             wifiDirectSnapshot = wifiDirectSnapshot,
-            wifiDirectSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_DIRECT),
+            wifiDirectSupported = isWifiDirectSupported(),
+            systemHotspotPending = systemHotspotPending,
             onBack = { finish() },
             onCopy = { Utils.setClipboard(this, it) },
             onSystemHotspotToggle = ::handleSystemHotspotToggle,
@@ -497,7 +526,12 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
         onComplete(true, getString(R.string.hotspot_port_settings_saved_rebind_requested))
     }
 
+    private fun isWifiDirectSupported(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_DIRECT)
+
     private fun selectProviderMode(mode: String) {
+        if (mode == VpnHotspotSharingManager.MODE_WIFI_DIRECT && !isWifiDirectSupported()) return
         if (mode == selectedProviderMode || sharingBusy || sharingActive ||
             wifiDirectSnapshot.state == HotspotProviderState.STARTING ||
             wifiDirectSnapshot.state == HotspotProviderState.ACTIVE
@@ -657,6 +691,7 @@ private fun VpnHotspotSharingScreen(
     sharingBusy: Boolean,
     hotspotIp: String?,
     systemHotspotEnabled: Boolean,
+    systemHotspotPending: Boolean,
     directHotspotToggleAvailable: Boolean,
     statusMessage: String,
     selectedProviderMode: String,
@@ -835,11 +870,11 @@ private fun VpnHotspotSharingScreen(
                             context.getString(R.string.hotspot_sharing_stopped)
                         )
                     ) {
-                        Text(statusMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        Text(statusMessage, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     if (!isSystem && wifiDirectSnapshot.failureReason != null && statusMessage.isBlank()) {
                         Text(wifiDirectFailureMessage(context, wifiDirectSnapshot.failureReason),
-                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     if (!isSystem && wifiDirectSnapshot.failureReason == -10) {
                         TextButton(onClick = onOpenWifiSettingsPanel) {
@@ -891,49 +926,45 @@ private fun VpnHotspotSharingScreen(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(16.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Create a network", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Surface(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).clickable(enabled = !providerLocked) {
+                                onSelectProviderMode(VpnHotspotSharingManager.MODE_SYSTEM)
+                            },
                             shape = MaterialTheme.shapes.large,
                             color = if (isSystem) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
                         ) {
-                            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Wi-Fi Hotspot", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                                Switch(
-                                    checked = isSystem,
-                                    onCheckedChange = { enabled ->
-                                        onSelectProviderMode(if (enabled) VpnHotspotSharingManager.MODE_SYSTEM else VpnHotspotSharingManager.MODE_WIFI_DIRECT)
-                                    },
-                                    enabled = !providerLocked && (isSystem || wifiDirectSupported)
-                                )
-                            }
+                            Text(context.getString(R.string.hotspot_provider_android), Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                                style = MaterialTheme.typography.labelLarge)
                         }
                         Surface(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).clickable(enabled = !providerLocked && wifiDirectSupported) {
+                                onSelectProviderMode(VpnHotspotSharingManager.MODE_WIFI_DIRECT)
+                            },
                             shape = MaterialTheme.shapes.large,
                             color = if (!isSystem) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
                         ) {
-                            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Wi-Fi Direct", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                                Switch(
-                                    checked = !isSystem,
-                                    onCheckedChange = { enabled ->
-                                        onSelectProviderMode(if (enabled) VpnHotspotSharingManager.MODE_WIFI_DIRECT else VpnHotspotSharingManager.MODE_SYSTEM)
-                                    },
-                                    enabled = !providerLocked && (isSystem || wifiDirectSupported)
-                                )
-                            }
+                            Text(context.getString(R.string.hotspot_provider_wifi_direct), Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (wifiDirectSupported) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     if (isSystem) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Android Wi-Fi Hotspot", style = MaterialTheme.typography.bodyMedium)
-                                Text(if (systemHotspotEnabled) "Enabled" else "Turn on the Android hotspot",
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    context.getString(when {
+                                        systemHotspotPending -> R.string.hotspot_state_pending
+                                        systemHotspotEnabled -> R.string.hotspot_state_enabled
+                                        else -> R.string.hotspot_state_turn_on
+                                    }),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             if (directHotspotToggleAvailable) {
-                                Switch(checked = systemHotspotEnabled, onCheckedChange = onSystemHotspotToggle, enabled = !sharingBusy)
+                                Switch(checked = systemHotspotEnabled, onCheckedChange = onSystemHotspotToggle,
+                                    enabled = !sharingBusy && !systemHotspotPending)
                             } else {
                                 TextButton(onClick = onOpenHotspotSettings) {
                                     Text(context.getString(R.string.hotspot_open_hotspot_settings))
