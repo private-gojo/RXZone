@@ -4,37 +4,39 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.net.Uri
-import android.net.wifi.WifiManager
-import java.lang.reflect.Proxy
-import android.graphics.Bitmap
-import android.graphics.Color
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.QrCode
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,25 +44,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -69,31 +71,32 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import dev.rxzone.one.AppConfig
-import dev.rxzone.one.R
-import dev.rxzone.one.enums.PermissionType
-import dev.rxzone.one.helper.MessageHelper
-import dev.rxzone.one.hotspot.SystemHotspotProvider
-import dev.rxzone.one.service.HotspotManagerService
-import dev.rxzone.one.hotspot.VpnHotspotSharingManager
-import dev.rxzone.one.handler.MmkvManager
-import dev.rxzone.one.hotspot.HotspotProviderSnapshot
-import dev.rxzone.one.hotspot.HotspotProviderState
-import dev.rxzone.one.hotspot.HotspotRuntimeCapabilities
-import dev.rxzone.one.hotspot.reduceWifiDirectSnapshot
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.QRCodeWriter
+import dev.rxzone.one.AppConfig
+import dev.rxzone.one.enums.PermissionType
+import dev.rxzone.one.handler.MmkvManager
+import dev.rxzone.one.helper.MessageHelper
+import dev.rxzone.one.hotspot.HotspotProviderSnapshot
+import dev.rxzone.one.hotspot.HotspotProviderState
+import dev.rxzone.one.hotspot.HotspotRuntimeCapabilities
+import dev.rxzone.one.hotspot.reduceWifiDirectSnapshot
+import dev.rxzone.one.hotspot.SystemHotspotProvider
+import dev.rxzone.one.hotspot.VpnHotspotSharingManager
+import dev.rxzone.one.R
+import dev.rxzone.one.service.HotspotManagerService
 import dev.rxzone.one.ui.mobile.base.HelperBaseComponentActivity
 import dev.rxzone.one.util.Utils
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import java.lang.reflect.Proxy
+import java.util.concurrent.Executor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.Executor
 
 class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
@@ -1094,23 +1097,37 @@ private fun VpnHotspotSharingScreen(
                         Text(context.getString(R.string.hotspot_guide_step_3), style = MaterialTheme.typography.bodySmall)
                         Text(context.getString(R.string.hotspot_guide_step_4), style = MaterialTheme.typography.bodySmall)
                         Text(context.getString(R.string.hotspot_guide_step_5), style = MaterialTheme.typography.bodySmall)
-                        Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.Info,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        context.getString(R.string.hotspot_guide_note_title),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                        Text(context.getString(R.string.hotspot_guide_note), style = MaterialTheme.typography.bodySmall)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Filled.Warning,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.tertiary
+                                )
+                                Text(
+                                    context.getString(R.string.hotspot_guide_note_title),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Text(
+                                context.getString(R.string.hotspot_guide_note),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                         Text(context.getString(R.string.hotspot_guide_http_title), style = MaterialTheme.typography.labelLarge)
                         Text(context.getString(R.string.hotspot_guide_http_description), style = MaterialTheme.typography.bodySmall)
                         Text(context.getString(R.string.hotspot_guide_http_note), style = MaterialTheme.typography.bodySmall,
