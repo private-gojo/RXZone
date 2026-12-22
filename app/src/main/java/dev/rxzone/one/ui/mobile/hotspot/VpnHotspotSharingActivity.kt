@@ -164,26 +164,46 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                 AppConfig.MSG_STATE_WIFI_DIRECT_STATUS -> {
                     val snapshot = intent.getSerializableExtra("content") as? HotspotProviderSnapshot
                     if (snapshot != null) {
-                        wifiDirectSnapshot = snapshot
+                        val latest = reduceWifiDirectSnapshot(wifiDirectSnapshot, snapshot)
+                        wifiDirectSnapshot = latest
                         val isWifiDirectMode =
                             VpnHotspotSharingManager.providerMode() == VpnHotspotSharingManager.MODE_WIFI_DIRECT
                         if (isWifiDirectMode) {
-                            sharingActive = snapshot.state == HotspotProviderState.ACTIVE &&
-                                snapshot.ipv4Address != null
-                            sharingBusy = snapshot.state == HotspotProviderState.STARTING
-                            statusMessage = ""
+                            when (latest.state) {
+                                HotspotProviderState.ACTIVE -> {
+                                    sharingActive = latest.ipv4Address != null
+                                    sharingBusy = false
+                                    statusMessage = ""
+                                }
+                                HotspotProviderState.STARTING -> {
+                                    sharingActive = false
+                                    sharingBusy = true
+                                    statusMessage = ""
+                                }
+                                HotspotProviderState.STOPPING -> {
+                                    sharingActive = false
+                                    sharingBusy = true
+                                }
+                                HotspotProviderState.FAILED -> {
+                                    pendingProviderMode = null
+                                    sharingActive = false
+                                    sharingBusy = false
+                                    statusMessage = latest.failureMessage ?: wifiDirectFailureMessage(this@VpnHotspotSharingActivity, latest.failureReason)
+                                }
+                                HotspotProviderState.STOPPED -> {
+                                    sharingActive = false
+                                    sharingBusy = false
+                                }
+                            }
                         }
-                        if (snapshot.state == HotspotProviderState.STOPPED && pendingProviderMode != null) {
-                            selectedProviderMode = pendingProviderMode!!
-                            VpnHotspotSharingManager.saveProviderMode(pendingProviderMode!!)
-                            if (pendingProviderMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) hotspotIp = null
+                        if (latest.state == HotspotProviderState.STOPPED && pendingProviderMode != null) {
+                            val nextMode = pendingProviderMode!!.takeIf {
+                                it != VpnHotspotSharingManager.MODE_WIFI_DIRECT || isWifiDirectSupported()
+                            } ?: VpnHotspotSharingManager.MODE_SYSTEM
+                            selectedProviderMode = nextMode
+                            VpnHotspotSharingManager.saveProviderMode(nextMode)
+                            if (nextMode == VpnHotspotSharingManager.MODE_WIFI_DIRECT) hotspotIp = null
                             pendingProviderMode = null
-                        }
-                        if (snapshot.state == HotspotProviderState.FAILED && isWifiDirectMode) {
-                            pendingProviderMode = null
-                            sharingActive = false
-                            sharingBusy = false
-                            statusMessage = snapshot.failureMessage ?: wifiDirectFailureMessage(this@VpnHotspotSharingActivity, snapshot.failureReason)
                         }
                     }
                 }
@@ -740,7 +760,8 @@ private fun VpnHotspotSharingScreen(
     val isSystem = selectedProviderMode == VpnHotspotSharingManager.MODE_SYSTEM
     val directActive = wifiDirectSnapshot.state == HotspotProviderState.ACTIVE
     val directStarting = wifiDirectSnapshot.state == HotspotProviderState.STARTING
-    val providerLocked = sharingBusy || sharingActive || directStarting || directActive
+    val directStopping = wifiDirectSnapshot.state == HotspotProviderState.STOPPING
+    val providerLocked = sharingBusy || sharingActive || directStarting || directStopping || directActive
     val activeNow = if (isSystem) sharingActive else directActive
     val host = if (isSystem) hotspotIp else wifiDirectSnapshot.ipv4Address
     val networkReady = if (isSystem) systemHotspotEnabled else directActive
@@ -1188,6 +1209,7 @@ private fun wifiDirectFailureMessage(context: Context, reason: Int?): String = w
     -8 -> context.getString(R.string.hotspot_wifi_direct_failure_no_address)
     -9 -> context.getString(R.string.hotspot_wifi_direct_failure_permission)
     -10 -> context.getString(R.string.hotspot_wifi_direct_failure_wifi_off)
+    -11 -> context.getString(R.string.hotspot_wifi_direct_failure_start_timeout)
     2 -> context.getString(R.string.hotspot_wifi_direct_failure_busy)
     else -> context.getString(R.string.hotspot_wifi_direct_failure_generic)
 }

@@ -757,6 +757,7 @@
     <string name="hotspot_wifi_direct_failure_no_address">Hotspot started but no network address was assigned.</string>
     <string name="hotspot_wifi_direct_failure_permission">A required permission is missing.</string>
     <string name="hotspot_wifi_direct_failure_wifi_off">Turn on Wi-Fi. You do not need to connect to a network.</string>
+    <string name="hotspot_wifi_direct_failure_start_timeout">Wi-Fi Direct did not become ready within 15 seconds. Stop sharing and try again.</string>
     <string name="hotspot_wifi_direct_failure_busy">Wi-Fi Direct is busy. Close other Wi-Fi Direct activity and retry.</string>
     <string name="hotspot_wifi_direct_failure_generic">Wi-Fi Direct could not start. Retry or check device compatibility.</string>
 

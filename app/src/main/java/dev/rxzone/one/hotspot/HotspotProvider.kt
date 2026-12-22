@@ -12,7 +12,30 @@ interface HotspotProvider {
     fun stop()
 }
 
-enum class HotspotProviderState { STOPPED, STARTING, ACTIVE, FAILED }
+enum class HotspotProviderState { STOPPED, STARTING, ACTIVE, STOPPING, FAILED }
+
+internal fun reduceWifiDirectSnapshot(
+    current: HotspotProviderSnapshot,
+    incoming: HotspotProviderSnapshot,
+): HotspotProviderSnapshot {
+    if (current.state == HotspotProviderState.STOPPING &&
+        incoming.state != HotspotProviderState.STOPPING &&
+        incoming.state != HotspotProviderState.STOPPED &&
+        incoming.state != HotspotProviderState.FAILED
+    ) return current
+    if (current.state == HotspotProviderState.ACTIVE &&
+        incoming.state == HotspotProviderState.STARTING &&
+        incoming.ipv4Address == null
+    ) return current
+    return incoming
+}
+
+internal fun isWifiDirectSessionCallbackCurrent(
+    callbackGeneration: Long,
+    currentGeneration: Long,
+    stopping: Boolean,
+): Boolean = callbackGeneration == currentGeneration && !stopping
+
 
 data class HotspotProviderSnapshot(
     val state: HotspotProviderState,

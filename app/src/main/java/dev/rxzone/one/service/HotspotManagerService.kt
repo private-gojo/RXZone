@@ -269,6 +269,9 @@ class HotspotManagerService : android.app.Service() {
             if (current.state == HotspotProviderState.FAILED && !current.hasActiveChannel()) {
                 // The channel was lost; a new provider can safely resume the persisted owned group.
                 wifiDirectProvider = null
+            } else if (current.state == HotspotProviderState.FAILED) {
+                current.stop()
+                return
             } else {
                 return
             }
