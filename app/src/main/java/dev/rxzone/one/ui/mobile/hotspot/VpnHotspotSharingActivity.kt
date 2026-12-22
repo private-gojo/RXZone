@@ -143,6 +143,12 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                     systemHotspotPending = false
                     systemHotspotStopConfirmed = false
                 }
+                else -> if (intent?.hasExtra("wifi_state") == true) {
+                    systemHotspotStateKnown = true
+                    systemHotspotEnabled = false
+                    systemHotspotPending = false
+                    systemHotspotStopConfirmed = false
+                }
             }
             scheduleHotspotRefresh()
         }
@@ -276,6 +282,11 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
                 systemHotspotStateKnown = true
                 systemHotspotEnabled = false
                 systemHotspotPending = true
+            }
+            else -> if (state != null) {
+                systemHotspotStateKnown = true
+                systemHotspotEnabled = false
+                systemHotspotPending = false
             }
         }
         val detectedIp = withContext(Dispatchers.IO) {
@@ -548,12 +559,13 @@ class VpnHotspotSharingActivity : HelperBaseComponentActivity() {
 
     private fun isWifiDirectSupported(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_DIRECT)
+            HotspotRuntimeCapabilities.read(this).wifiDirectSupported
 
     private fun selectProviderMode(mode: String) {
         if (mode == VpnHotspotSharingManager.MODE_WIFI_DIRECT && !isWifiDirectSupported()) return
         if (mode == selectedProviderMode || sharingBusy || sharingActive ||
             wifiDirectSnapshot.state == HotspotProviderState.STARTING ||
+            wifiDirectSnapshot.state == HotspotProviderState.STOPPING ||
             wifiDirectSnapshot.state == HotspotProviderState.ACTIVE
         ) return
         val currentProviderActive = sharingActive || (
@@ -732,7 +744,7 @@ private fun VpnHotspotSharingScreen(
     onSaveWifiDirectCredentials: (String, String) -> String?
 ) {
     val context = LocalContext.current
-    var guideExpanded by rememberSaveable { mutableStateOf(true) }
+    var guideExpanded by rememberSaveable { mutableStateOf(false) }
     var qrDialogOpen by rememberSaveable { mutableStateOf(false) }
     var httpEnabled by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.isHttpEnabled()) }
     var socksEnabled by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.isSocksEnabled()) }
@@ -792,11 +804,6 @@ private fun VpnHotspotSharingScreen(
                     Icon(Icons.Filled.ArrowBack, contentDescription = context.getString(R.string.action_back))
                 }
             },
-            actions = {
-                IconButton(onClick = { guideExpanded = !guideExpanded }) {
-                    Icon(Icons.Filled.MenuBook, contentDescription = context.getString(R.string.hotspot_guide_title))
-                }
-            }
         )
     }) { padding ->
         Column(
@@ -1071,19 +1078,27 @@ private fun VpnHotspotSharingScreen(
                 Column(Modifier.fillMaxWidth().padding(16.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable { guideExpanded = !guideExpanded },
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Setup guide", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Icon(Icons.Filled.MenuBook, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(context.getString(R.string.hotspot_guide_title), modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(if (guideExpanded) "⌃" else "⌄", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (guideExpanded) {
+                        Text(context.getString(R.string.hotspot_guide_how_to_use), style = MaterialTheme.typography.labelLarge)
                         Text(context.getString(R.string.hotspot_guide_step_1), style = MaterialTheme.typography.bodySmall)
                         Text(context.getString(R.string.hotspot_guide_step_2), style = MaterialTheme.typography.bodySmall)
                         Text(context.getString(R.string.hotspot_guide_step_3), style = MaterialTheme.typography.bodySmall)
                         Text(context.getString(R.string.hotspot_guide_step_4), style = MaterialTheme.typography.bodySmall)
                         Text(context.getString(R.string.hotspot_guide_step_5), style = MaterialTheme.typography.bodySmall)
+                        Text(context.getString(R.string.hotspot_guide_note_title), style = MaterialTheme.typography.labelLarge)
+                        Text(context.getString(R.string.hotspot_guide_note), style = MaterialTheme.typography.bodySmall)
                         Text(context.getString(R.string.hotspot_guide_http_title), style = MaterialTheme.typography.labelLarge)
                         Text(context.getString(R.string.hotspot_guide_http_description), style = MaterialTheme.typography.bodySmall)
+                        Text(context.getString(R.string.hotspot_guide_http_note), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(context.getString(R.string.hotspot_guide_socks5_title), style = MaterialTheme.typography.labelLarge)
                         Text(context.getString(R.string.hotspot_guide_socks5_description), style = MaterialTheme.typography.bodySmall)
                     }
