@@ -7,18 +7,25 @@ internal data class HotspotListenerCredentials(
 
 internal object HotspotListenerCredentialsPolicy {
     fun resolve(
+        sessionActive: Boolean,
         sessionCredentials: HotspotProxyCredentials?,
         httpEnabled: Boolean,
         socksEnabled: Boolean,
-        httpNoPassword: Boolean,
+        httpRequirePassword: Boolean,
+        socksRequirePassword: Boolean,
     ): HotspotListenerCredentials {
         require(httpEnabled || socksEnabled) { "Select HTTP or SOCKS5." }
-        val credentials = requireNotNull(sessionCredentials) {
-            "Hotspot sharing session credentials are unavailable."
-        }
+        require(sessionActive) { "Hotspot sharing session is not active. Start sharing again." }
+
+        val httpNeedsCredentials = httpEnabled && httpRequirePassword
+        val socksNeedsCredentials = socksEnabled && socksRequirePassword
+        val credentials = if (httpNeedsCredentials || socksNeedsCredentials) {
+            requireNotNull(sessionCredentials) { "Required hotspot session credentials are unavailable." }
+        } else null
+
         return HotspotListenerCredentials(
-            http = credentials.takeIf { httpEnabled && !httpNoPassword },
-            socks = credentials.takeIf { socksEnabled },
+            http = credentials.takeIf { httpNeedsCredentials },
+            socks = credentials.takeIf { socksNeedsCredentials },
         )
     }
 }

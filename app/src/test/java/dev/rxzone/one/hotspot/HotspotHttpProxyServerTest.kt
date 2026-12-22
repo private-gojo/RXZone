@@ -200,6 +200,20 @@ class HotspotHttpProxyServerTest {
         }
     }
 
+    @Test
+    fun validCredentialsClearTheClientBlockAfterFiveFailures() {
+        HotspotAuthThrottle.shared.clear()
+        val credentials = HotspotProxyCredentials("rx-user", "rx-pass")
+        val proxy = HotspotHttpProxyServer(clientCredentials = credentials, base64Decoder = { java.util.Base64.getDecoder().decode(it) })
+        val ip = "192.0.2.22"
+        val bad = java.util.Base64.getEncoder().encodeToString("rx-user:wrong".toByteArray())
+        val good = java.util.Base64.getEncoder().encodeToString("rx-user:rx-pass".toByteArray())
+        repeat(5) { assertFalse(proxy.authenticateClient(listOf("Proxy-Authorization" to "Basic $bad"), ip)) }
+        assertTrue(HotspotAuthThrottle.shared.isBlocked(ip))
+        assertTrue(proxy.authenticateClient(listOf("Proxy-Authorization" to "Basic $good"), ip))
+        assertFalse(HotspotAuthThrottle.shared.isBlocked(ip))
+    }
+
     private fun freePort(): Int = java.net.ServerSocket(0).use { it.localPort }
 
 }

@@ -36,7 +36,9 @@ object VpnHotspotSharingManager {
     private const val PREF_HTTP_SELECTED = "pref_vpn_hotspot_http_selected"
     private const val PREF_SOCKS_SELECTED = "pref_vpn_hotspot_socks_selected"
     private const val PREF_SESSION_CREDENTIALS = "pref_vpn_hotspot_session_credentials_v1"
-    private const val PREF_HTTP_NO_PASSWORD = "pref_vpn_hotspot_http_no_password"
+    private const val PREF_SESSION_ACTIVE = "pref_vpn_hotspot_session_active"
+    private const val PREF_HTTP_REQUIRE_PASSWORD = "pref_vpn_hotspot_http_require_password"
+    private const val PREF_SOCKS_REQUIRE_PASSWORD = "pref_vpn_hotspot_socks_require_password"
     const val MODE_SYSTEM = "system"
     const val MODE_WIFI_DIRECT = "wifi_direct"
     const val WIFI_DIRECT_BAND_24GHZ = "2.4"
@@ -121,29 +123,41 @@ object VpnHotspotSharingManager {
         HotspotCredentialStore.loadPair(PREF_SOCKS_CREDENTIALS)
 
     fun isHttpEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_HTTP_SELECTED, true)
-    fun isSocksEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_SOCKS_SELECTED, true)
+    fun isSocksEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_SOCKS_SELECTED, false)
 
-    fun isHttpNoPasswordEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_HTTP_NO_PASSWORD, false)
+    fun isHttpRequirePasswordEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_HTTP_REQUIRE_PASSWORD, false)
 
-    fun saveHttpNoPasswordEnabled(enabled: Boolean) {
-        MmkvManager.encodeSettings(PREF_HTTP_NO_PASSWORD, enabled)
+    fun saveHttpRequirePasswordEnabled(enabled: Boolean) {
+        MmkvManager.encodeSettings(PREF_HTTP_REQUIRE_PASSWORD, enabled)
     }
+
+    fun isSocksRequirePasswordEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_SOCKS_REQUIRE_PASSWORD, false)
+
+    fun saveSocksRequirePasswordEnabled(enabled: Boolean) {
+        MmkvManager.encodeSettings(PREF_SOCKS_REQUIRE_PASSWORD, enabled)
+    }
+
+    fun isSessionActive(): Boolean = MmkvManager.decodeSettingsBool(PREF_SESSION_ACTIVE, false)
 
     fun startSession(httpEnabled: Boolean, socksEnabled: Boolean): String? {
         if (!httpEnabled && !socksEnabled) return "Select HTTP or SOCKS5."
+        MmkvManager.encodeSettings(PREF_SESSION_ACTIVE, false)
+        runCatching { HotspotCredentialStore.clear(PREF_SESSION_CREDENTIALS) }
+        val credentialsRequired =
+            (httpEnabled && isHttpRequirePasswordEnabled()) ||
+                (socksEnabled && isSocksRequirePasswordEnabled())
         val alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
         val random = SecureRandom()
         fun token(length: Int) = buildString(length) {
             repeat(length) { append(alphabet[random.nextInt(alphabet.length)]) }
         }
-        val username = token(5)
-        val password = token(8)
         val credentialError = runCatching {
-            HotspotCredentialStore.savePair(PREF_SESSION_CREDENTIALS, username, password)
+            HotspotCredentialStore.savePair(PREF_SESSION_CREDENTIALS, token(5), token(8))
         }.getOrElse { it.message ?: "Unable to generate proxy credentials." }
-        if (credentialError != null) return credentialError
+        if (credentialsRequired && credentialError != null) return credentialError
         MmkvManager.encodeSettings(PREF_HTTP_SELECTED, httpEnabled)
         MmkvManager.encodeSettings(PREF_SOCKS_SELECTED, socksEnabled)
+        MmkvManager.encodeSettings(PREF_SESSION_ACTIVE, true)
         return null
     }
 
@@ -154,7 +168,7 @@ object VpnHotspotSharingManager {
         if (isSocksEnabled()) HotspotCredentialStore.loadPair(PREF_SESSION_CREDENTIALS) else null
 
     fun sessionCredentials(): HotspotProxyCredentials? =
-        HotspotCredentialStore.loadPair(PREF_SESSION_CREDENTIALS)
+        if (isSessionActive()) HotspotCredentialStore.loadPair(PREF_SESSION_CREDENTIALS) else null
 
     fun saveProxyAuthentication(
         enabled: Boolean,
@@ -293,6 +307,7 @@ object VpnHotspotSharingManager {
     fun disable() {
         MmkvManager.encodeSettings(PREF_ENABLED, false)
         MmkvManager.encodeSettings(PREF_HOTSPOT_IP, "")
+        MmkvManager.encodeSettings(PREF_SESSION_ACTIVE, false)
         runCatching { HotspotCredentialStore.clear(PREF_SESSION_CREDENTIALS) }
     }
 

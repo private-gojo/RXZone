@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.QrCode
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -680,7 +681,10 @@ private fun VpnHotspotSharingScreen(
     var qrDialogOpen by rememberSaveable { mutableStateOf(false) }
     var httpEnabled by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.isHttpEnabled()) }
     var socksEnabled by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.isSocksEnabled()) }
-    var httpNoPassword by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.isHttpNoPasswordEnabled()) }
+    var httpRequirePassword by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.isHttpRequirePasswordEnabled()) }
+    var socksRequirePassword by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.isSocksRequirePasswordEnabled()) }
+    var authInfoTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var authInfoMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var httpPort by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.httpPort().toString()) }
     var socksPort by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.socksPort().toString()) }
     var selectedWifiDirectBand by rememberSaveable { mutableStateOf(VpnHotspotSharingManager.wifiDirectBand()) }
@@ -765,8 +769,8 @@ private fun VpnHotspotSharingScreen(
                             color = if (httpEnabled) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
                         ) {
                             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                Text("HTTP", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                                 Switch(checked = httpEnabled, onCheckedChange = { httpEnabled = it }, enabled = !providerLocked)
-                                Text("HTTP", fontWeight = FontWeight.SemiBold)
                             }
                         }
                         Surface(
@@ -775,28 +779,39 @@ private fun VpnHotspotSharingScreen(
                             color = if (socksEnabled) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
                         ) {
                             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                Text("SOCKS5", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                                 Switch(checked = socksEnabled, onCheckedChange = { socksEnabled = it }, enabled = !providerLocked)
-                                Text("SOCKS5", fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(context.getString(R.string.hotspot_http_no_password), fontWeight = FontWeight.Medium)
-                            if (httpNoPassword) {
-                                Text(context.getString(R.string.hotspot_http_no_password_warning),
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                            }
+                    RequirePasswordRow(
+                        title = context.getString(R.string.hotspot_http_require_password),
+                        infoDescription = context.getString(R.string.hotspot_http_require_password_info),
+                        checked = httpRequirePassword,
+                        enabled = !providerLocked,
+                        onCheckedChange = {
+                            httpRequirePassword = it
+                            VpnHotspotSharingManager.saveHttpRequirePasswordEnabled(it)
+                        },
+                        onInfoClick = {
+                            authInfoTitle = context.getString(R.string.hotspot_http_require_password)
+                            authInfoMessage = context.getString(R.string.hotspot_http_require_password_info)
                         }
-                        Switch(
-                            checked = httpNoPassword,
-                            onCheckedChange = {
-                                httpNoPassword = it
-                                VpnHotspotSharingManager.saveHttpNoPasswordEnabled(it)
-                            },
-                            enabled = !providerLocked
-                        )
-                    }
+                    )
+                    RequirePasswordRow(
+                        title = context.getString(R.string.hotspot_socks_require_password),
+                        infoDescription = context.getString(R.string.hotspot_socks_require_password_info),
+                        checked = socksRequirePassword,
+                        enabled = !providerLocked,
+                        onCheckedChange = {
+                            socksRequirePassword = it
+                            VpnHotspotSharingManager.saveSocksRequirePasswordEnabled(it)
+                        },
+                        onInfoClick = {
+                            authInfoTitle = context.getString(R.string.hotspot_socks_require_password)
+                            authInfoMessage = context.getString(R.string.hotspot_socks_require_password_info)
+                        }
+                    )
                     Button(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !sharingBusy && (activeNow || (canStart && (httpEnabled || socksEnabled))),
@@ -852,15 +867,22 @@ private fun VpnHotspotSharingScreen(
                             }
                         }
                         androidx.compose.material3.HorizontalDivider()
-                        if (httpEnabled) DetailValue("HTTP port", VpnHotspotSharingManager.httpPort().toString(), onCopy)
-                        if (socksEnabled) DetailValue("SOCKS5 port", VpnHotspotSharingManager.socksPort().toString(), onCopy)
-                        if (httpEnabled && httpNoPassword) {
-                            Text("HTTP authentication: None", style = MaterialTheme.typography.bodySmall)
+                        if (httpEnabled) {
+                            PortDetailValue(context.getString(R.string.hotspot_http_port), VpnHotspotSharingManager.httpPort(), httpRequirePassword, onCopy)
                         }
-                        if (socksEnabled || (httpEnabled && !httpNoPassword)) {
-                            val credentialLabel = if (socksEnabled && httpNoPassword) "SOCKS5" else "Proxy"
-                            DetailValue("$credentialLabel username", sessionCredentials?.username ?: "Unavailable", onCopy)
-                            DetailValue("$credentialLabel password", sessionCredentials?.password ?: "Unavailable", onCopy)
+                        if (socksEnabled) {
+                            PortDetailValue(context.getString(R.string.hotspot_socks_port), VpnHotspotSharingManager.socksPort(), socksRequirePassword, onCopy)
+                        }
+                        val httpAuthActive = httpEnabled && httpRequirePassword
+                        val socksAuthActive = socksEnabled && socksRequirePassword
+                        if (httpAuthActive || socksAuthActive) {
+                            val credentialLabel = when {
+                                httpAuthActive && socksAuthActive -> context.getString(R.string.hotspot_auth_http_and_socks)
+                                httpAuthActive -> context.getString(R.string.hotspot_http_label)
+                                else -> context.getString(R.string.hotspot_socks_label)
+                            }
+                            DetailValue(context.getString(R.string.hotspot_auth_username_format, credentialLabel), sessionCredentials?.username ?: context.getString(R.string.hotspot_credentials_unavailable), onCopy)
+                            DetailValue(context.getString(R.string.hotspot_auth_password_format, credentialLabel), sessionCredentials?.password ?: context.getString(R.string.hotspot_credentials_unavailable), onCopy)
                         }
                     }
                 }
@@ -1018,6 +1040,19 @@ private fun VpnHotspotSharingScreen(
         }
     }
 
+    if (authInfoTitle != null && authInfoMessage != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { authInfoTitle = null; authInfoMessage = null },
+            title = { Text(authInfoTitle.orEmpty()) },
+            text = { Text(authInfoMessage.orEmpty()) },
+            confirmButton = {
+                TextButton(onClick = { authInfoTitle = null; authInfoMessage = null }) {
+                    Text(context.getString(R.string.action_ok))
+                }
+            }
+        )
+    }
+
     if (qrDialogOpen && qrBitmap != null) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { qrDialogOpen = false },
@@ -1063,6 +1098,40 @@ private fun VpnHotspotSharingScreen(
             },
             confirmButton = { TextButton(onClick = { qrDialogOpen = false }) { Text(context.getString(R.string.action_close)) } }
         )
+    }
+}
+
+@Composable
+private fun RequirePasswordRow(
+    title: String,
+    infoDescription: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    onInfoClick: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        IconButton(onClick = onInfoClick) {
+            Icon(Icons.Filled.Info, contentDescription = infoDescription, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    }
+}
+
+@Composable
+private fun PortDetailValue(label: String, port: Int, requirePassword: Boolean, onCopy: (String) -> Unit) {
+    val context = LocalContext.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(port.toString(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        }
+        Text(context.getString(if (requirePassword) R.string.hotspot_auth_password_required else R.string.hotspot_auth_no_password),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton(onClick = { onCopy(port.toString()) }) {
+            Icon(painterResource(R.drawable.ic_content_copy_24dp), contentDescription = context.getString(R.string.hotspot_copy_port))
+        }
     }
 }
 

@@ -151,7 +151,6 @@ class HotspotSocks5ProxyServer(
             try {
                 val remoteIp = socket.inetAddress?.hostAddress ?: return
                 if (clientCredentials != null) {
-                    if (HotspotAuthThrottle.shared.isBlocked(remoteIp)) return
                     if (!authenticationSlots.tryAcquire()) return
                     authenticationPermitHeld = true
                 }
@@ -231,6 +230,7 @@ class HotspotSocks5ProxyServer(
         credentials: HotspotProxyCredentials,
         remoteIp: String,
     ): Boolean {
+        val blocked = HotspotAuthThrottle.shared.isBlocked(remoteIp)
         val valid = runCatching {
             val version = input.read()
             val usernameLength = input.read()
@@ -242,7 +242,7 @@ class HotspotSocks5ProxyServer(
             credentials.matches(username, password)
         }.getOrDefault(false)
         if (valid) HotspotAuthThrottle.shared.recordSuccess(remoteIp)
-        else HotspotAuthThrottle.shared.recordFailure(remoteIp)
+        else if (!blocked) HotspotAuthThrottle.shared.recordFailure(remoteIp)
         output.write(byteArrayOf(AUTH_VERSION.toByte(), (if (valid) AUTH_SUCCESS else AUTH_FAILURE).toByte()))
         output.flush()
         return valid

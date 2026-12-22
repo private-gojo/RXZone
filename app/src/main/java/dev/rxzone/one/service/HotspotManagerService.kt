@@ -399,11 +399,13 @@ class HotspotManagerService : android.app.Service() {
         val previousIp = boundIp
         try {
             val listenerCredentials = HotspotListenerCredentialsPolicy.resolve(
-                sessionCredentials = VpnHotspotSharingManager.sessionCredentials(),
-                httpEnabled = VpnHotspotSharingManager.isHttpEnabled(),
-                socksEnabled = VpnHotspotSharingManager.isSocksEnabled(),
-                httpNoPassword = VpnHotspotSharingManager.isHttpNoPasswordEnabled(),
-            )
+                        sessionActive = VpnHotspotSharingManager.isSessionActive(),
+                        sessionCredentials = VpnHotspotSharingManager.sessionCredentials(),
+                        httpEnabled = VpnHotspotSharingManager.isHttpEnabled(),
+                        socksEnabled = VpnHotspotSharingManager.isSocksEnabled(),
+                        httpRequirePassword = VpnHotspotSharingManager.isHttpRequirePasswordEnabled(),
+                        socksRequirePassword = VpnHotspotSharingManager.isSocksRequirePasswordEnabled(),
+                    )
             val httpCredentials = listenerCredentials.http
             val socksCredentials = listenerCredentials.socks
             val address = InetAddress.getByName(ip)
@@ -478,10 +480,12 @@ class HotspotManagerService : android.app.Service() {
                     val rollbackHttpPort = previousHttpPort ?: VpnHotspotSharingManager.httpPort()
                     val rollbackSocksPort = previousSocksPort ?: VpnHotspotSharingManager.socksPort()
                     val rollbackCredentials = HotspotListenerCredentialsPolicy.resolve(
+                        sessionActive = VpnHotspotSharingManager.isSessionActive(),
                         sessionCredentials = VpnHotspotSharingManager.sessionCredentials(),
                         httpEnabled = VpnHotspotSharingManager.isHttpEnabled(),
                         socksEnabled = VpnHotspotSharingManager.isSocksEnabled(),
-                        httpNoPassword = VpnHotspotSharingManager.isHttpNoPasswordEnabled(),
+                        httpRequirePassword = VpnHotspotSharingManager.isHttpRequirePasswordEnabled(),
+                        socksRequirePassword = VpnHotspotSharingManager.isSocksRequirePasswordEnabled(),
                     )
                     val rollbackHttpServer = if (VpnHotspotSharingManager.isHttpEnabled()) {
                         HotspotHttpProxyServer(
