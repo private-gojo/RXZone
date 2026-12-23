@@ -50,7 +50,7 @@ internal fun TvGroupTabBar(
 ) {
     LaunchedEffect(selectedIndex) {
         if (listState.layoutInfo.visibleItemsInfo.none { it.index == selectedIndex }) {
-            listState.animateScrollToItem(selectedIndex)
+            listState.scrollToItem(selectedIndex)
         }
     }
 

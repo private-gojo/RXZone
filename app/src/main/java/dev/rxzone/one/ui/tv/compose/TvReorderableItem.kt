@@ -1,6 +1,5 @@
 package dev.rxzone.one.ui.tv.compose
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,7 +7,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -16,15 +14,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 
-@Composable
-private fun reorderableElevation(isDragging: Boolean, isMoving: Boolean) = animateDpAsState(
-    targetValue = when {
-        isMoving -> 16.dp
-        isDragging -> 4.dp
-        else -> 0.dp
-    },
-    label = "ReorderableElevation"
-)
+private fun reorderableElevation(isDragging: Boolean, isMoving: Boolean) = when {
+    isMoving -> 16.dp
+    isDragging -> 4.dp
+    else -> 0.dp
+}
 
 @Composable
 private fun Modifier.tvReorderableDragHandle(scope: ReorderableCollectionItemScope): Modifier {
@@ -44,7 +38,7 @@ internal fun TvReorderableItem(
     isMoving: Boolean,
     content: @Composable () -> Unit
 ) {
-    val elevation by reorderableElevation(isDragging, isMoving)
+    val elevation = reorderableElevation(isDragging, isMoving)
     val shape = if (isMoving) RoundedCornerShape(12.dp) else RectangleShape
     Box(Modifier.fillMaxWidth()) {
         Surface(

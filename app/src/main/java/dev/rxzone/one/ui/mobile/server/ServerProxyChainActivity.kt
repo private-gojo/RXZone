@@ -1,7 +1,6 @@
 package dev.rxzone.one.ui.mobile.server
 
 import android.os.Bundle
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -298,7 +297,7 @@ fun ProxyChainScreen(
             itemsIndexed(items = members, key = { index, _ -> memberKeys[index] }) { index, member ->
                 val memberKey = memberKeys[index]
                 ReorderableItem(reorderableState, key = memberKey) { isDragging ->
-                    val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
+                    val elevation = if (isDragging) 4.dp else 0.dp
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()

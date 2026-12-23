@@ -1,11 +1,5 @@
 package dev.rxzone.one.ui.tv.compose
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -107,11 +101,7 @@ internal fun TvIconButton(
 
 @Composable
 private fun FocusedActionLabel(visible: Boolean, label: String, color: Color, gap: Dp = 8.dp) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = expandHorizontally(tween(TV_FOCUS_EXPANSION_DURATION_MILLIS)) + fadeIn(tween(TV_FOCUS_EXPANSION_DURATION_MILLIS)),
-        exit = shrinkHorizontally(tween(TV_FOCUS_EXPANSION_DURATION_MILLIS)) + fadeOut(tween(TV_FOCUS_EXPANSION_DURATION_MILLIS))
-    ) {
+    if (visible) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(gap))
             Text(

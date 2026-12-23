@@ -316,7 +316,7 @@ fun ServerCustomConfigScreen(
                     else -> null
                 }
                 targetY?.let {
-                    verticalScroll.animateScrollTo(
+                    verticalScroll.scrollTo(
                         it.coerceIn(0, verticalScroll.maxValue)
                     )
                 }
@@ -339,7 +339,7 @@ fun ServerCustomConfigScreen(
                     else -> null
                 }
                 targetX?.let {
-                    horizontalScroll.animateScrollTo(it)
+                    horizontalScroll.scrollTo(it)
                 }
             }
         }

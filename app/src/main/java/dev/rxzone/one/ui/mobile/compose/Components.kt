@@ -1,9 +1,5 @@
 package dev.rxzone.one.ui.mobile.compose
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -108,11 +104,7 @@ fun AppTopBar(
                 actionIconContentColor = MaterialTheme.colorScheme.onSurface
             )
         )
-        AnimatedVisibility(
-            visible = isLoading,
-            enter = expandVertically(),
-            exit = shrinkVertically()
-        ) {
+        if (isLoading) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary)
         }
     }
@@ -261,11 +253,7 @@ fun VersionInfoBlock(
     }
 }
 
-@Composable
-private fun reorderableElevation(isDragging: Boolean) = animateDpAsState(
-    targetValue = if (isDragging) 4.dp else 0.dp,
-    label = "ReorderableElevation"
-)
+private fun reorderableElevation(isDragging: Boolean) = if (isDragging) 4.dp else 0.dp
 
 @Composable
 fun ReorderableCollectionItemScope.reorderableDragHandle(enabled: Boolean = true): Modifier {
@@ -286,7 +274,7 @@ fun ReorderableListItem(
     dragEnabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
-    val elevation by reorderableElevation(isDragging)
+    val elevation = reorderableElevation(isDragging)
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shadowElevation = elevation
