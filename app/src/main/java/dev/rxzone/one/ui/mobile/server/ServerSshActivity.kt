@@ -48,7 +48,7 @@ class ServerSshActivity : BaseServerActivity() {
                 { state.sshTransport = it }
             )
 
-            if (state.sshTransport in setOf("payload", "proxy", "ssl_payload", "ws", "ssl_ws")) {
+            if (state.sshTransport in setOf("payload", "proxy", "ssl_payload")) {
                 FormTextField(
                     stringResource(R.string.server_lab_ssh_payload),
                     state.sshPayload,

@@ -35,6 +35,7 @@ object SshNativeBridge {
             .put("poolSize", profile.sshPoolSize ?: 1)
             .put("udpMtu", SettingsManager.getVpnMtu())
             .put("enhanced", profile.sshEnhanced == true)
+            .put("knownHostsPath", java.io.File(service.filesDir, "ssh_known_hosts").absolutePath)
         return nativeStart(config.toString(), service)
     }
 

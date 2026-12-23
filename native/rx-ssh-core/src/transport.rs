@@ -8,14 +8,16 @@ use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use base64::Engine;
-use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
-use rustls::{ClientConfig, DigitallySignedStruct, Error as TlsError, SignatureScheme};
+use futures_util::{SinkExt, StreamExt};
+use ring::rand::SecureRandom;
+use rustls::pki_types::ServerName;
+use rustls::{ClientConfig, RootCertStore};
 use socket2::{Domain, Protocol, Socket, Type};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::{lookup_host, TcpStream};
 use tokio::time::{sleep, timeout, Sleep};
 use tokio_rustls::TlsConnector;
+use tokio_tungstenite::{tungstenite::protocol::{Message, Role}, WebSocketStream};
 
 use crate::config::{ParsedProxy, SshBridgeConfig};
 use crate::logging::{emit, LogLevel};
@@ -368,55 +370,6 @@ impl AsyncWrite for DeferredFirstWrite {
 }
 
 
-#[derive(Debug)]
-struct NoCertVerify;
-
-impl ServerCertVerifier for NoCertVerify {
-    fn verify_server_cert(
-        &self,
-        _end_entity: &CertificateDer<'_>,
-        _intermediates: &[CertificateDer<'_>],
-        _server_name: &ServerName<'_>,
-        _ocsp_response: &[u8],
-        _now: UnixTime,
-    ) -> Result<ServerCertVerified, TlsError> {
-        Ok(ServerCertVerified::assertion())
-    }
-
-    fn verify_tls12_signature(
-        &self,
-        _message: &[u8],
-        _cert: &CertificateDer<'_>,
-        _dss: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, TlsError> {
-        Ok(HandshakeSignatureValid::assertion())
-    }
-
-    fn verify_tls13_signature(
-        &self,
-        _message: &[u8],
-        _cert: &CertificateDer<'_>,
-        _dss: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, TlsError> {
-        Ok(HandshakeSignatureValid::assertion())
-    }
-
-    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        vec![
-            SignatureScheme::RSA_PKCS1_SHA256,
-            SignatureScheme::RSA_PKCS1_SHA384,
-            SignatureScheme::RSA_PKCS1_SHA512,
-            SignatureScheme::ECDSA_NISTP256_SHA256,
-            SignatureScheme::ECDSA_NISTP384_SHA384,
-            SignatureScheme::ECDSA_NISTP521_SHA512,
-            SignatureScheme::RSA_PSS_SHA256,
-            SignatureScheme::RSA_PSS_SHA384,
-            SignatureScheme::RSA_PSS_SHA512,
-            SignatureScheme::ED25519,
-        ]
-    }
-}
-
 pub async fn open_transport(
     cfg: &SshBridgeConfig,
     protector: &SocketProtector,
@@ -426,6 +379,10 @@ pub async fn open_transport(
     }
     let mode = cfg.transport_mode.trim().to_ascii_lowercase();
     let proxy = cfg.parsed_proxy();
+
+    if matches!(mode.as_str(), "ws" | "ssl_ws") && proxy.is_some() {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "WebSocket transport cannot use the HTTP proxy field; use SSH + Payload + Proxy mode"));
+    }
 
     if mode == "proxy" && proxy.is_none() {
         return Err(io::Error::new(
@@ -459,7 +416,7 @@ pub async fn open_transport(
         }
         "ws" => {
             let stream: BoxedStream = Box::new(tcp);
-            send_ws_upgrade(stream, cfg, proxy.as_ref()).await
+            send_ws_upgrade(stream, cfg).await
         }
         "ssl" => {
             let sni = cfg.effective_sni();
@@ -486,7 +443,7 @@ pub async fn open_transport(
                 error
             })?;
             let stream: BoxedStream = Box::new(tls);
-            send_ws_upgrade(stream, cfg, proxy.as_ref()).await
+            send_ws_upgrade(stream, cfg).await
         }
         other => Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -636,11 +593,11 @@ async fn wrap_tls(
     sni: &str,
 ) -> io::Result<tokio_rustls::client::TlsStream<TcpStream>> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let root_store = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     let tls_cfg = ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(NoCertVerify))
+        .with_root_certificates(root_store)
         .with_no_client_auth();
 
     let server_name = ServerName::try_from(sni.to_string())
@@ -752,12 +709,19 @@ async fn send_http_payload(
 async fn send_ws_upgrade(
     mut stream: BoxedStream,
     cfg: &SshBridgeConfig,
-    proxy: Option<&ParsedProxy>,
 ) -> io::Result<BoxedStream> {
     if !cfg.payload.trim().is_empty() {
-        return send_http_payload(stream, cfg, proxy).await;
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Custom payload is not used by WebSocket mode; configure WebSocket Host and Path",
+        ));
     }
-    let key = base64::engine::general_purpose::STANDARD.encode(b"rustray-ws-16byt");
+
+    let mut key_bytes = [0u8; 16];
+    ring::rand::SystemRandom::new()
+        .fill(&mut key_bytes)
+        .map_err(|_| io::Error::new(io::ErrorKind::Other, "failed to generate WebSocket key"))?;
+    let key = base64::engine::general_purpose::STANDARD.encode(key_bytes);
     let path = if cfg.ws_path.starts_with('/') {
         cfg.ws_path.as_str()
     } else {
@@ -765,16 +729,118 @@ async fn send_ws_upgrade(
     };
     let host = cfg.effective_ws_host();
     let req = format!(
-        "GET {path} HTTP/1.1\r\n\
-         Host: {host}\r\n\
-         Upgrade: websocket\r\n\
-         Connection: Upgrade\r\n\
-         Sec-WebSocket-Key: {key}\r\n\
-         Sec-WebSocket-Version: 13\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
     );
     stream.write_all(req.as_bytes()).await?;
     stream.flush().await?;
-    consume_http_responses(stream, 1, false).await
+
+    let mut accept_input = key.into_bytes();
+    accept_input.extend_from_slice(b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
+    let digest = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, &accept_input);
+    let expected_accept = base64::engine::general_purpose::STANDARD.encode(digest.as_ref());
+    let stream = consume_websocket_response(stream, &expected_accept).await?;
+    wrap_websocket_stream(stream).await
+}
+
+async fn consume_websocket_response(
+    mut stream: BoxedStream,
+    expected_accept: &str,
+) -> io::Result<BoxedStream> {
+    let mut response = Vec::with_capacity(1024);
+    let mut byte = [0u8; 1];
+    timeout(HANDSHAKE_TIMEOUT, async {
+        loop {
+            let read = stream.read(&mut byte).await?;
+            if read == 0 {
+                return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "WebSocket server closed during upgrade"));
+            }
+            response.push(byte[0]);
+            if response.len() > 16 * 1024 {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "WebSocket response headers too large"));
+            }
+            if response.ends_with(b"\r\n\r\n") {
+                return Ok::<(), io::Error>(());
+            }
+        }
+    })
+    .await
+    .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "WebSocket upgrade timed out"))??;
+
+    let headers = String::from_utf8_lossy(&response);
+    let status_line = headers.lines().next().unwrap_or_default();
+    let status = status_line.split_whitespace().nth(1).unwrap_or_default();
+    if status != "101" {
+        return Err(io::Error::new(io::ErrorKind::ConnectionAborted, format!("WebSocket upgrade rejected: {status_line}")));
+    }
+
+    let mut upgrade_ok = false;
+    let mut connection_ok = false;
+    let mut accept_value = None;
+    for line in headers.lines().skip(1) {
+        let Some((name, value)) = line.split_once(':') else { continue; };
+        match name.trim().to_ascii_lowercase().as_str() {
+            "upgrade" => upgrade_ok = value.trim().eq_ignore_ascii_case("websocket"),
+            "connection" => {
+                connection_ok = value
+                    .split(',')
+                    .any(|token| token.trim().eq_ignore_ascii_case("upgrade"));
+            }
+            "sec-websocket-accept" => accept_value = Some(value.trim().to_string()),
+            _ => {}
+        }
+    }
+
+    if !upgrade_ok || !connection_ok || accept_value.as_deref() != Some(expected_accept) {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "Invalid WebSocket upgrade response"));
+    }
+    if let Ok(mut status) = LAST_HTTP_STATUS.lock() {
+        *status = status_line.to_string();
+    }
+    Ok(stream)
+}
+
+async fn wrap_websocket_stream(stream: BoxedStream) -> io::Result<BoxedStream> {
+    let mut websocket = WebSocketStream::from_raw_socket(stream, Role::Client, None).await;
+    let (app_stream, bridge_stream) = tokio::io::duplex(64 * 1024);
+    let (mut bridge_reader, mut bridge_writer) = tokio::io::split(bridge_stream);
+
+    tokio::spawn(async move {
+        let mut buffer = vec![0u8; 16 * 1024];
+        loop {
+            tokio::select! {
+                incoming = websocket.next() => {
+                    match incoming {
+                        Some(Ok(Message::Binary(data))) => {
+                            if bridge_writer.write_all(data.as_ref()).await.is_err() { break; }
+                        }
+                        Some(Ok(Message::Ping(data))) => {
+                            if websocket.send(Message::Pong(data)).await.is_err() { break; }
+                        }
+                        Some(Ok(Message::Close(_))) => {
+                            let _ = websocket.close(None).await;
+                            break;
+                        }
+                        Some(Ok(_)) => {}
+                        Some(Err(_)) | None => break,
+                    }
+                }
+                read = bridge_reader.read(&mut buffer) => {
+                    match read {
+                        Ok(0) => {
+                            let _ = websocket.close(None).await;
+                            break;
+                        }
+                        Ok(count) => {
+                            if websocket.send(Message::Binary(buffer[..count].to_vec().into())).await.is_err() { break; }
+                        }
+                        Err(_) => break,
+                    }
+                }
+            }
+        }
+    });
+
+    Ok(Box::new(app_stream))
 }
 
 fn inject_v2ray_upgrade_path(expanded: String, path: &str) -> String {

@@ -1,6 +1,9 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io;
+use std::io::Write;
+use std::fs::OpenOptions;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::pin::Pin;
@@ -361,7 +364,62 @@ impl AsyncWrite for TeeStream {
     }
 }
 
-pub struct ClientHandler;
+pub struct ClientHandler {
+    host: String,
+    port: u16,
+    known_hosts_path: String,
+}
+
+impl ClientHandler {
+    fn new(cfg: &SshBridgeConfig) -> Self {
+        Self {
+            host: cfg.host.clone(),
+            port: cfg.port,
+            known_hosts_path: cfg.known_hosts_path.clone(),
+        }
+    }
+}
+
+fn verify_or_store_host_key(
+    host: &str,
+    port: u16,
+    fingerprint: &str,
+    known_hosts_path: &str,
+) -> io::Result<bool> {
+    static HOST_KEY_LOCK: OnceLock<std::sync::Mutex<()>> = OnceLock::new();
+    let _guard = HOST_KEY_LOCK
+        .get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .map_err(|_| io::Error::other("SSH known-hosts lock poisoned"))?;
+
+    if known_hosts_path.is_empty() {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "SSH known-hosts path is missing"));
+    }
+
+    let identity = format!("{host}:{port}");
+    let existing = match std::fs::read_to_string(known_hosts_path) {
+        Ok(value) => value,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(error),
+    };
+
+    for line in existing.lines() {
+        let mut fields = line.split_whitespace();
+        if fields.next() == Some(identity.as_str()) {
+            return Ok(fields.next() == Some(fingerprint));
+        }
+    }
+
+    if let Some(parent) = Path::new(known_hosts_path).parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(known_hosts_path)?;
+    writeln!(file, "{identity} {fingerprint}")?;
+    Ok(true)
+}
 
 impl client::Handler for ClientHandler {
     type Error = russh::Error;
@@ -373,8 +431,23 @@ impl client::Handler for ClientHandler {
         let fingerprint = server_public_key
             .public_key()
             .fingerprint(russh::keys::HashAlg::Sha256);
-        emit(LogLevel::Info, format!("Fingerprint: {fingerprint}"));
-        Ok(true)
+        emit(LogLevel::Info, format!("SSH host key fingerprint: {fingerprint}"));
+        match verify_or_store_host_key(
+            &self.host,
+            self.port,
+            &fingerprint.to_string(),
+            &self.known_hosts_path,
+        ) {
+            Ok(true) => Ok(true),
+            Ok(false) => {
+                emit(LogLevel::Error, "SSH host key changed; refusing connection");
+                Ok(false)
+            }
+            Err(error) => {
+                emit(LogLevel::Error, format!("SSH host key verification failed: {error}"));
+                Ok(false)
+            }
+        }
     }
 }
 
@@ -576,7 +649,7 @@ impl SshPool {
 
             match timeout(
                 SSH_HANDSHAKE_TIMEOUT,
-                client::connect_stream(config, Box::new(tee_stream), ClientHandler),
+                client::connect_stream(config, Box::new(tee_stream), ClientHandler::new(&self.cfg)),
             )
             .await
             {
@@ -722,7 +795,7 @@ impl SshPool {
                 russh_start_ms = attempt_started.elapsed().as_millis();
                 match timeout(
                     SSH_HANDSHAKE_TIMEOUT,
-                    client::connect_stream(config, stream, ClientHandler),
+                    client::connect_stream(config, stream, ClientHandler::new(&self.cfg)),
                 )
                 .await
                 {

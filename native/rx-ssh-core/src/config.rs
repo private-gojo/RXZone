@@ -28,6 +28,8 @@ pub struct SshBridgeConfig {
     pub udp_mtu: usize,
     #[serde(default)]
     pub enhanced: bool,
+    #[serde(default)]
+    pub known_hosts_path: String,
 }
 
 fn default_mode() -> String {
