@@ -30,6 +30,12 @@ class ServerUiState(
     flow: String = "",
     encryption: String = "",
     username: String = "",
+    sshTransport: String = "direct",
+    sshPayload: String = "",
+    sshProxy: String = "",
+    sshUdpgwPort: String = "7300",
+    sshPoolSize: String = "1",
+    sshEnhanced: Boolean = false,
     secretKey: String = "",
     publicKey: String = "",
     preSharedKey: String = "",
@@ -86,6 +92,12 @@ class ServerUiState(
     var flow by mutableStateOf(flow)
     var encryption by mutableStateOf(encryption)
     var username by mutableStateOf(username)
+    var sshTransport by mutableStateOf(sshTransport)
+    var sshPayload by mutableStateOf(sshPayload)
+    var sshProxy by mutableStateOf(sshProxy)
+    var sshUdpgwPort by mutableStateOf(sshUdpgwPort)
+    var sshPoolSize by mutableStateOf(sshPoolSize)
+    var sshEnhanced by mutableStateOf(sshEnhanced)
     var secretKey by mutableStateOf(secretKey)
     var publicKey by mutableStateOf(publicKey)
     var preSharedKey by mutableStateOf(preSharedKey)
@@ -146,6 +158,7 @@ class ServerUiState(
         val isWireguard = configType == EConfigType.WIREGUARD
         val isMasque = configType == EConfigType.MASQUE
         val isHysteria2 = configType == EConfigType.HYSTERIA2
+        val isSsh = configType == EConfigType.SSH
         val isXdrive = network == NetworkType.XDRIVE.type
 
         return initialConfig.copy(
@@ -160,7 +173,13 @@ class ServerUiState(
                 else -> null
             },
             flow = if (isVless) flow else null,
-            username = if (isSocksOrHttp) username else null,
+            username = if (isSocksOrHttp || isSsh) username else null,
+            sshTransport = if (isSsh) sshTransport else null,
+            sshPayload = if (isSsh) sshPayload.nullIfBlank() else null,
+            sshProxy = if (isSsh) sshProxy.nullIfBlank() else null,
+            sshUdpgwPort = if (isSsh) sshUdpgwPort.toIntOrNull() ?: 7300 else null,
+            sshPoolSize = if (isSsh) sshPoolSize.toIntOrNull() ?: 1 else null,
+            sshEnhanced = if (isSsh) sshEnhanced else null,
             secretKey = if (isWireguard || isMasque) secretKey else null,
             publicKey = when {
                 isWireguard || isMasque -> publicKey
@@ -230,6 +249,12 @@ class ServerUiState(
                 flow = initialConfig.flow ?: "",
                 encryption = initialConfig.method ?: "",
                 username = initialConfig.username ?: "",
+                sshTransport = initialConfig.sshTransport ?: "direct",
+                sshPayload = initialConfig.sshPayload ?: "",
+                sshProxy = initialConfig.sshProxy ?: "",
+                sshUdpgwPort = initialConfig.sshUdpgwPort?.toString() ?: "7300",
+                sshPoolSize = initialConfig.sshPoolSize?.toString() ?: "1",
+                sshEnhanced = initialConfig.sshEnhanced == true,
                 secretKey = initialConfig.secretKey ?: "",
                 publicKey = initialConfig.publicKey ?: "",
                 preSharedKey = initialConfig.preSharedKey ?: "",
