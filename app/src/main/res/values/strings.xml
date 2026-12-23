@@ -754,4 +754,5 @@
     <string name="server_lab_ssh_pool_size">SSH Session Pool Size (1-4)</string>
     <string name="server_lab_ssh_enhanced">Enhanced Mode</string>
     <string name="server_ssh_requires_vpn_mode">SSH profiles require VPN mode. Root and proxy-only modes are not supported.</string>
+    <string name="menu_item_import_config_manually_ssh">SSH</string>
 </resources>
