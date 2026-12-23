@@ -46,7 +46,7 @@ fun FormTextField(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         OutlinedTextField(
             value = value,
@@ -107,7 +107,7 @@ fun FormDropdownField(
         },
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         OutlinedTextField(
             value = value,

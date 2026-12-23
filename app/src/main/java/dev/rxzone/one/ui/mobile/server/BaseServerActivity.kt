@@ -357,7 +357,7 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                     onClick = { viewModel.fetchCertificateFingerprint(buildProfileItem(), state) },
                     enabled = !state.isFetchingCert,
                     modifier = Modifier
-                        .padding(start = 16.dp)
+                        .padding(start = 12.dp)
                         .then(LocalEditorFocus.current?.target() ?: Modifier)
                 ) {
                     Text(stringResource(R.string.pinned_ca256_action_fetch))
@@ -458,7 +458,7 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                     .imePadding()
                     .verticalScroll(scrollState)
                     .verticalScrollbar(scrollState)
-                    .padding(bottom = 36.dp),
+                    .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 CompositionLocalProvider(LocalEditorFocus provides focus) { content() }
