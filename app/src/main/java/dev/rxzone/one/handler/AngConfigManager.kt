@@ -18,6 +18,7 @@ import dev.rxzone.one.fmt.CustomOutboundFmt
 import dev.rxzone.one.fmt.Hysteria2Fmt
 import dev.rxzone.one.fmt.MasqueFmt
 import dev.rxzone.one.fmt.ShadowsocksFmt
+import dev.rxzone.one.fmt.SshFmt
 import dev.rxzone.one.fmt.SocksFmt
 import dev.rxzone.one.fmt.TrojanFmt
 import dev.rxzone.one.fmt.V2rayNFmt
@@ -45,6 +46,7 @@ object AngConfigManager {
             EConfigType.VMESS.protocolScheme to VmessFmt::parse,
             EConfigType.SHADOWSOCKS.protocolScheme to ShadowsocksFmt::parse,
             EConfigType.SOCKS.protocolScheme to SocksFmt::parse,
+            EConfigType.SSH.protocolScheme to SshFmt::parse,
             AppConfig.SOCKS4 to SocksFmt::parse,
             AppConfig.SOCKS5 to SocksFmt::parse,
             EConfigType.TROJAN.protocolScheme to TrojanFmt::parse,
@@ -164,6 +166,7 @@ object AngConfigManager {
                 EConfigType.VMESS -> VmessFmt.toUri(config)
                 EConfigType.SHADOWSOCKS -> ShadowsocksFmt.toUri(config)
                 EConfigType.SOCKS -> SocksFmt.toUri(config)
+                EConfigType.SSH -> SshFmt.toUri(config)
                 EConfigType.VLESS -> VlessFmt.toUri(config)
                 EConfigType.TROJAN -> TrojanFmt.toUri(config)
                 EConfigType.WIREGUARD -> WireguardFmt.toUri(config)
