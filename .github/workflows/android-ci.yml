@@ -72,10 +72,11 @@ jobs:
         run: cargo test --manifest-path native/rx-ssh-core/Cargo.toml
 
       - name: Build RX SSH native libraries
+        working-directory: native/rx-ssh-core
         run: |
           export ANDROID_NDK_HOME="$NDK_HOME"
           cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 --platform 24 \
-            -o app/src/main/jniLibs build --release --manifest-path native/rx-ssh-core/Cargo.toml
+            -o ../../app/src/main/jniLibs build --release
 
       - name: Download libv2ray AAR
         run: |
