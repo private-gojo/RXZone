@@ -18,6 +18,7 @@ import dev.rxzone.one.dto.ConnectionTestResult
 import dev.rxzone.one.dto.OutboundTrafficStat
 import dev.rxzone.one.dto.entities.ProfileItem
 import dev.rxzone.one.enums.BrowserDialerMode
+import dev.rxzone.one.enums.EConfigType
 import dev.rxzone.one.extension.delay
 import dev.rxzone.one.extension.isNotNullEmpty
 import dev.rxzone.one.handler.MmkvManager
@@ -26,9 +27,11 @@ import dev.rxzone.one.handler.SettingsManager
 import dev.rxzone.one.hotspot.HotspotBackendRegistry
 import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.hotspot.XrayHotspotBackend
+import dev.rxzone.one.hotspot.SshHotspotBackend
 import dev.rxzone.one.handler.SpeedtestManager
 import dev.rxzone.one.helper.MessageHelper
 import dev.rxzone.one.service.HotspotManagerService
+import dev.rxzone.one.service.CoreVpnService
 import dev.rxzone.one.service.DialerNativeService
 import dev.rxzone.one.service.DialerWebviewService
 import dev.rxzone.one.service.NetworkMonitor
@@ -47,10 +50,19 @@ import libv2ray.CoreController
 import libv2ray.ProcessFinder
 import java.lang.ref.SoftReference
 import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicLong
 
 object CoreServiceManager {
 
-    private val coreController: CoreController = CoreNativeManager.newCoreController(CoreCallback())
+    private enum class ActiveCore { NONE, STARTING_XRAY, XRAY, STARTING_SSH, SSH }
+
+    @Volatile
+    private var activeCore = ActiveCore.NONE
+    private val coreController: CoreController by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        CoreNativeManager.newCoreController(CoreCallback())
+    }
+    private val sshStartScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val sshStartGeneration = AtomicLong(0L)
     private val mMsgReceive = ReceiveMessageHandler()
     private var currentConfig: ProfileItem? = null
     private var processFinder: XrayProcessFinder? = null
@@ -67,21 +79,18 @@ object CoreServiceManager {
     private var currentVpnInterface: ParcelFileDescriptor? = null
 
     var serviceControl: SoftReference<ServiceControl>? = null
-        set(value) {
-            field = value
-            val service = value?.get()?.getService()
-            CoreNativeManager.initCoreEnv(service)
-            if (service != null && processFinder == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                processFinder = XrayProcessFinder(service)
-                coreController.registerProcessFinder(processFinder)
-            }
-        }
 
     /**
      * Checks if the V2Ray service is running.
      * @return True if the service is running, false otherwise.
      */
-    fun isRunning() = coreController.isRunning
+    fun isRunning(): Boolean = when (activeCore) {
+        ActiveCore.NONE -> false
+        ActiveCore.STARTING_XRAY, ActiveCore.STARTING_SSH, ActiveCore.SSH -> true
+        ActiveCore.XRAY -> coreController.isRunning
+    }
+
+    fun isXrayRunning(): Boolean = activeCore == ActiveCore.XRAY && coreController.isRunning
 
     /**
      * Gets the name of the currently running server.
@@ -111,7 +120,9 @@ object CoreServiceManager {
             return true
         } catch (e: Exception) {
             val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
+            activeCore = ActiveCore.NONE
             unregisterXrayHotspotBackend()
+            unregisterSshHotspotBackend()
             LogUtil.e(AppConfig.TAG, "StartCore-Manager: $message", e)
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)
             NotificationManager.cancelNotification()
@@ -132,12 +143,86 @@ object CoreServiceManager {
         startNetworkMonitor(service)
     }
 
+    private fun initializeXray(service: Service) {
+        CoreNativeManager.initCoreEnv(service)
+        if (processFinder == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            processFinder = XrayProcessFinder(service)
+            coreController.registerProcessFinder(processFinder)
+        }
+    }
+
+    private fun startSshCoreAsync(
+        service: Service,
+        vpnService: CoreVpnService,
+        config: ProfileItem,
+        isReload: Boolean
+    ) {
+        val generation = sshStartGeneration.incrementAndGet()
+        sshStartScope.launch {
+            try {
+                val socksPort = SshEngine.start(config, vpnService)
+                if (generation != sshStartGeneration.get()) {
+                    SshEngine.stop()
+                    return@launch
+                }
+
+                val hevStarted = withContext(Dispatchers.Main.immediate) {
+                    vpnService.startSshTun2Socks(socksPort)
+                }
+                if (!hevStarted) error("Failed to start HEV TUN-to-SOCKS adapter")
+
+                if (generation != sshStartGeneration.get()) {
+                    withContext(Dispatchers.Main.immediate) { vpnService.stopSshTun2Socks() }
+                    SshEngine.stop()
+                    return@launch
+                }
+
+                activeCore = ActiveCore.SSH
+                withContext(Dispatchers.Main.immediate) {
+                    registerSshHotspotBackend()
+                    if (!isReload) {
+                        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
+                    }
+                    LogUtil.i(AppConfig.TAG, "StartCore-Manager: Standalone SSH core started; HEV upstream 127.0.0.1:$socksPort")
+                }
+            } catch (e: Exception) {
+                if (generation != sshStartGeneration.get()) return@launch
+                activeCore = ActiveCore.NONE
+                SshEngine.stop()
+                val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
+                withContext(Dispatchers.Main.immediate) {
+                    vpnService.stopSshTun2Socks()
+                    unregisterSshHotspotBackend()
+                    LogUtil.e(AppConfig.TAG, "StartCore-Manager: SSH core failed: $message", e)
+                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)
+                    NotificationManager.cancelNotification()
+                    serviceControl?.get()?.stopService()
+                }
+            }
+        }
+    }
+
     @Throws(Exception::class)
     private fun launchCore(service: Service, vpnInterface: ParcelFileDescriptor?, isReload: Boolean = false) {
         val guid = MmkvManager.getSelectServer() ?: error("No server selected")
         val config = MmkvManager.decodeServerConfig(guid) ?: error("Failed to decode server config")
+        currentConfig = config
 
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
+        if (config.configType == EConfigType.SSH) {
+            val tunService = service as? CoreVpnService
+                ?: error("SSH profiles require Android VPN mode")
+            if (vpnInterface == null) error("SSH profiles require a VPN TUN interface")
+            unregisterXrayHotspotBackend()
+            unregisterSshHotspotBackend()
+            activeCore = ActiveCore.STARTING_SSH
+            NotificationManager.showNotification(currentConfig)
+            startSshCoreAsync(service, tunService, config, isReload)
+            return
+        }
+
+        initializeXray(service)
+        activeCore = ActiveCore.STARTING_XRAY
         val result = CoreConfigManager.getV2rayConfig(service, guid)
         if (!result.status) {
             error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
@@ -161,9 +246,11 @@ object CoreServiceManager {
         }
         coreController.startLoop(result.content, tunFd)
 
-        if (!isRunning()) {
+        if (!coreController.isRunning) {
+            activeCore = ActiveCore.NONE
             error("Core failed to start")
         }
+        activeCore = ActiveCore.XRAY
         val allowCoreInboundFromLan = VpnHotspotSharingManager.shouldAllowCoreInboundFromLan()
         MmkvManager.encodeSettings(AppConfig.PREF_RUNTIME_PROXY_SHARING_ACTIVE, allowCoreInboundFromLan)
         registerXrayHotspotBackend()
@@ -199,31 +286,39 @@ object CoreServiceManager {
      * @return True if the core was stopped successfully, false otherwise.
      */
     fun stopCoreLoop(): Boolean {
+        val previousCore = activeCore
+        sshStartGeneration.incrementAndGet()
+        activeCore = ActiveCore.NONE
         unregisterXrayHotspotBackend()
+        unregisterSshHotspotBackend()
         connectionTestScope.coroutineContext.cancelChildren()
-        val service = getService() ?: return false
 
         networkMonitor?.unregister()
         networkMonitor = null
         currentVpnInterface = null
 
-        if (isRunning()) {
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
-                    coreController.stopLoop()
-                } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop V2Ray loop", e)
+        if (previousCore == ActiveCore.SSH || previousCore == ActiveCore.STARTING_SSH) {
+            SshEngine.stop()
+            (serviceControl?.get()?.getService() as? CoreVpnService)?.stopSshTun2Socks()
+        } else if (previousCore == ActiveCore.XRAY || previousCore == ActiveCore.STARTING_XRAY) {
+            if (coreController.isRunning) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        coreController.stopLoop()
+                    } catch (e: Exception) {
+                        LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop Xray loop", e)
+                    }
                 }
             }
+            CoreNativeManager.reconcileBrowserDialer("")
         }
 
-        // Close existing browser dialer
-        CoreNativeManager.reconcileBrowserDialer("")
         if (browserDialer != null) {
             browserDialer!!.stop()
             browserDialer = null
         }
 
+        val service = getService() ?: return false
         MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_STOP_SUCCESS, "")
         NotificationManager.cancelNotification()
 
@@ -237,8 +332,29 @@ object CoreServiceManager {
     }
 
     private fun registerXrayHotspotBackend() {
+        unregisterSshHotspotBackend()
         unregisterXrayHotspotBackend()
         xrayHotspotRegistration = HotspotBackendRegistry.register("xray", XrayHotspotBackend)
+        if (VpnHotspotSharingManager.isEnabled()) {
+            getService()?.let { HotspotManagerService.reconfigure(it) }
+        }
+    }
+
+    private var sshHotspotRegistration: HotspotBackendRegistry.Registration? = null
+
+    private fun registerSshHotspotBackend() {
+        unregisterXrayHotspotBackend()
+        unregisterSshHotspotBackend()
+        sshHotspotRegistration = HotspotBackendRegistry.register("ssh", SshHotspotBackend)
+        if (VpnHotspotSharingManager.isEnabled()) {
+            getService()?.let { HotspotManagerService.reconfigure(it) }
+        }
+    }
+
+    private fun unregisterSshHotspotBackend() {
+        val registration = sshHotspotRegistration ?: return
+        sshHotspotRegistration = null
+        HotspotBackendRegistry.unregister(registration)
         if (VpnHotspotSharingManager.isEnabled()) {
             getService()?.let { HotspotManagerService.reconfigure(it) }
         }
@@ -286,6 +402,11 @@ object CoreServiceManager {
         if (isReloading) return false
         val service = getService() ?: return false
         if (!isRunning()) return false
+        if (activeCore == ActiveCore.SSH) {
+            SshEngine.rebind()
+            return true
+        }
+        if (activeCore != ActiveCore.XRAY) return false
 
         return try {
             val tunFd = currentVpnInterface
@@ -317,7 +438,7 @@ object CoreServiceManager {
      */
     fun queryAllOutboundTrafficStats(): List<OutboundTrafficStat> {
         // The stats manager is gone once the core stops, querying it then reaches into freed state.
-        if (!isRunning()) return emptyList()
+        if (activeCore != ActiveCore.XRAY || !coreController.isRunning) return emptyList()
 
         val payload = coreController.queryAllOutboundTrafficStats()
 
@@ -350,7 +471,7 @@ object CoreServiceManager {
      */
     private fun measureV2rayDelay(requestId: String) {
         val service = getService() ?: return
-        if (!isRunning() || isReloading) {
+        if (activeCore != ActiveCore.XRAY || !coreController.isRunning || isReloading) {
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCEL, "", requestId)
             return
         }

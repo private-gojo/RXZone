@@ -6,6 +6,7 @@ import dev.rxzone.one.AppConfig
 import dev.rxzone.one.contracts.Tun2SocksControl
 import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.SettingsManager
+import dev.rxzone.one.hotspot.HotspotUpstream
 import dev.rxzone.one.util.LogUtil
 import java.io.File
 
@@ -16,7 +17,8 @@ class TProxyService(
     private val context: Context,
     private val vpnInterface: ParcelFileDescriptor,
     private val isRunningProvider: () -> Boolean,
-    private val restartCallback: () -> Unit
+    private val restartCallback: () -> Unit,
+    private val socksUpstream: HotspotUpstream? = null
 ) : Tun2SocksControl {
     companion object {
         @JvmStatic
@@ -44,8 +46,10 @@ class TProxyService(
      * Starts the tun2socks process with the appropriate parameters.
      */
     override fun startTun2Socks() {
-//        LogUtil.i(AppConfig.TAG, "Starting HevSocks5Tunnel via JNI")
+        startTun2SocksChecked()
+    }
 
+    fun startTun2SocksChecked(): Boolean {
         val configContent = buildConfig()
         val configFile = File(context.filesDir, "hev-socks5-tunnel.yaml").apply {
             writeText(configContent)
@@ -55,16 +59,18 @@ class TProxyService(
 
         try {
 //            LogUtil.i(AppConfig.TAG, "TProxyStartService...")
-            TProxyStartService(configFile.absolutePath, vpnInterface.fd)
+            return TProxyStartService(configFile.absolutePath, vpnInterface.fd)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "HevSocks5Tunnel exception: ${e.message}")
+            return false
         }
     }
 
     private fun buildConfig(): String {
-        val socksPort = SettingsManager.getSocksPort()
-        val socksUsername = SettingsManager.getSocksUsername()
-        val socksPassword = SettingsManager.getSocksPassword()
+        val socksPort = socksUpstream?.port ?: SettingsManager.getSocksPort()
+        val socksUsername = if (socksUpstream == null) SettingsManager.getSocksUsername() else socksUpstream.username
+        val socksPassword = if (socksUpstream == null) SettingsManager.getSocksPassword() else socksUpstream.password
+        val socksAddress = socksUpstream?.host ?: AppConfig.LOOPBACK
         val vpnConfig = SettingsManager.getCurrentVpnInterfaceAddressConfig()
         val escapedSocksUsername = socksUsername?.replace("'", "''")
         val escapedSocksPassword = socksPassword?.replace("'", "''")
@@ -79,7 +85,7 @@ class TProxyService(
 
             appendLine("socks5:")
             appendLine("  port: ${socksPort}")
-            appendLine("  address: ${AppConfig.LOOPBACK}")
+            appendLine("  address: ${socksAddress}")
             appendLine("  udp: 'udp'")
             if (escapedSocksUsername != null && escapedSocksPassword != null) {
                 appendLine("  username: '${escapedSocksUsername}'")
