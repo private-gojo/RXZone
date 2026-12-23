@@ -1,7 +1,6 @@
 package dev.rxzone.one.ui.mobile.server
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -17,7 +16,6 @@ class ServerSshActivity : BaseServerActivity() {
 
     @Composable
     override fun ScreenContent() {
-        rememberCoroutineScope()
         val state = rememberSaveable(saver = ServerUiState.Saver) {
             ServerUiState.from(initialConfig)
         }.apply {
