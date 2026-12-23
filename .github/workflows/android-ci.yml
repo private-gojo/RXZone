@@ -3,6 +3,7 @@ name: Android CI
 on:
   push:
     branches:
+      - ui/compact
       - identity/rxzone-package
       - develop
       - feature/vpn-hotspot-sharing-rxzone
