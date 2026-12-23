@@ -9,6 +9,7 @@ on:
       - spike/wifi-direct-hotspot
       - fix/hotspot-runtime-capabilities
       - feature/hotspot-standalone
+      - feature/ssh-core-integration
   pull_request:
     branches:
       - identity/rxzone-package
@@ -56,6 +57,25 @@ jobs:
       - name: Build HEV native libraries
         run: |
           bash compile-hevtun.sh
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Test standalone RX SSH core
+        run: cargo test --manifest-path native/rx-ssh-core/Cargo.toml
+
+      - name: Build RX SSH native libraries
+        run: |
+          export ANDROID_NDK_HOME="$NDK_HOME"
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 --platform 24 \
+            -o app/src/main/jniLibs build --release --manifest-path native/rx-ssh-core/Cargo.toml
 
       - name: Download libv2ray AAR
         run: |
