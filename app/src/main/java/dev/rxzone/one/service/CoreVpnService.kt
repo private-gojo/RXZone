@@ -22,6 +22,8 @@ import dev.rxzone.one.handler.AppLocaleManager
 import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.NotificationManager
 import dev.rxzone.one.handler.SettingsManager
+import dev.rxzone.one.enums.EConfigType
+import dev.rxzone.one.hotspot.HotspotUpstream
 import dev.rxzone.one.root.RootLanSharing
 import dev.rxzone.one.util.LogUtil
 import dev.rxzone.one.util.Utils
@@ -149,7 +151,7 @@ class CoreVpnService : VpnService(), ServiceControl {
             return false
         }
 
-        runTun2socks()
+        if (!isSshProfileSelected()) runTun2socks()
         return true
     }
 
@@ -296,6 +298,30 @@ class CoreVpnService : VpnService(), ServiceControl {
                 LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to configure app", e)
             }
         }
+    }
+
+    private fun isSshProfileSelected(): Boolean {
+        val guid = MmkvManager.getSelectServer() ?: return false
+        return MmkvManager.decodeServerConfig(guid)?.configType == EConfigType.SSH
+    }
+
+    fun startSshTun2Socks(socksPort: Int): Boolean {
+        if (!::mInterface.isInitialized || !isRunning) return false
+        tun2SocksService?.stopTun2Socks()
+        val service = TProxyService(
+            context = applicationContext,
+            vpnInterface = mInterface,
+            isRunningProvider = { isRunning },
+            restartCallback = { },
+            socksUpstream = HotspotUpstream(host = "127.0.0.1", port = socksPort)
+        )
+        tun2SocksService = service
+        return service.startTun2SocksChecked()
+    }
+
+    fun stopSshTun2Socks() {
+        tun2SocksService?.stopTun2Socks()
+        tun2SocksService = null
     }
 
     /**

@@ -780,4 +780,17 @@
     <string name="hotspot_wifi_direct_failure_generic">Wi-Fi Direct could not start. Retry or check device compatibility.</string>
 
     <string name="hotspot_port_settings_saved_rebind_requested">Port settings saved; listener rebind requested.</string>
+    <string name="server_lab_ssh_username">SSH Username</string>
+    <string name="server_lab_ssh_password">SSH Password</string>
+    <string name="server_lab_ssh_transport">SSH Transport</string>
+    <string name="server_lab_ssh_payload">SSH Payload</string>
+    <string name="server_lab_ssh_proxy">HTTP Proxy (host:port)</string>
+    <string name="server_lab_ssh_sni">TLS SNI</string>
+    <string name="server_lab_ssh_ws_host">WebSocket Host</string>
+    <string name="server_lab_ssh_ws_path">WebSocket Path</string>
+    <string name="server_lab_ssh_udpgw_port">Remote UDPGW Port</string>
+    <string name="server_lab_ssh_pool_size">SSH Session Pool Size (1-4)</string>
+    <string name="server_lab_ssh_enhanced">Enhanced Mode</string>
+    <string name="server_ssh_requires_vpn_mode">SSH profiles require VPN mode. Root and proxy-only modes are not supported.</string>
+    <string name="menu_item_import_config_manually_ssh">SSH</string>
 </resources>

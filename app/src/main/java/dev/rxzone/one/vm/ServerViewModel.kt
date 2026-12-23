@@ -44,7 +44,8 @@ class ServerViewModel(application: Application) : BaseViewModel(application) {
                 config.configType == EConfigType.VLESS ||
                 config.configType == EConfigType.TROJAN ||
                 config.configType == EConfigType.SHADOWSOCKS ||
-                config.configType == EConfigType.HYSTERIA2
+                config.configType == EConfigType.HYSTERIA2 ||
+                config.configType == EConfigType.SSH
             ) {
                 return false
             }

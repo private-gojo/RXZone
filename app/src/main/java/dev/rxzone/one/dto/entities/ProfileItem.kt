@@ -21,6 +21,13 @@ data class ProfileItem(
     var flow: String? = null,
     var username: String? = null,
 
+    var sshTransport: String? = "direct",
+    var sshPayload: String? = null,
+    var sshProxy: String? = null,
+    var sshUdpgwPort: Int? = 7300,
+    var sshPoolSize: Int? = 1,
+    var sshEnhanced: Boolean? = false,
+
     var network: String? = null,
     var headerType: String? = null,
     var host: String? = null,

@@ -9,6 +9,7 @@ import dev.rxzone.one.R
 import dev.rxzone.one.extension.isComplexType
 import dev.rxzone.one.extension.toast
 import dev.rxzone.one.extension.toastError
+import dev.rxzone.one.enums.EConfigType
 import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.SettingsManager
 import dev.rxzone.one.helper.MessageHelper
@@ -107,6 +108,9 @@ object LauncherManager {
         }
 
         val isRootMode = SettingsManager.isRootMode()
+        if (config.configType == EConfigType.SSH && (isRootMode || !SettingsManager.isVpnMode())) {
+            error(context.getString(R.string.server_ssh_requires_vpn_mode))
+        }
         if (isRootMode && !RootManager.isRootAvailable()) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: root mode requires root but none available")
             error(context.getString(R.string.toast_root_required))
