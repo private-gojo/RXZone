@@ -105,6 +105,7 @@ internal object LegacyOutboundShape {
 
     private fun readOptionalSingleUser(server: JsonObject): UserResult {
         val element = server.get("users") ?: return UserResult(valid = true, user = null)
+        if (element.isJsonNull) return UserResult(valid = true, user = null)
         if (!element.isJsonArray) return UserResult(valid = false, user = null)
         val users: JsonArray = element.asJsonArray
         if (users.size() > 1 || (users.size() == 1 && !users[0].isJsonObject)) {
