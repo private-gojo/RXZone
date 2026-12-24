@@ -38,6 +38,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check for stale Xray version references
+        run: |
+          if git grep -nE 'v?26[.]12[.]11|v?26[.]11[.]9'; then
+            echo "Found stale Xray version references"
+            exit 1
+          fi
+          echo "No stale Xray v26.12.11 or v26.11.9 references found"
+
       - name: Set up Java
         uses: actions/setup-java@v6
         with:
