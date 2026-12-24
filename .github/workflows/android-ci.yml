@@ -225,7 +225,18 @@ jobs:
                 "wsSettings": { "path": "/ws" }
               }
             }],
-            "outbounds": [{ "tag": "direct", "protocol": "freedom" }]
+            "outbounds": [{
+              "tag": "direct",
+              "protocol": "freedom",
+              "settings": {
+                "finalRules": [{
+                  "action": "allow",
+                  "network": "tcp",
+                  "port": "19082",
+                  "ip": ["127.0.0.1/32"]
+                }]
+              }
+            }]
           }
           JSON
 
