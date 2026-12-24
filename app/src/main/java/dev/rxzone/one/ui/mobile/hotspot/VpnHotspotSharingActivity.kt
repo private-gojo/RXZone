@@ -1106,7 +1106,7 @@ private fun VpnHotspotSharingScreen(
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(12.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable { guideExpanded = !guideExpanded },
                         verticalAlignment = Alignment.CenterVertically,

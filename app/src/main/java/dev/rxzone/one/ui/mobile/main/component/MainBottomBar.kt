@@ -158,7 +158,6 @@ fun MainBottomBar(
                         tint = Color.White,
                         modifier = Modifier
                             .size(24.dp)
-                            .graphicsLayer { rotationZ = rotationAnim.value }
                     )
                 }
             }

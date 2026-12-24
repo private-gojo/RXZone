@@ -295,7 +295,7 @@ fun ReorderableGridItem(
     isDragging: Boolean,
     content: @Composable () -> Unit
 ) {
-    val elevation by reorderableElevation(isDragging)
+    val elevation = reorderableElevation(isDragging)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
