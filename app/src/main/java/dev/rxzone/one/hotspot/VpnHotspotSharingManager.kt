@@ -32,6 +32,13 @@ object VpnHotspotSharingManager {
     private const val PREF_WIFI_DIRECT_OWNED_GROUP = "pref_vpn_hotspot_wifi_direct_owned_group"
     private const val PREF_HTTP_CREDENTIALS = "pref_vpn_hotspot_http_credentials_v1"
     private const val PREF_SOCKS_CREDENTIALS = "pref_vpn_hotspot_socks_credentials_v1"
+    private const val PREF_PROXY_AUTH_ENABLED = "pref_vpn_hotspot_proxy_auth_enabled"
+    private const val PREF_HTTP_SELECTED = "pref_vpn_hotspot_http_selected"
+    private const val PREF_SOCKS_SELECTED = "pref_vpn_hotspot_socks_selected"
+    private const val PREF_SESSION_CREDENTIALS = "pref_vpn_hotspot_session_credentials_v1"
+    private const val PREF_SESSION_ACTIVE = "pref_vpn_hotspot_session_active"
+    private const val PREF_HTTP_REQUIRE_PASSWORD = "pref_vpn_hotspot_http_require_password"
+    private const val PREF_SOCKS_REQUIRE_PASSWORD = "pref_vpn_hotspot_socks_require_password"
     const val MODE_SYSTEM = "system"
     const val MODE_WIFI_DIRECT = "wifi_direct"
     const val WIFI_DIRECT_BAND_24GHZ = "2.4"
@@ -100,11 +107,101 @@ object VpnHotspotSharingManager {
         return null
     }
 
-    fun httpCredentials(): HotspotProxyCredentials? =
+    fun proxyAuthenticationEnabled(): Boolean =
+        MmkvManager.decodeSettingsBool(
+            PREF_PROXY_AUTH_ENABLED,
+            runCatching {
+                HotspotCredentialStore.loadPair(PREF_HTTP_CREDENTIALS) != null ||
+                    HotspotCredentialStore.loadPair(PREF_SOCKS_CREDENTIALS) != null
+            }.getOrDefault(false)
+        )
+
+    fun storedHttpCredentials(): HotspotProxyCredentials? =
         HotspotCredentialStore.loadPair(PREF_HTTP_CREDENTIALS)
 
-    fun socksCredentials(): HotspotProxyCredentials? =
+    fun storedSocksCredentials(): HotspotProxyCredentials? =
         HotspotCredentialStore.loadPair(PREF_SOCKS_CREDENTIALS)
+
+    fun isHttpEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_HTTP_SELECTED, true)
+    fun isSocksEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_SOCKS_SELECTED, false)
+
+    fun isHttpRequirePasswordEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_HTTP_REQUIRE_PASSWORD, false)
+
+    fun saveHttpRequirePasswordEnabled(enabled: Boolean) {
+        MmkvManager.encodeSettings(PREF_HTTP_REQUIRE_PASSWORD, enabled)
+    }
+
+    fun isSocksRequirePasswordEnabled(): Boolean = MmkvManager.decodeSettingsBool(PREF_SOCKS_REQUIRE_PASSWORD, false)
+
+    fun saveSocksRequirePasswordEnabled(enabled: Boolean) {
+        MmkvManager.encodeSettings(PREF_SOCKS_REQUIRE_PASSWORD, enabled)
+    }
+
+    fun isSessionActive(): Boolean = MmkvManager.decodeSettingsBool(PREF_SESSION_ACTIVE, false)
+
+    fun startSession(httpEnabled: Boolean, socksEnabled: Boolean): String? {
+        if (!httpEnabled && !socksEnabled) return "Select HTTP or SOCKS5."
+        MmkvManager.encodeSettings(PREF_SESSION_ACTIVE, false)
+        runCatching { HotspotCredentialStore.clear(PREF_SESSION_CREDENTIALS) }
+        val credentialsRequired =
+            (httpEnabled && isHttpRequirePasswordEnabled()) ||
+                (socksEnabled && isSocksRequirePasswordEnabled())
+        val alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+        val random = SecureRandom()
+        fun token(length: Int) = buildString(length) {
+            repeat(length) { append(alphabet[random.nextInt(alphabet.length)]) }
+        }
+        val credentialError = runCatching {
+            HotspotCredentialStore.savePair(PREF_SESSION_CREDENTIALS, token(5), token(8))
+        }.getOrElse { it.message ?: "Unable to generate proxy credentials." }
+        if (credentialsRequired && credentialError != null) return credentialError
+        MmkvManager.encodeSettings(PREF_HTTP_SELECTED, httpEnabled)
+        MmkvManager.encodeSettings(PREF_SOCKS_SELECTED, socksEnabled)
+        MmkvManager.encodeSettings(PREF_SESSION_ACTIVE, true)
+        return null
+    }
+
+    fun httpCredentials(): HotspotProxyCredentials? =
+        if (isHttpEnabled()) HotspotCredentialStore.loadPair(PREF_SESSION_CREDENTIALS) else null
+
+    fun socksCredentials(): HotspotProxyCredentials? =
+        if (isSocksEnabled()) HotspotCredentialStore.loadPair(PREF_SESSION_CREDENTIALS) else null
+
+    fun sessionCredentials(): HotspotProxyCredentials? =
+        if (isSessionActive()) HotspotCredentialStore.loadPair(PREF_SESSION_CREDENTIALS) else null
+
+    fun saveProxyAuthentication(
+        enabled: Boolean,
+        httpUsername: String,
+        httpPassword: String,
+        socksUsername: String,
+        socksPassword: String,
+    ): String? {
+        if (!enabled) {
+            MmkvManager.encodeSettings(PREF_PROXY_AUTH_ENABLED, false)
+            return null
+        }
+        if (':' in httpUsername) return "HTTP username can't contain ':'."
+        validateProxyCredentialPair("HTTP", httpUsername, httpPassword)?.let { return it }
+        validateProxyCredentialPair("SOCKS5", socksUsername, socksPassword)?.let { return it }
+        HotspotCredentialStore.savePair(PREF_HTTP_CREDENTIALS, httpUsername, httpPassword)?.let { return it }
+        HotspotCredentialStore.savePair(PREF_SOCKS_CREDENTIALS, socksUsername, socksPassword)?.let { return it }
+        MmkvManager.encodeSettings(PREF_PROXY_AUTH_ENABLED, true)
+        return null
+    }
+
+    private fun validateProxyCredentialPair(protocol: String, username: String, password: String): String? {
+        if (username.isBlank() && password.isBlank()) return null
+        if (username.isBlank() || password.isBlank()) {
+            return "$protocol: enter both username and password, or leave both blank."
+        }
+        if (username.toByteArray(Charsets.UTF_8).size !in 1..255 ||
+            password.toByteArray(Charsets.UTF_8).size !in 1..255
+        ) {
+            return "$protocol: username and password must each be 1 to 255 UTF-8 bytes."
+        }
+        return null
+    }
 
     fun saveHttpCredentials(username: String, password: String): String? {
         if (':' in username) return "HTTP username can't contain ':'."
@@ -156,11 +253,16 @@ object VpnHotspotSharingManager {
         httpPort: Int,
         socksPort: Int,
         ignoredPorts: Set<Int> = emptySet(),
+        httpEnabled: Boolean = isHttpEnabled(),
+        socksEnabled: Boolean = isSocksEnabled(),
     ): String? {
         validatePorts(httpPort, socksPort)?.let { return it }
         if (!isIpv4(ip)) return "Hotspot IPv4 address is unavailable."
 
-        listOf("HTTP" to httpPort, "SOCKS5" to socksPort).forEach { (name, port) ->
+        buildList {
+            if (httpEnabled) add("HTTP" to httpPort)
+            if (socksEnabled) add("SOCKS5" to socksPort)
+        }.forEach { (name, port) ->
             if (port in ignoredPorts) return@forEach
             try {
                 ServerSocket().use { socket ->
@@ -205,6 +307,8 @@ object VpnHotspotSharingManager {
     fun disable() {
         MmkvManager.encodeSettings(PREF_ENABLED, false)
         MmkvManager.encodeSettings(PREF_HOTSPOT_IP, "")
+        MmkvManager.encodeSettings(PREF_SESSION_ACTIVE, false)
+        runCatching { HotspotCredentialStore.clear(PREF_SESSION_CREDENTIALS) }
     }
 
     private fun isIpv4(value: String): Boolean {

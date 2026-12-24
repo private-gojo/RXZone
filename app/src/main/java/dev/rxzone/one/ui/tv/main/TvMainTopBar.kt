@@ -1,8 +1,5 @@
 package dev.rxzone.one.ui.tv.main
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -228,7 +225,7 @@ internal fun TvMainTopBar(
                 actionIconContentColor = MaterialTheme.colorScheme.onSurface
             )
         )
-        AnimatedVisibility(isLoading, enter = expandVertically(), exit = shrinkVertically()) {
+        if (isLoading) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary)
         }
     }

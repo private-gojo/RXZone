@@ -217,8 +217,7 @@ fun MainScreen(
                                 onTabClick = { targetIndex ->
                                     scope.launch {
                                         pagerState.navigateToPageOptimized(
-                                            targetPage = targetIndex,
-                                            animateAdjacentPage = true
+                                            targetPage = targetIndex
                                         )
                                     }
                                 }

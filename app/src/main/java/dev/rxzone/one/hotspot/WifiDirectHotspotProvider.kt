@@ -8,6 +8,7 @@ import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
 import android.os.Looper
 import android.os.Handler
+import dev.rxzone.one.R
 
 /**
  * Creates a Wi-Fi Direct group with this device as Group Owner.
@@ -24,6 +25,11 @@ class WifiDirectHotspotProvider(
     private val handler = Handler(Looper.getMainLooper())
     private var addressRetryCount = 0
     private var createGroupAttempts = 0
+    private var channelRecoveryAttempts = 0
+    private var channelGeneration = 0
+    private var sessionGeneration = 0L
+    private var stopping = false
+    private var startTimeoutRunnable: Runnable? = null
     private var ownsGroup = false
 
     fun currentSnapshot(): HotspotProviderSnapshot = current
@@ -37,10 +43,17 @@ class WifiDirectHotspotProvider(
     override val clientCount: Int get() = current.clientCount
     override val ipv4Address: String? get() = current.ipv4Address
 
-    fun isSupported(): Boolean =
-        appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)
+    private fun isCurrentSession(generation: Long): Boolean =
+        isWifiDirectSessionCallbackCurrent(generation, sessionGeneration, stopping)
+
+    private fun isCurrentStop(generation: Long): Boolean =
+        sessionGeneration == generation && stopping
 
     override fun start() {
+        if (current.state == HotspotProviderState.STARTING ||
+            current.state == HotspotProviderState.ACTIVE ||
+            current.state == HotspotProviderState.STOPPING
+        ) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -1))
             return
@@ -49,7 +62,6 @@ class WifiDirectHotspotProvider(
             publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -2))
             return
         }
-        if (current.state == HotspotProviderState.STARTING || current.state == HotspotProviderState.ACTIVE) return
 
         val wifiManager = appContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         if (!wifiManager.isWifiEnabled) {
@@ -61,19 +73,25 @@ class WifiDirectHotspotProvider(
             return
         }
 
-        publish(HotspotProviderSnapshot(HotspotProviderState.STARTING))
-        createGroupAttempts = 0
+        val generation = ++sessionGeneration
+        stopping = false
+        handler.removeCallbacksAndMessages(null)
         addressRetryCount = 0
-        channel = manager.initialize(appContext, Looper.getMainLooper()) {
-            val disconnectedChannel = channel
-            channel = null
-            runCatching { disconnectedChannel?.close() }
-            publish(HotspotProviderSnapshot(
-                HotspotProviderState.FAILED,
-                failureReason = -3,
-                failureMessage = "Wi-Fi Direct channel disconnected. Restart sharing to recover."
-            ))
+        createGroupAttempts = 0
+        channelRecoveryAttempts = 0
+        publish(HotspotProviderSnapshot(HotspotProviderState.STARTING))
+        val timeout = Runnable {
+            if (isCurrentSession(generation) && current.state == HotspotProviderState.STARTING) {
+                publish(HotspotProviderSnapshot(
+                    HotspotProviderState.FAILED,
+                    failureReason = FAILURE_START_TIMEOUT,
+                    failureMessage = appContext.getString(R.string.hotspot_wifi_direct_failure_start_timeout)
+                ))
+            }
         }
+        startTimeoutRunnable = timeout
+        handler.postDelayed(timeout, START_TIMEOUT_MS)
+
         val config = try {
             WifiP2pConfig.Builder()
                 .setNetworkName(VpnHotspotSharingManager.wifiDirectSsid())
@@ -91,27 +109,57 @@ class WifiDirectHotspotProvider(
             return
         }
 
+        initializeChannel(config, recoverGroup = false, generation = generation)
         if (VpnHotspotSharingManager.hasOwnedWifiDirectGroup()) {
-            resumeOwnedGroup(config)
+            resumeOwnedGroup(config, generation)
         } else {
-            createGroup(config)
+            createGroup(config, generation)
         }
     }
 
-    private fun resumeOwnedGroup(config: WifiP2pConfig) {
+    private fun initializeChannel(config: WifiP2pConfig, recoverGroup: Boolean, generation: Long) {
+        if (!isCurrentSession(generation)) return
+        val channelToken = ++channelGeneration
+        channel = manager.initialize(appContext, Looper.getMainLooper()) {
+            if (!isCurrentSession(generation) || channelToken != channelGeneration) return@initialize
+            val disconnectedChannel = channel
+            channel = null
+            runCatching { disconnectedChannel?.close() }
+            if (channelRecoveryAttempts < CHANNEL_RECOVERY_DELAYS_MS.size) {
+                val retryDelay = CHANNEL_RECOVERY_DELAYS_MS[channelRecoveryAttempts++]
+                publish(HotspotProviderSnapshot(HotspotProviderState.STARTING), allowActiveDowngrade = true)
+                handler.postDelayed({
+                    if (!isCurrentSession(generation) || channelToken != channelGeneration || channel != null) return@postDelayed
+                    initializeChannel(config, recoverGroup = true, generation = generation)
+                }, retryDelay)
+            } else {
+                publish(HotspotProviderSnapshot(
+                    HotspotProviderState.FAILED,
+                    failureReason = -3,
+                    failureMessage = "Wi-Fi Direct channel disconnected. Automatic recovery failed."
+                ))
+            }
+        }
+        if (recoverGroup) {
+            if (ownsGroup || VpnHotspotSharingManager.hasOwnedWifiDirectGroup()) resumeOwnedGroup(config, generation)
+            else createGroup(config, generation)
+        }
+    }
+
+    private fun resumeOwnedGroup(config: WifiP2pConfig, generation: Long) {
+        if (!isCurrentSession(generation)) return
         val activeChannel = channel ?: return
         try {
             manager.requestGroupInfo(activeChannel) { group ->
-                if (channel !== activeChannel || current.state != HotspotProviderState.STARTING) return@requestGroupInfo
-                if (group != null &&
-                    group.isGroupOwner &&
+                if (!isCurrentSession(generation) || channel !== activeChannel) return@requestGroupInfo
+                if (group != null && group.isGroupOwner &&
                     group.networkName == VpnHotspotSharingManager.wifiDirectSsid()
                 ) {
                     ownsGroup = true
-                    refreshGroupInfo()
+                    refreshGroupInfo(generation)
                 } else if (group == null) {
                     VpnHotspotSharingManager.markWifiDirectGroupOwned(false)
-                    createGroup(config)
+                    createGroup(config, generation)
                 } else {
                     VpnHotspotSharingManager.markWifiDirectGroupOwned(false)
                     publish(HotspotProviderSnapshot(
@@ -122,30 +170,32 @@ class WifiDirectHotspotProvider(
                 }
             }
         } catch (error: SecurityException) {
-            publish(HotspotProviderSnapshot(
-                HotspotProviderState.FAILED,
-                failureReason = -9,
-                failureMessage = error.message
-            ))
+            if (isCurrentSession(generation)) publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -9, failureMessage = error.message))
         }
     }
 
-    private fun createGroup(config: WifiP2pConfig) {
+    private fun createGroup(config: WifiP2pConfig, generation: Long) {
+        if (!isCurrentSession(generation)) return
         val activeChannel = channel ?: return
         createGroupAttempts++
         try {
             manager.createGroup(activeChannel, config, object : WifiP2pManager.ActionListener {
                 override fun onSuccess() {
+                    if (!isCurrentSession(generation) || channel !== activeChannel) {
+                        removeStaleCreatedGroup(activeChannel)
+                        return
+                    }
                     ownsGroup = true
                     VpnHotspotSharingManager.markWifiDirectGroupOwned(true)
                     createGroupAttempts = 0
-                    refreshGroupInfo()
+                    refreshGroupInfo(generation)
                 }
-
                 override fun onFailure(reason: Int) {
+                    if (!isCurrentSession(generation) || channel !== activeChannel) return
                     if (reason == WifiP2pManager.BUSY && createGroupAttempts < MAX_CREATE_GROUP_ATTEMPTS) {
                         try {
                             manager.requestGroupInfo(activeChannel) { group ->
+                                if (!isCurrentSession(generation) || channel !== activeChannel) return@requestGroupInfo
                                 if (group != null) {
                                     publish(HotspotProviderSnapshot(
                                         HotspotProviderState.FAILED,
@@ -153,64 +203,62 @@ class WifiDirectHotspotProvider(
                                         failureMessage = "An existing Wi-Fi Direct group is active. RXZone will not adopt it."
                                     ))
                                 } else handler.postDelayed({
-                                    if (channel === activeChannel &&
-                                        current.state == HotspotProviderState.STARTING
-                                    ) createGroup(config)
+                                    if (isCurrentSession(generation) && channel === activeChannel) createGroup(config, generation)
                                 }, CREATE_GROUP_RETRY_DELAY_MS)
                             }
                         } catch (error: SecurityException) {
-                            publish(HotspotProviderSnapshot(
-                                HotspotProviderState.FAILED, failureReason = -9,
-                                failureMessage = error.message
-                            ))
+                            if (isCurrentSession(generation)) publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -9, failureMessage = error.message))
                         }
                     } else {
                         publish(HotspotProviderSnapshot(
                             HotspotProviderState.FAILED,
                             failureReason = reason,
-                            failureMessage = if (reason == WifiP2pManager.BUSY) {
-                                "Wi-Fi Direct remained busy after bounded startup retries."
-                            } else null
+                            failureMessage = if (reason == WifiP2pManager.BUSY) "Wi-Fi Direct remained busy after bounded startup retries." else null
                         ))
                     }
                 }
             })
         } catch (error: SecurityException) {
-            publish(HotspotProviderSnapshot(
-                HotspotProviderState.FAILED,
-                failureReason = -9,
-                failureMessage = error.message
-            ))
+            if (isCurrentSession(generation)) publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -9, failureMessage = error.message))
         }
     }
 
-    fun refreshGroupInfo() {
+    private fun removeStaleCreatedGroup(staleChannel: WifiP2pManager.Channel) {
+        runCatching {
+            manager.removeGroup(staleChannel, object : WifiP2pManager.ActionListener {
+                override fun onSuccess() = Unit
+                override fun onFailure(reason: Int) = Unit
+            })
+        }
+    }
+
+    fun refreshGroupInfo() = refreshGroupInfo(sessionGeneration)
+
+    private fun refreshGroupInfo(generation: Long) {
+        if (!isCurrentSession(generation)) return
         val activeChannel = channel ?: return
         try {
             manager.requestGroupInfo(activeChannel) { group ->
+                if (!isCurrentSession(generation) || channel !== activeChannel) return@requestGroupInfo
                 if (group == null) {
                     if (addressRetryCount < MAX_ADDRESS_RETRIES) {
                         addressRetryCount++
-                        handler.postDelayed({ refreshGroupInfo() }, 300L)
-                    } else {
-                        publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -8))
-                    }
+                        handler.postDelayed({ if (isCurrentSession(generation)) refreshGroupInfo(generation) }, ADDRESS_RETRY_DELAY_MS)
+                    } else publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -8))
                 } else {
                     val snapshot = snapshotFor(group)
-                    publish(if (snapshot.ipv4Address != null) snapshot
-                        else snapshot.copy(state = HotspotProviderState.STARTING))
+                    publish(snapshot)
                     if (snapshot.ipv4Address == null && addressRetryCount < MAX_ADDRESS_RETRIES) {
                         addressRetryCount++
-                        handler.postDelayed({ refreshGroupInfo() }, 300L)
+                        handler.postDelayed({ if (isCurrentSession(generation)) refreshGroupInfo(generation) }, ADDRESS_RETRY_DELAY_MS)
                     } else if (snapshot.ipv4Address != null) {
                         addressRetryCount = 0
-                    } else {
-                        publish(snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -8))
-                    }
+                        channelRecoveryAttempts = 0
+                    } else publish(snapshot.copy(state = HotspotProviderState.FAILED, failureReason = -8))
                 }
             }
         } catch (error: SecurityException) {
-            publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -9, failureMessage = error.message))
+            if (isCurrentSession(generation)) publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -9, failureMessage = error.message))
         }
     }
 
@@ -229,64 +277,97 @@ class WifiDirectHotspotProvider(
     }
 
     override fun stop() {
+        val stopGeneration = ++sessionGeneration
+        stopping = true
         handler.removeCallbacksAndMessages(null)
+        startTimeoutRunnable = null
         addressRetryCount = 0
         createGroupAttempts = 0
+        publish(HotspotProviderSnapshot(HotspotProviderState.STOPPING))
         val activeChannel = channel
         if (activeChannel == null) {
+            stopping = false
             publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
             return
         }
         if (!ownsGroup) {
             channel = null
             runCatching { activeChannel.close() }
+            stopping = false
             publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
             return
         }
         try {
             manager.removeGroup(activeChannel, object : WifiP2pManager.ActionListener {
                 override fun onSuccess() {
+                    if (!isCurrentStop(stopGeneration)) return
                     ownsGroup = false
                     VpnHotspotSharingManager.markWifiDirectGroupOwned(false)
                     channel = null
                     runCatching { activeChannel.close() }
+                    stopping = false
                     publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
                 }
                 override fun onFailure(reason: Int) {
-                    manager.requestGroupInfo(activeChannel) { group ->
-                        if (group == null) {
-                            ownsGroup = false
-                            VpnHotspotSharingManager.markWifiDirectGroupOwned(false)
-                            channel = null
-                            runCatching { activeChannel.close() }
-                            publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
-                        } else {
-                            publish(HotspotProviderSnapshot(
-                                HotspotProviderState.FAILED,
-                                failureReason = reason,
-                                failureMessage = "Wi-Fi Direct group removal failed. The owned group is still active."
-                            ))
+                    if (!isCurrentStop(stopGeneration)) return
+                    try {
+                        manager.requestGroupInfo(activeChannel) { group ->
+                            if (!isCurrentStop(stopGeneration)) return@requestGroupInfo
+                            if (group == null) {
+                                ownsGroup = false
+                                VpnHotspotSharingManager.markWifiDirectGroupOwned(false)
+                                channel = null
+                                runCatching { activeChannel.close() }
+                                stopping = false
+                                publish(HotspotProviderSnapshot(HotspotProviderState.STOPPED))
+                            } else {
+                                stopping = false
+                                publish(HotspotProviderSnapshot(
+                                    HotspotProviderState.FAILED,
+                                    failureReason = reason,
+                                    failureMessage = "Wi-Fi Direct group removal failed. The owned group is still active."
+                                ))
+                            }
+                        }
+                    } catch (error: SecurityException) {
+                        if (isCurrentStop(stopGeneration)) {
+                            stopping = false
+                            publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -9, failureMessage = error.message))
                         }
                     }
                 }
             })
         } catch (error: SecurityException) {
-            publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -9, failureMessage = error.message))
+            if (isCurrentStop(stopGeneration)) {
+                stopping = false
+                publish(HotspotProviderSnapshot(HotspotProviderState.FAILED, failureReason = -9, failureMessage = error.message))
+            }
         }
     }
 
-    private fun publish(snapshot: HotspotProviderSnapshot) {
-        current = snapshot
-        listener.onStateChanged(snapshot)
+    private fun publish(snapshot: HotspotProviderSnapshot, allowActiveDowngrade: Boolean = false) {
+        val next = if (allowActiveDowngrade) snapshot else reduceWifiDirectSnapshot(current, snapshot)
+        if (next === current && snapshot.state == HotspotProviderState.STARTING) return
+        current = next
+        if (next.state != HotspotProviderState.STARTING) {
+            startTimeoutRunnable?.let(handler::removeCallbacks)
+            startTimeoutRunnable = null
+        }
+        listener.onStateChanged(next)
     }
+
+    private fun isSupported(): Boolean =
+        appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)
 
     companion object {
         private const val FAILURE_WIFI_DISABLED = -10
+        private const val FAILURE_START_TIMEOUT = -11
+        private const val START_TIMEOUT_MS = 15_000L
         private const val MAX_CREATE_GROUP_ATTEMPTS = 3
         private const val CREATE_GROUP_RETRY_DELAY_MS = 700L
         private const val MAX_ADDRESS_RETRIES = 20
-
-        // Wi-Fi Direct requires the DIRECT-xy group-name prefix.
+        private const val ADDRESS_RETRY_DELAY_MS = 300L
+        private val CHANNEL_RECOVERY_DELAYS_MS = longArrayOf(500L, 1_000L, 2_000L)
         const val DEFAULT_NETWORK_NAME = "DIRECT-RXZone"
     }
 }

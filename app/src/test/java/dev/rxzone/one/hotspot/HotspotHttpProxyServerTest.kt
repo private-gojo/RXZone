@@ -171,7 +171,8 @@ class HotspotHttpProxyServerTest {
             base64Decoder = { java.util.Base64.getDecoder().decode(it) },
         )
         val ip = "192.0.2.21"
-        assertFalse(proxy.authenticateClient(emptyList(), ip))
+        repeat(6) { assertFalse(proxy.authenticateClient(emptyList(), ip)) }
+        assertFalse(HotspotAuthThrottle.shared.isBlocked(ip))
         assertFalse(proxy.authenticateClient(listOf("Proxy-Authorization" to "Bearer token"), ip))
         val badToken = java.util.Base64.getEncoder().encodeToString("rx-user:wrong".toByteArray())
         assertFalse(proxy.authenticateClient(listOf("Proxy-Authorization" to "Basic $badToken"), ip))
@@ -197,6 +198,20 @@ class HotspotHttpProxyServerTest {
                 assertTrue(response.contains("Proxy-Authenticate: Basic realm=\"RXZone\", charset=\"UTF-8\""))
             }
         }
+    }
+
+    @Test
+    fun blockedClientIsRejectedEvenWithValidCredentials() {
+        HotspotAuthThrottle.shared.clear()
+        val credentials = HotspotProxyCredentials("rx-user", "rx-pass")
+        val proxy = HotspotHttpProxyServer(clientCredentials = credentials, base64Decoder = { java.util.Base64.getDecoder().decode(it) })
+        val ip = "192.0.2.22"
+        val bad = java.util.Base64.getEncoder().encodeToString("rx-user:wrong".toByteArray())
+        val good = java.util.Base64.getEncoder().encodeToString("rx-user:rx-pass".toByteArray())
+        repeat(5) { assertFalse(proxy.authenticateClient(listOf("Proxy-Authorization" to "Basic $bad"), ip)) }
+        assertTrue(HotspotAuthThrottle.shared.isBlocked(ip))
+        assertFalse(proxy.authenticateClient(listOf("Proxy-Authorization" to "Basic $good"), ip))
+        assertTrue(HotspotAuthThrottle.shared.isBlocked(ip))
     }
 
     private fun freePort(): Int = java.net.ServerSocket(0).use { it.localPort }

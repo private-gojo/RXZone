@@ -68,7 +68,6 @@ import dev.rxzone.one.vm.MainViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import kotlin.math.abs
 
 internal data class ServerRowUiModel(
     val guid: String,
@@ -507,17 +506,12 @@ private fun ServerListItem(
 }
 
 internal suspend fun PagerState.navigateToPageOptimized(
-    targetPage: Int,
-    animateAdjacentPage: Boolean = true
+    targetPage: Int
 ) {
     if (pageCount <= 0) return
     val target = targetPage.coerceIn(0, pageCount - 1)
     val current = settledPage.coerceIn(0, pageCount - 1)
     if (target == current) return
 
-    if (abs(target - current) == 1 && animateAdjacentPage) {
-        animateScrollToPage(target)
-    } else {
-        scrollToPage(target)
-    }
+    scrollToPage(target)
 }

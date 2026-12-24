@@ -17,6 +17,7 @@ import dev.rxzone.one.helper.MessageHelper
 import dev.rxzone.one.helper.NotificationHelper
 import dev.rxzone.one.hotspot.HotspotAddressResolver
 import dev.rxzone.one.hotspot.HotspotHttpProxyServer
+import dev.rxzone.one.hotspot.HotspotListenerCredentialsPolicy
 import dev.rxzone.one.hotspot.HotspotProviderSnapshot
 import dev.rxzone.one.hotspot.HotspotBackendRegistry
 import dev.rxzone.one.hotspot.HotspotProviderState
@@ -220,7 +221,8 @@ class HotspotManagerService : android.app.Service() {
         val listenersBound = snapshot.state == HotspotProviderState.ACTIVE &&
             snapshot.ipv4Address != null &&
             boundIp == snapshot.ipv4Address &&
-            httpServer != null && socksServer != null
+            (!VpnHotspotSharingManager.isHttpEnabled() || httpServer != null) &&
+            (!VpnHotspotSharingManager.isSocksEnabled() || socksServer != null)
         val backendReady = listenersBound && HotspotBackendRegistry.getUpstream() != null
         val published = if (snapshot.state == HotspotProviderState.ACTIVE) {
             snapshot.copy(
@@ -267,6 +269,9 @@ class HotspotManagerService : android.app.Service() {
             if (current.state == HotspotProviderState.FAILED && !current.hasActiveChannel()) {
                 // The channel was lost; a new provider can safely resume the persisted owned group.
                 wifiDirectProvider = null
+            } else if (current.state == HotspotProviderState.FAILED) {
+                current.stop()
+                return
             } else {
                 return
             }
@@ -306,7 +311,9 @@ class HotspotManagerService : android.app.Service() {
                             CoreServiceManager.requestReloadIfInboundPolicyChanged()
                             lastBindError = null
                             val listenersApplied = applyHotspotAddress(snapshot.ipv4Address)
-                            if (listenersApplied && boundIp == snapshot.ipv4Address && httpServer != null && socksServer != null) {
+                            if (listenersApplied && boundIp == snapshot.ipv4Address &&
+                                (!VpnHotspotSharingManager.isHttpEnabled() || httpServer != null) &&
+                                (!VpnHotspotSharingManager.isSocksEnabled() || socksServer != null)) {
                                 val backendReady = HotspotBackendRegistry.getUpstream() != null
                                 updateHotspotNotification(active = backendReady)
                                 MessageHelper.sendMsg2UI(
@@ -392,42 +399,62 @@ class HotspotManagerService : android.app.Service() {
 
         val previousHttpPort = boundHttpPort
         val previousSocksPort = boundSocksPort
-        val previousHttpCredentials = boundHttpCredentials
-        val previousSocksCredentials = boundSocksCredentials
         val previousIp = boundIp
         try {
-            val httpCredentials = VpnHotspotSharingManager.httpCredentials()
-            val socksCredentials = VpnHotspotSharingManager.socksCredentials()
+            val listenerCredentials = HotspotListenerCredentialsPolicy.resolve(
+                        sessionActive = VpnHotspotSharingManager.isSessionActive(),
+                        sessionCredentials = VpnHotspotSharingManager.sessionCredentials(),
+                        httpEnabled = VpnHotspotSharingManager.isHttpEnabled(),
+                        socksEnabled = VpnHotspotSharingManager.isSocksEnabled(),
+                        httpRequirePassword = VpnHotspotSharingManager.isHttpRequirePasswordEnabled(),
+                        socksRequirePassword = VpnHotspotSharingManager.isSocksRequirePasswordEnabled(),
+                    )
+            val httpCredentials = listenerCredentials.http
+            val socksCredentials = listenerCredentials.socks
             val address = InetAddress.getByName(ip)
             if (boundIp != ip) {
                 closeListeners()
                 boundIp = ip
             }
-            if (httpServer == null || boundHttpPort != httpPort || boundHttpCredentials != httpCredentials) {
+            if (VpnHotspotSharingManager.isHttpEnabled()) {
+                if (httpServer == null || boundHttpPort != httpPort || boundHttpCredentials != httpCredentials) {
+                    httpServer?.close()
+                    httpServer = null
+                    val server = HotspotHttpProxyServer(
+                        onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP proxy error", error) },
+                        onFatal = { handler.post { handleListenerFatal() } },
+                        clientCredentials = httpCredentials
+                    )
+                    server.start(address, httpPort)
+                    httpServer = server
+                    boundHttpPort = httpPort
+                    boundHttpCredentials = httpCredentials
+                }
+            } else {
                 httpServer?.close()
                 httpServer = null
-                val server = HotspotHttpProxyServer(
-                    onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP proxy error", error) },
-                    onFatal = { handler.post { handleListenerFatal() } },
-                    clientCredentials = httpCredentials
-                )
-                server.start(address, httpPort)
-                httpServer = server
-                boundHttpPort = httpPort
-                boundHttpCredentials = httpCredentials
+                boundHttpPort = null
+                boundHttpCredentials = null
             }
-            if (socksServer == null || boundSocksPort != socksPort || boundSocksCredentials != socksCredentials) {
+            if (VpnHotspotSharingManager.isSocksEnabled()) {
+                if (socksServer == null || boundSocksPort != socksPort || boundSocksCredentials != socksCredentials) {
+                    socksServer?.close()
+                    socksServer = null
+                    val server = HotspotSocks5ProxyServer(
+                        onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 proxy error", error) },
+                        onFatal = { handler.post { handleListenerFatal() } },
+                        clientCredentials = socksCredentials
+                    )
+                    server.start(address, socksPort)
+                    socksServer = server
+                    boundSocksPort = socksPort
+                    boundSocksCredentials = socksCredentials
+                }
+            } else {
                 socksServer?.close()
                 socksServer = null
-                val server = HotspotSocks5ProxyServer(
-                    onError = { error -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 proxy error", error) },
-                    onFatal = { handler.post { handleListenerFatal() } },
-                    clientCredentials = socksCredentials
-                )
-                server.start(address, socksPort)
-                socksServer = server
-                boundSocksPort = socksPort
-                boundSocksCredentials = socksCredentials
+                boundSocksPort = null
+                boundSocksCredentials = null
             }
             VpnHotspotSharingManager.updateHotspotIp(ip)
             val backendReady = HotspotBackendRegistry.getUpstream() != null
@@ -444,32 +471,49 @@ class HotspotManagerService : android.app.Service() {
             LogUtil.e(AppConfig.TAG, "Failed to bind hotspot proxy listener", error)
             lastBindError = error.message ?: error.javaClass.simpleName
             closeListeners()
-            val canRollback = previousHttpPort != null && previousSocksPort != null
+            val canRollback = previousIp != null && (previousHttpPort != null || previousSocksPort != null)
             if (canRollback) {
                 runCatching {
-                    VpnHotspotSharingManager.savePorts(previousHttpPort!!, previousSocksPort!!)
+                    VpnHotspotSharingManager.savePorts(
+                        previousHttpPort ?: VpnHotspotSharingManager.httpPort(),
+                        previousSocksPort ?: VpnHotspotSharingManager.socksPort()
+                    )
                     if (previousIp != ip) return@runCatching
                     val address = InetAddress.getByName(previousIp!!)
-                    val httpServer = HotspotHttpProxyServer(
-                        onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP rollback failed", failure) },
-                        clientCredentials = previousHttpCredentials
-                    ).also { it.start(address, previousHttpPort) }
-                    val socksServer = try {
-                        HotspotSocks5ProxyServer(
-                            onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 rollback failed", failure) },
-                            clientCredentials = previousSocksCredentials
-                        ).also { it.start(address, previousSocksPort) }
+                    val rollbackHttpPort = previousHttpPort ?: VpnHotspotSharingManager.httpPort()
+                    val rollbackSocksPort = previousSocksPort ?: VpnHotspotSharingManager.socksPort()
+                    val rollbackCredentials = HotspotListenerCredentialsPolicy.resolve(
+                        sessionActive = VpnHotspotSharingManager.isSessionActive(),
+                        sessionCredentials = VpnHotspotSharingManager.sessionCredentials(),
+                        httpEnabled = VpnHotspotSharingManager.isHttpEnabled(),
+                        socksEnabled = VpnHotspotSharingManager.isSocksEnabled(),
+                        httpRequirePassword = VpnHotspotSharingManager.isHttpRequirePasswordEnabled(),
+                        socksRequirePassword = VpnHotspotSharingManager.isSocksRequirePasswordEnabled(),
+                    )
+                    val rollbackHttpServer = if (VpnHotspotSharingManager.isHttpEnabled()) {
+                        HotspotHttpProxyServer(
+                            onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot HTTP rollback failed", failure) },
+                            clientCredentials = rollbackCredentials.http
+                        ).also { it.start(address, rollbackHttpPort) }
+                    } else null
+                    val rollbackSocksServer = try {
+                        if (VpnHotspotSharingManager.isSocksEnabled()) {
+                            HotspotSocks5ProxyServer(
+                                onError = { failure -> LogUtil.e(AppConfig.TAG, "Hotspot SOCKS5 rollback failed", failure) },
+                                clientCredentials = rollbackCredentials.socks
+                            ).also { it.start(address, rollbackSocksPort) }
+                        } else null
                     } catch (rollbackError: Exception) {
-                        httpServer.close()
+                        rollbackHttpServer?.close()
                         throw rollbackError
                     }
-                    this.httpServer = httpServer
-                    this.socksServer = socksServer
+                    this.httpServer = rollbackHttpServer
+                    this.socksServer = rollbackSocksServer
                     boundIp = previousIp
-                    boundHttpPort = previousHttpPort
-                    boundSocksPort = previousSocksPort
-                    boundHttpCredentials = previousHttpCredentials
-                    boundSocksCredentials = previousSocksCredentials
+                    boundHttpPort = previousHttpPort.takeIf { rollbackHttpServer != null }
+                    boundSocksPort = previousSocksPort.takeIf { rollbackSocksServer != null }
+                    boundHttpCredentials = rollbackCredentials.http.takeIf { rollbackHttpServer != null }
+                    boundSocksCredentials = rollbackCredentials.socks.takeIf { rollbackSocksServer != null }
                     VpnHotspotSharingManager.updateHotspotIp(previousIp)
                     MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_HOTSPOT_IP_CHANGED, previousIp)
                     updateHotspotNotification(active = true)
@@ -478,7 +522,8 @@ class HotspotManagerService : android.app.Service() {
                 }
             }
             val rollbackSucceeded = previousIp == ip &&
-                httpServer != null && socksServer != null &&
+                (!VpnHotspotSharingManager.isHttpEnabled() || httpServer != null) &&
+                (!VpnHotspotSharingManager.isSocksEnabled() || socksServer != null) &&
                 boundIp == previousIp &&
                 boundHttpPort == previousHttpPort &&
                 boundSocksPort == previousSocksPort
@@ -531,7 +576,9 @@ class HotspotManagerService : android.app.Service() {
         }
         val rebound = !ip.isNullOrBlank() &&
             applyHotspotAddress(ip) &&
-            boundIp == ip && httpServer != null && socksServer != null
+            boundIp == ip &&
+            (!VpnHotspotSharingManager.isHttpEnabled() || httpServer != null) &&
+            (!VpnHotspotSharingManager.isSocksEnabled() || socksServer != null)
         lastBindError = null
         if (rebound) {
             listenerRecoveryPending = false

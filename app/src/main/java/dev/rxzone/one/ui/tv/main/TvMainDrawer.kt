@@ -1,8 +1,5 @@
 package dev.rxzone.one.ui.tv.main
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -135,16 +132,8 @@ private fun NavigationDrawerScope.TvMainDrawerContent(
         }
     }
 
-    val drawerWidth by animateDpAsState(
-        targetValue = if (drawerValue == TvDrawerValue.Open) TvDrawerExpandedWidth else TvDrawerCollapsedWidth,
-        animationSpec = tween(TV_DRAWER_WIDTH_ANIMATION_DURATION_MILLIS),
-        label = "TV drawer width"
-    )
-    val labelAlpha by animateFloatAsState(
-        targetValue = if (drawerValue == TvDrawerValue.Open) 1f else 0f,
-        animationSpec = tween(TV_DRAWER_WIDTH_ANIMATION_DURATION_MILLIS),
-        label = "TV drawer labels"
-    )
+    val drawerWidth = if (drawerValue == TvDrawerValue.Open) TvDrawerExpandedWidth else TvDrawerCollapsedWidth
+    val labelAlpha = if (drawerValue == TvDrawerValue.Open) 1f else 0f
     Box(
         modifier = Modifier
             .fillMaxHeight()

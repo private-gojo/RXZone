@@ -1,9 +1,5 @@
 package dev.rxzone.one.ui.mobile.compose
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -108,11 +104,7 @@ fun AppTopBar(
                 actionIconContentColor = MaterialTheme.colorScheme.onSurface
             )
         )
-        AnimatedVisibility(
-            visible = isLoading,
-            enter = expandVertically(),
-            exit = shrinkVertically()
-        ) {
+        if (isLoading) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary)
         }
     }
@@ -171,7 +163,7 @@ fun AppListItem(
         modifier = modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val model = remember(icon, packageName) {
@@ -189,12 +181,12 @@ fun AppListItem(
         AsyncImage(
             model = model,
             contentDescription = null,
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(32.dp),
             contentScale = ContentScale.Fit,
             error = painterResource(R.drawable.ic_image_24dp),
             fallback = painterResource(R.drawable.ic_image_24dp)
         )
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = appName,
@@ -250,7 +242,7 @@ fun VersionInfoBlock(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(16.dp),
+            .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(text = versionText, style = MaterialTheme.typography.bodySmall)
@@ -261,11 +253,7 @@ fun VersionInfoBlock(
     }
 }
 
-@Composable
-private fun reorderableElevation(isDragging: Boolean) = animateDpAsState(
-    targetValue = if (isDragging) 4.dp else 0.dp,
-    label = "ReorderableElevation"
-)
+private fun reorderableElevation(isDragging: Boolean) = if (isDragging) 4.dp else 0.dp
 
 @Composable
 fun ReorderableCollectionItemScope.reorderableDragHandle(enabled: Boolean = true): Modifier {
@@ -286,7 +274,7 @@ fun ReorderableListItem(
     dragEnabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
-    val elevation by reorderableElevation(isDragging)
+    val elevation = reorderableElevation(isDragging)
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shadowElevation = elevation
@@ -307,7 +295,7 @@ fun ReorderableGridItem(
     isDragging: Boolean,
     content: @Composable () -> Unit
 ) {
-    val elevation by reorderableElevation(isDragging)
+    val elevation = reorderableElevation(isDragging)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
