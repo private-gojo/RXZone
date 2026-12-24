@@ -11,10 +11,12 @@ on:
       - feature/hotspot-standalone
       - feature/ssh-core-integration
       - 'fix/**'
+      - update/new-version-package
   pull_request:
     branches:
       - identity/rxzone-package
       - develop
+      - update/new-version-package
   workflow_dispatch:
 
 permissions:
