@@ -10,6 +10,7 @@ on:
       - fix/hotspot-runtime-capabilities
       - feature/hotspot-standalone
       - feature/ssh-core-integration
+      - 'fix/**'
   pull_request:
     branches:
       - identity/rxzone-package
