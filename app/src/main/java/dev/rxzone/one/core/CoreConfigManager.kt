@@ -195,10 +195,10 @@ object CoreConfigManager {
             v2rayConfig.outbounds.removeAt(0)
         }
         val existingTags = v2rayConfig.outbounds.mapTo(mutableSetOf()) { it.tag }
-        val allowPlaintextBridge = configContext.resolvedOutbounds
-            .asSequence()
-            .flatMap { it.resolvedEntries.asSequence() }
-            .all { it.profile.browserDialerMode.isNullOrBlank() }
+        val allowPlaintextBridge = configContext.resolvedOutbounds.all { resolved ->
+            resolved.entry.profile.browserDialerMode.isNullOrBlank() &&
+                resolved.resolvedEntries.all { it.profile.browserDialerMode.isNullOrBlank() }
+        }
         val policyGroupBalancerTags = mutableMapOf<String, String>()
         val balancerStrategies = mutableListOf<BalancerStrategy>()
 
