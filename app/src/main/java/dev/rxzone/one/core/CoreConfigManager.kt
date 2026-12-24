@@ -102,9 +102,10 @@ object CoreConfigManager {
                 guid = configContext.guid,
                 errorMessage = "Failed to build config context, config is empty"
             )
-        val result = ConfigResult(true, configContext.guid, raw)
+        val runtimeRaw = LegacyOutboundShape.convertConfig(raw)
+        val result = ConfigResult(true, configContext.guid, runtimeRaw)
 
-        val json = JsonUtil.parseString(raw)?.takeIf { it.isJsonObject }?.asJsonObject ?: return result
+        val json = JsonUtil.parseString(runtimeRaw)?.takeIf { it.isJsonObject }?.asJsonObject ?: return result
 
         // Inject or remove traffic statistics configuration based on user preference
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) == true) {
@@ -1190,7 +1191,8 @@ object CoreConfigManager {
     ): V2rayConfig.OutboundBean? {
         if (entry.profile.configType == EConfigType.CUSTOM_OUTBOUND) {
             MmkvManager.decodeServerRaw(entry.guid)?.let {
-                return JsonUtil.fromJsonSafe(it, V2rayConfig.OutboundBean::class.java)
+                val runtimeRaw = LegacyOutboundShape.convertOutbound(it)
+                return JsonUtil.fromJsonSafe(runtimeRaw, V2rayConfig.OutboundBean::class.java)
             }
             return null
 
