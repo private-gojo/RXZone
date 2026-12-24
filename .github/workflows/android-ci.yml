@@ -321,8 +321,15 @@ jobs:
               raise SystemExit("client HTTP inbound did not start")
           PY
 
-          RESPONSE="$(curl --fail --silent --show-error --noproxy "" \
-            --proxy http://127.0.0.1:10888 http://127.0.0.1:19082/check)"
+          if ! RESPONSE="$(curl --fail --silent --show-error --noproxy "" \
+            --proxy http://127.0.0.1:10888 http://127.0.0.1:19082/check 2>"$RUNTIME_DIR/curl.log")"; then
+            echo "Runtime request failed; diagnostic logs follow:"
+            for LOG in client.log server.log ws-proxy.log backend.log ws-headers.log curl.log; do
+              echo "===== $LOG ====="
+              cat "$RUNTIME_DIR/$LOG" 2>/dev/null || true
+            done
+            exit 1
+          fi
           test "$RESPONSE" = "runtime-ok"
           grep -Eiq '^Host: bridge\.test' "$RUNTIME_DIR/ws-headers.log"
           echo "Runtime bridge passed: response=$RESPONSE; WebSocket Host=bridge.test"
