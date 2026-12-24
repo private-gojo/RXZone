@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NDK_VERSION: '30.0.16248370'
-      LIBXRAY_TAG: 'v26.12.11'
+      LIBXRAY_TAG: 'v26.12.22'
 
     steps:
       - name: Checkout repository
@@ -85,7 +85,7 @@ jobs:
           curl --fail --location --retry 3 \
             "https://github.com/2dust/AndroidLibXrayLite/releases/download/$LIBXRAY_TAG/libv2ray.aar" \
             --output app/libs/libv2ray.aar
-          echo "228e169a49c44a7f49474c8eff900201c035f2e1abe16088dfeeaee491544d20  app/libs/libv2ray.aar" | sha256sum --check
+          echo "6dd2e2a0d7a07713790b96109020667594db920153c5a0e924a7dbfa166330e0  app/libs/libv2ray.aar" | sha256sum --check
 
       - name: Set up Go for Android core license audit
         uses: actions/setup-go@v7
@@ -97,7 +97,7 @@ jobs:
       - name: Download and verify matching Xray-core test binary
         run: |
           set -euo pipefail
-          XRAY_RELEASE="v26.11.9"
+          XRAY_RELEASE="v26.12.22"
           XRAY_DIR="$RUNNER_TEMP/xray-core"
           mkdir -p "$XRAY_DIR"
           curl --fail --location --retry 3 \
@@ -110,7 +110,7 @@ jobs:
 
           XRAY_VERSION_OUTPUT="$("$XRAY_BIN" version 2>&1)"
           printf '%s\n' "$XRAY_VERSION_OUTPUT"
-          grep -Fq '26.11.9' <<< "$XRAY_VERSION_OUTPUT"
+          grep -Fq '26.12.22' <<< "$XRAY_VERSION_OUTPUT"
 
           unzip -p app/libs/libv2ray.aar jni/arm64-v8a/libgojni.so > "$RUNNER_TEMP/libgojni.so"
           AAR_BUILD_INFO="$(go version -m "$RUNNER_TEMP/libgojni.so")"
@@ -131,6 +131,11 @@ jobs:
             XRAY_CORE_COMMIT="$(git ls-remote https://github.com/XTLS/Xray-core.git "refs/tags/$XRAY_RELEASE" | awk 'NR == 1 { print $1; exit }')"
           fi
           test -n "$XRAY_CORE_COMMIT"
+          EXPECTED_XRAY_CORE_COMMIT="cb0b20ee851d"
+          if [[ "$XRAY_CORE_COMMIT" != "$EXPECTED_XRAY_CORE_COMMIT"* ]]; then
+            echo "Unexpected Xray-core commit: expected=$EXPECTED_XRAY_CORE_COMMIT binary=$XRAY_CORE_COMMIT"
+            exit 1
+          fi
           if [[ "$XRAY_CORE_COMMIT" != "$AAR_CORE_COMMIT"* ]]; then
             echo "Xray-core commit mismatch: AAR=$AAR_CORE_COMMIT binary=$XRAY_CORE_COMMIT"
             exit 1
@@ -190,6 +195,17 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew test --stacktrace
+
+      - name: Validate converted legacy outbound shapes with matching Xray-core
+        run: |
+          set -euo pipefail
+          LEGACY_DIR="$GITHUB_WORKSPACE/app/build/plaintext-bridge-runtime/legacy-outbound"
+          for PROTOCOL in vless trojan shadowsocks socks http; do
+            CONFIG="$LEGACY_DIR/$PROTOCOL.json"
+            test -s "$CONFIG"
+            echo "===== Validating converted $PROTOCOL outbound ====="
+            "$XRAY_BIN" run -test -c "$CONFIG" 2>&1 | tee "$LEGACY_DIR/$PROTOCOL-validation.log"
+          done
 
       - name: Validate legacy NoTLS bridge with matching Xray-core
         run: |
