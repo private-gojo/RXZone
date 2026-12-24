@@ -154,7 +154,7 @@ object CoreOutboundBuilder {
             settings.address = getServerAddress(profileItem)
             settings.port = profileItem.serverPort.orEmpty().toInt()
             settings.id = profileItem.password.orEmpty()
-            settings.encryption = profileItem.method
+            settings.encryption = profileItem.method.nullIfBlank() ?: "none"
             // Xray-core rejects VLESS "flow" on the xdrive transport.
             settings.flow = if (profileItem.network == NetworkType.XDRIVE.type) null else profileItem.flow
             settings.level = AppConfig.DEFAULT_LEVEL
