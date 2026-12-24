@@ -63,6 +63,20 @@ class LegacyOutboundShapeTest {
     }
 
     @Test
+    fun convertsCustomOutboundBeforeDeserializingIntoTheOutboundDto() {
+        val legacy = """{"protocol":"socks","tag":"custom","settings":{"servers":[{"address":"127.0.0.1","port":1080,"users":[{"user":"u","pass":"p"}]}]}}"""
+        val runtime = LegacyOutboundShape.convertOutbound(legacy)
+        val outbound = com.google.gson.Gson().fromJson(
+            runtime,
+            dev.rxzone.one.dto.V2rayConfig.OutboundBean::class.java
+        )
+        assertEquals("127.0.0.1", outbound.settings?.address)
+        assertEquals(1080, outbound.settings?.port)
+        assertEquals("u", outbound.settings?.user)
+        assertEquals("p", outbound.settings?.pass)
+    }
+
+    @Test
     fun convertsWholeCustomConfigAndPreservesUnrelatedFields() {
         val raw = """{"log":{"loglevel":"warning"},"outbounds":[{"protocol":"vless","tag":"vless","settings":{"vnext":[{"address":"127.0.0.1","port":443,"users":[{"id":"00000000-0000-4000-8000-000000000001","encryption":"none"}]}]}},{"protocol":"freedom","tag":"direct","settings":{}}],"routing":{"domainStrategy":"AsIs","rules":[]}}"""
         val converted = JsonParser.parseString(LegacyOutboundShape.convertConfig(raw)).asJsonObject
