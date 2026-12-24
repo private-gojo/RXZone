@@ -75,6 +75,12 @@ internal object LegacyOutboundShape {
 
         copyFields(server, settings, excluded = setOf("users"))
         userResult.user?.let { copyFields(it, settings) }
+        val encryption = settings.get("encryption")
+        if (encryption == null || encryption.isJsonNull ||
+            (encryption.isJsonPrimitive && encryption.asJsonPrimitive.isString && encryption.asString.isBlank())
+        ) {
+            settings.addProperty("encryption", "none")
+        }
         settings.remove("vnext")
         return true
     }
