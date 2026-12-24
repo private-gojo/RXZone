@@ -26,6 +26,25 @@ class LegacyOutboundShapeTest {
     }
 
     @Test
+    fun defaultsMissingOrBlankLegacyVlessEncryptionToNone() {
+        listOf(
+            """{"protocol":"vless","settings":{"vnext":[{"address":"127.0.0.1","port":443,"users":[{"id":"user-id"}]}]}}""",
+            """{"protocol":"vless","settings":{"vnext":[{"address":"127.0.0.1","port":443,"users":[{"id":"user-id","encryption":""}]}]}}"""
+        ).forEach { raw ->
+            val converted = convert(raw)
+            assertEquals("none", converted.getAsJsonObject("settings").get("encryption").asString)
+        }
+    }
+
+    @Test
+    fun preservesExplicitLegacyVlessEncryption() {
+        val converted = convert(
+            """{"protocol":"vless","settings":{"vnext":[{"address":"127.0.0.1","port":443,"users":[{"id":"user-id","encryption":"custom-value"}]}]}}"""
+        )
+        assertEquals("custom-value", converted.getAsJsonObject("settings").get("encryption").asString)
+    }
+
+    @Test
     fun convertsLegacyEntriesWithZeroUsers() {
         val vless = convert(
             """{"protocol":"vless","settings":{"vnext":[{"address":"127.0.0.1","port":443,"users":[]}]}}"""
