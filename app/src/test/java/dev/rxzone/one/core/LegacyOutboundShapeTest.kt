@@ -26,6 +26,21 @@ class LegacyOutboundShapeTest {
     }
 
     @Test
+    fun convertsLegacyEntriesWithZeroUsers() {
+        val vless = convert(
+            """{"protocol":"vless","settings":{"vnext":[{"address":"127.0.0.1","port":443,"users":[]}]}}"""
+        )
+        assertEquals("127.0.0.1", vless.getAsJsonObject("settings").get("address").asString)
+        assertFalse(vless.getAsJsonObject("settings").has("vnext"))
+
+        val socks = convert(
+            """{"protocol":"socks","settings":{"servers":[{"address":"127.0.0.1","port":1080,"users":[]}]}}"""
+        )
+        assertEquals("127.0.0.1", socks.getAsJsonObject("settings").get("address").asString)
+        assertFalse(socks.getAsJsonObject("settings").has("servers"))
+    }
+
+    @Test
     fun convertsLegacyTrojanSettings() {
         val converted = convert(
             """{"protocol":"trojan","settings":{"servers":[{"address":"127.0.0.1","port":443,"password":"trojan-secret","level":1,"email":"trojan@test"}]},"tag":"proxy"}"""
