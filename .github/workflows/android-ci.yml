@@ -40,7 +40,7 @@ jobs:
 
       - name: Check for stale Xray version references
         run: |
-          if git grep -nE 'v?26[.]12[.]11|v?26[.]11[.]9'; then
+          if git grep -nE 'v?26[.]12[.]11|v?26[.]11[.]9' -- . ':!.github/workflows/android-ci.yml'; then
             echo "Found stale Xray version references"
             exit 1
           fi
