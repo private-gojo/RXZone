@@ -70,11 +70,11 @@ internal object LegacyOutboundShape {
         if (entries.size() != 1 || !entries[0].isJsonObject) return false
 
         val server = entries[0].asJsonObject
-        val users = server.get("users")?.let(::readSingleUser)
-            ?: if (server.has("users")) return false else null
+        val userResult = readOptionalSingleUser(server)
+        if (!userResult.valid) return false
 
         copyFields(server, settings, excluded = setOf("users"))
-        users?.let { copyFields(it, settings) }
+        userResult.user?.let { copyFields(it, settings) }
         settings.remove("vnext")
         return true
     }
@@ -87,24 +87,30 @@ internal object LegacyOutboundShape {
         if (entries.size() != 1 || !entries[0].isJsonObject) return false
 
         val server = entries[0].asJsonObject
-        val users = if (server.has("users")) {
+        val userResult = if (server.has("users")) {
             if (!supportsUsers) return false
-            readSingleUser(server.get("users")) ?: return false
+            readOptionalSingleUser(server)
         } else {
-            null
+            UserResult(valid = true, user = null)
         }
+        if (!userResult.valid) return false
 
         copyFields(server, settings, excluded = setOf("users"))
-        users?.let { copyFields(it, settings) }
+        userResult.user?.let { copyFields(it, settings) }
         settings.remove("servers")
         return true
     }
 
-    private fun readSingleUser(element: JsonElement): JsonObject? {
-        if (!element.isJsonArray) return null
+    private data class UserResult(val valid: Boolean, val user: JsonObject?)
+
+    private fun readOptionalSingleUser(server: JsonObject): UserResult {
+        val element = server.get("users") ?: return UserResult(valid = true, user = null)
+        if (!element.isJsonArray) return UserResult(valid = false, user = null)
         val users: JsonArray = element.asJsonArray
-        if (users.size() > 1 || (users.size() == 1 && !users[0].isJsonObject)) return null
-        return users.firstOrNull()?.asJsonObject
+        if (users.size() > 1 || (users.size() == 1 && !users[0].isJsonObject)) {
+            return UserResult(valid = false, user = null)
+        }
+        return UserResult(valid = true, user = users.firstOrNull()?.asJsonObject)
     }
 
     private fun copyFields(
