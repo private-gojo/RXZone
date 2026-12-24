@@ -119,14 +119,23 @@ jobs:
           printf '%s\n' "$XRAY_BUILD_INFO"
 
           AAR_CORE_VERSION="$(awk '($1 == "dep" || $1 == "mod") && $2 == "github.com/xtls/xray-core" { print $3; exit }' <<< "$AAR_BUILD_INFO")"
-          XRAY_CORE_VERSION="$(awk '($1 == "dep" || $1 == "mod") && $2 == "github.com/xtls/xray-core" { print $3; exit }' <<< "$XRAY_BUILD_INFO")"
           test -n "$AAR_CORE_VERSION"
-          test -n "$XRAY_CORE_VERSION"
-          if [[ "$AAR_CORE_VERSION" != "$XRAY_CORE_VERSION" ]]; then
-            echo "Xray-core mismatch: AAR=$AAR_CORE_VERSION binary=$XRAY_CORE_VERSION"
+          AAR_CORE_COMMIT="${AAR_CORE_VERSION##*-}"
+
+          XRAY_BINARY_MODULE_VERSION="$(awk '($1 == "dep" || $1 == "mod") && $2 == "github.com/xtls/xray-core" { print $3; exit }' <<< "$XRAY_BUILD_INFO")"
+          XRAY_CORE_COMMIT="$(awk '$1 == "build" && $2 ~ /^vcs\.revision=/ { sub(/^vcs\.revision=/, "", $2); print $2; exit }' <<< "$XRAY_BUILD_INFO")"
+          if [[ -z "$XRAY_CORE_COMMIT" && -n "$XRAY_BINARY_MODULE_VERSION" && "$XRAY_BINARY_MODULE_VERSION" != "(devel)" ]]; then
+            XRAY_CORE_COMMIT="${XRAY_BINARY_MODULE_VERSION##*-}"
+          fi
+          if [[ -z "$XRAY_CORE_COMMIT" ]]; then
+            XRAY_CORE_COMMIT="$(git ls-remote https://github.com/XTLS/Xray-core.git "refs/tags/$XRAY_RELEASE" | awk 'NR == 1 { print $1; exit }')"
+          fi
+          test -n "$XRAY_CORE_COMMIT"
+          if [[ "$XRAY_CORE_COMMIT" != "$AAR_CORE_COMMIT"* ]]; then
+            echo "Xray-core commit mismatch: AAR=$AAR_CORE_COMMIT binary=$XRAY_CORE_COMMIT"
             exit 1
           fi
-          echo "Verified matching Xray-core module version: $AAR_CORE_VERSION"
+          echo "Verified Xray-core commit match: AAR=$AAR_CORE_COMMIT binary=$XRAY_CORE_COMMIT"
           echo "XRAY_BIN=$XRAY_BIN" >> "$GITHUB_ENV"
 
       - name: Set up Gradle
