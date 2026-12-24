@@ -148,10 +148,12 @@ class PlaintextBridgeTest {
     }
 
     @Test
-    fun transientMarkerIsNotSerializedAndBridgeTagsAreExcludedFromProxyStats() {
+    fun transientMarkerIsNotSerializedAndProductionProxyStatsFilterExcludesBridgeTags() {
         val (profile, outbound) = fixture("vless", "ws")
         assertTrue(PlaintextBridge.markEligible(profile, outbound, true))
         assertFalse(gson.toJson(outbound).contains("plaintextBridgeEligible"))
+
+        // NotificationManager uses this exact predicate before accumulating proxy stats.
         assertFalse(PlaintextBridge.isProxyTrafficTag("rxz-bare-proxy"))
         assertFalse(PlaintextBridge.isProxyTrafficTag("direct"))
         assertFalse(PlaintextBridge.isProxyTrafficTag("blocked"))
