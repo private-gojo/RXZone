@@ -71,12 +71,14 @@ data class V2rayConfig(
         var streamSettings: StreamSettingsBean? = null,
         val sendThrough: String? = null,
         var mux: MuxBean? = MuxBean(false),
-        var targetStrategy: String? = null
+        var targetStrategy: String? = null,
+        @Transient var plaintextBridgeEligible: Boolean = false
     ) {
         data class OutSettingsBean(
             /*Common */
             var address: Any? = null,
             var port: Int? = null,
+            var redirect: String? = null,
             var level: Int? = null,
             var email: String? = null,
             /*HTTP/SOCKS*/

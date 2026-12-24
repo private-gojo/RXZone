@@ -195,6 +195,10 @@ object CoreConfigManager {
             v2rayConfig.outbounds.removeAt(0)
         }
         val existingTags = v2rayConfig.outbounds.mapTo(mutableSetOf()) { it.tag }
+        val allowPlaintextBridge = configContext.resolvedOutbounds
+            .asSequence()
+            .flatMap { it.resolvedEntries.asSequence() }
+            .all { it.profile.browserDialerMode.isNullOrBlank() }
         val policyGroupBalancerTags = mutableMapOf<String, String>()
         val balancerStrategies = mutableListOf<BalancerStrategy>()
 
@@ -208,6 +212,7 @@ object CoreConfigManager {
                 v2rayConfig = v2rayConfig,
                 policyGroupBalancerTags = policyGroupBalancerTags,
                 balancerStrategies = balancerStrategies,
+                allowPlaintextBridge = allowPlaintextBridge,
             )
         }
 
@@ -241,6 +246,7 @@ object CoreConfigManager {
         applyObservability(v2rayConfig, balancerStrategies)
         applySpeedDisabled(v2rayConfig)
         resolveOutboundDomainsToHosts(v2rayConfig)
+        PlaintextBridge.apply(v2rayConfig)
 
         return v2rayConfig
     }
@@ -256,6 +262,7 @@ object CoreConfigManager {
         v2rayConfig: V2rayConfig,
         policyGroupBalancerTags: MutableMap<String, String>,
         balancerStrategies: MutableList<BalancerStrategy>,
+        allowPlaintextBridge: Boolean,
     ) {
         if (resolvedOutbound.tag in existingTags) {
             LogUtil.w(AppConfig.TAG, "Resolved outbound tag '${resolvedOutbound.tag}' already exists, skipping duplicated entry")
@@ -268,6 +275,7 @@ object CoreConfigManager {
                 prepend = prepend,
                 existingTags = existingTags,
                 v2rayConfig = v2rayConfig,
+                allowPlaintextBridge = allowPlaintextBridge,
             )
 
             CoreResolvedType.PROXYCHAIN -> handleProxyChainResolvedOutbound(
@@ -275,6 +283,7 @@ object CoreConfigManager {
                 prepend = prepend,
                 existingTags = existingTags,
                 v2rayConfig = v2rayConfig,
+                allowPlaintextBridge = allowPlaintextBridge,
             )
 
             CoreResolvedType.POLICYGROUP -> handlePolicyGroupResolvedOutbound(
@@ -284,6 +293,7 @@ object CoreConfigManager {
                 v2rayConfig = v2rayConfig,
                 policyGroupBalancerTags = policyGroupBalancerTags,
                 balancerStrategies = balancerStrategies,
+                allowPlaintextBridge = allowPlaintextBridge,
             )
         }
     }
@@ -296,12 +306,13 @@ object CoreConfigManager {
         prepend: Boolean,
         existingTags: MutableSet<String>,
         v2rayConfig: V2rayConfig,
+        allowPlaintextBridge: Boolean,
     ) {
         val p = resolvedOutbound.resolvedEntries.firstOrNull() ?: run {
             LogUtil.w(AppConfig.TAG, "NORMAL resolved outbound '${resolvedOutbound.tag}' has empty resolvedProfiles, skipping")
             return
         }
-        val outbound = convertProfile2Outbound(p) ?: run {
+        val outbound = convertProfile2Outbound(p, allowPlaintextBridge) ?: run {
             LogUtil.w(AppConfig.TAG, "Could not convert NORMAL resolved outbound '${resolvedOutbound.tag}' profile to outbound, skipping")
             return
         }
@@ -322,9 +333,10 @@ object CoreConfigManager {
         prepend: Boolean,
         existingTags: MutableSet<String>,
         v2rayConfig: V2rayConfig,
+        allowPlaintextBridge: Boolean,
     ) {
         val chainOutbounds = resolvedOutbound.resolvedEntries
-            .mapNotNull { convertProfile2Outbound(it) }
+            .mapNotNull { convertProfile2Outbound(it, allowPlaintextBridge) }
             .toMutableList()
         if (chainOutbounds.isEmpty()) {
             LogUtil.w(AppConfig.TAG, "PROXYCHAIN resolved outbound '${resolvedOutbound.tag}' has no valid profiles, skipping")
@@ -382,9 +394,10 @@ object CoreConfigManager {
         v2rayConfig: V2rayConfig,
         policyGroupBalancerTags: MutableMap<String, String>,
         balancerStrategies: MutableList<BalancerStrategy>,
+        allowPlaintextBridge: Boolean,
     ) {
         val memberPairs = resolvedOutbound.resolvedEntries.mapNotNull {
-            convertProfile2Outbound(it)?.let { ob -> ob to it.profile }
+            convertProfile2Outbound(it, allowPlaintextBridge)?.let { ob -> ob to it.profile }
         }
         if (memberPairs.isEmpty()) {
             LogUtil.w(AppConfig.TAG, "POLICYGROUP resolved outbound '${resolvedOutbound.tag}' has no valid member outbounds, skipping")
@@ -1173,6 +1186,7 @@ object CoreConfigManager {
      */
     private fun convertProfile2Outbound(
         entry: ProfileEntry,
+        allowPlaintextBridge: Boolean,
     ): V2rayConfig.OutboundBean? {
         if (entry.profile.configType == EConfigType.CUSTOM_OUTBOUND) {
             MmkvManager.decodeServerRaw(entry.guid)?.let {
@@ -1181,7 +1195,9 @@ object CoreConfigManager {
             return null
 
         }
-        return CoreOutboundBuilder.convert(entry.profile)
+        val outbound = CoreOutboundBuilder.convert(entry.profile) ?: return null
+        PlaintextBridge.markEligible(entry.profile, outbound, allowPlaintextBridge)
+        return outbound
     }
 
     //endregion

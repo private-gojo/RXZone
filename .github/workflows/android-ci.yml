@@ -85,6 +85,49 @@ jobs:
           curl --fail --location --retry 3 \
             "https://github.com/2dust/AndroidLibXrayLite/releases/download/$LIBXRAY_TAG/libv2ray.aar" \
             --output app/libs/libv2ray.aar
+          echo "228e169a49c44a7f49474c8eff900201c035f2e1abe16088dfeeaee491544d20  app/libs/libv2ray.aar" | sha256sum --check
+
+      - name: Set up Go for Android core license audit
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: native/AndroidLibXrayLite/go.mod
+          cache: true
+          cache-dependency-path: native/AndroidLibXrayLite/go.sum
+
+      - name: Download and verify matching Xray-core test binary
+        run: |
+          set -euo pipefail
+          XRAY_RELEASE="v26.11.9"
+          XRAY_DIR="$RUNNER_TEMP/xray-core"
+          mkdir -p "$XRAY_DIR"
+          curl --fail --location --retry 3 \
+            "https://github.com/XTLS/Xray-core/releases/download/$XRAY_RELEASE/Xray-linux-64.zip" \
+            --output "$RUNNER_TEMP/xray-linux-64.zip"
+          unzip -q "$RUNNER_TEMP/xray-linux-64.zip" -d "$XRAY_DIR"
+          XRAY_BIN="$(find "$XRAY_DIR" -type f -name xray -print -quit)"
+          test -n "$XRAY_BIN"
+          chmod +x "$XRAY_BIN"
+
+          XRAY_VERSION_OUTPUT="$("$XRAY_BIN" version 2>&1)"
+          printf '%s\n' "$XRAY_VERSION_OUTPUT"
+          grep -Fq '26.11.9' <<< "$XRAY_VERSION_OUTPUT"
+
+          unzip -p app/libs/libv2ray.aar jni/arm64-v8a/libgojni.so > "$RUNNER_TEMP/libgojni.so"
+          AAR_BUILD_INFO="$(go version -m "$RUNNER_TEMP/libgojni.so")"
+          XRAY_BUILD_INFO="$(go version -m "$XRAY_BIN")"
+          printf '%s\n' "$AAR_BUILD_INFO"
+          printf '%s\n' "$XRAY_BUILD_INFO"
+
+          AAR_CORE_VERSION="$(awk '($1 == "dep" || $1 == "mod") && $2 == "github.com/xtls/xray-core" { print $3; exit }' <<< "$AAR_BUILD_INFO")"
+          XRAY_CORE_VERSION="$(awk '($1 == "dep" || $1 == "mod") && $2 == "github.com/xtls/xray-core" { print $3; exit }' <<< "$XRAY_BUILD_INFO")"
+          test -n "$AAR_CORE_VERSION"
+          test -n "$XRAY_CORE_VERSION"
+          if [[ "$AAR_CORE_VERSION" != "$XRAY_CORE_VERSION" ]]; then
+            echo "Xray-core mismatch: AAR=$AAR_CORE_VERSION binary=$XRAY_CORE_VERSION"
+            exit 1
+          fi
+          echo "Verified matching Xray-core module version: $AAR_CORE_VERSION"
+          echo "XRAY_BIN=$XRAY_BIN" >> "$GITHUB_ENV"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -100,13 +143,6 @@ jobs:
       - name: Generate Play Store and F-Droid release license reports
         run: |
           ./gradlew licensePlaystoreReleaseReport licenseFdroidReleaseReport --stacktrace
-
-      - name: Set up Go for Android core license audit
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: native/AndroidLibXrayLite/go.mod
-          cache: true
-          cache-dependency-path: native/AndroidLibXrayLite/go.sum
 
       - name: Install go-licenses
         run: go install github.com/google/go-licenses/v2@v2.0.1
@@ -139,10 +175,151 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Run unit tests and build arm64 Play Store debug APK
+      - name: Run unit tests
+        env:
+          RXZ_RUNTIME_TEST_DIR: ${{ github.workspace }}/app/build/plaintext-bridge-runtime
         run: |
           chmod +x gradlew
-          ./gradlew test assemblePlaystoreDebug assembleFdroidDebug -PABI_FILTERS=arm64-v8a --stacktrace
+          ./gradlew test --stacktrace
+
+      - name: Validate legacy NoTLS bridge with matching Xray-core
+        run: |
+          set -euo pipefail
+          RUNTIME_DIR="$GITHUB_WORKSPACE/app/build/plaintext-bridge-runtime"
+          test -s "$RUNTIME_DIR/client-positive.json"
+          test -s "$RUNTIME_DIR/client-negative.json"
+
+          if "$XRAY_BIN" run -test -c "$RUNTIME_DIR/client-negative.json" > "$RUNTIME_DIR/negative-validation.log" 2>&1; then
+            cat "$RUNTIME_DIR/negative-validation.log"
+            echo "Negative control unexpectedly passed without the bridge"
+            exit 1
+          fi
+          echo "Negative control correctly rejected the public NoTLS outbound"
+
+          "$XRAY_BIN" run -test -c "$RUNTIME_DIR/client-positive.json"
+
+          echo '127.0.0.1 rxz-bridge.test' | sudo tee -a /etc/hosts >/dev/null
+          cat > "$RUNTIME_DIR/server.json" <<'JSON'
+          {
+            "log": { "loglevel": "warning" },
+            "inbounds": [{
+              "tag": "vless-ws",
+              "listen": "127.0.0.1",
+              "port": 19080,
+              "protocol": "vless",
+              "settings": {
+                "clients": [{ "id": "00000000-0000-4000-8000-000000000001" }],
+                "decryption": "none"
+              },
+              "streamSettings": {
+                "network": "ws",
+                "wsSettings": { "path": "/ws" }
+              }
+            }],
+            "outbounds": [{ "tag": "direct", "protocol": "freedom" }]
+          }
+          JSON
+
+          python3 -u - <<'PY' > "$RUNTIME_DIR/backend.log" 2>&1 &
+          from http.server import BaseHTTPRequestHandler, HTTPServer
+          class Handler(BaseHTTPRequestHandler):
+              def do_GET(self):
+                  body = b"runtime-ok"
+                  self.send_response(200)
+                  self.send_header("Content-Length", str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+              def log_message(self, *_):
+                  pass
+          HTTPServer(("127.0.0.1", 19082), Handler).serve_forever()
+          PY
+          BACKEND_PID=$!
+
+          "$XRAY_BIN" run -c "$RUNTIME_DIR/server.json" > "$RUNTIME_DIR/server.log" 2>&1 &
+          SERVER_PID=$!
+
+          python3 -u - "$RUNTIME_DIR/ws-headers.log" <<'PY' > "$RUNTIME_DIR/ws-proxy.log" 2>&1 &
+          import asyncio, sys
+          log_path = sys.argv[1]
+          async def pipe(reader, writer):
+              try:
+                  while True:
+                      data = await reader.read(65536)
+                      if not data:
+                          break
+                      writer.write(data)
+                      await writer.drain()
+              except (ConnectionError, asyncio.IncompleteReadError):
+                  pass
+              try:
+                  writer.close()
+              except Exception:
+                  pass
+          async def handle(reader, writer):
+              try:
+                  headers = await reader.readuntil(b"\r\n\r\n")
+                  with open(log_path, "ab") as output:
+                      output.write(headers + b"\n")
+                  upstream_reader, upstream_writer = await asyncio.open_connection("127.0.0.1", 19080)
+                  upstream_writer.write(headers)
+                  await upstream_writer.drain()
+                  await asyncio.gather(
+                      pipe(reader, upstream_writer),
+                      pipe(upstream_reader, writer)
+                  )
+              except Exception:
+                  writer.close()
+          async def main():
+              server = await asyncio.start_server(handle, "127.0.0.1", 19081)
+              async with server:
+                  await server.serve_forever()
+          asyncio.run(main())
+          PY
+          WS_PROXY_PID=$!
+
+          cleanup() {
+            kill "$CLIENT_PID" "$WS_PROXY_PID" "$SERVER_PID" "$BACKEND_PID" 2>/dev/null || true
+          }
+          CLIENT_PID=""
+          trap cleanup EXIT
+
+          python3 - <<'PY'
+          import socket, time
+          for port in (19080, 19081, 19082):
+              deadline = time.time() + 20
+              while time.time() < deadline:
+                  try:
+                      with socket.create_connection(("127.0.0.1", port), timeout=1):
+                          break
+                  except OSError:
+                      time.sleep(0.25)
+              else:
+                  raise SystemExit("service did not listen on port " + str(port))
+          PY
+
+          "$XRAY_BIN" run -c "$RUNTIME_DIR/client-positive.json" > "$RUNTIME_DIR/client.log" 2>&1 &
+          CLIENT_PID=$!
+          python3 - <<'PY'
+          import socket, time
+          deadline = time.time() + 20
+          while time.time() < deadline:
+              try:
+                  with socket.create_connection(("127.0.0.1", 10888), timeout=1):
+                      break
+              except OSError:
+                  time.sleep(0.25)
+          else:
+              raise SystemExit("client HTTP inbound did not start")
+          PY
+
+          RESPONSE="$(curl --fail --silent --show-error --noproxy "" \
+            --proxy http://127.0.0.1:10888 http://127.0.0.1:19082/check)"
+          test "$RESPONSE" = "runtime-ok"
+          grep -Eiq '^Host: bridge\.test' "$RUNTIME_DIR/ws-headers.log"
+          echo "Runtime bridge passed: response=$RESPONSE; WebSocket Host=bridge.test"
+
+      - name: Build arm64 Play Store and F-Droid debug APKs
+        run: ./gradlew assemblePlaystoreDebug assembleFdroidDebug -PABI_FILTERS=arm64-v8a --stacktrace
 
       - name: Upload arm64 Play Store debug APK
         if: success()

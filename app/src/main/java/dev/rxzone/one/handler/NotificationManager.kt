@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import dev.rxzone.one.AppConfig
 import dev.rxzone.one.R
 import dev.rxzone.one.core.CoreServiceManager
+import dev.rxzone.one.core.PlaintextBridge
 import dev.rxzone.one.dto.entities.ProfileItem
 import dev.rxzone.one.extension.delay
 import dev.rxzone.one.extension.toSpeedString
