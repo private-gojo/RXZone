@@ -147,6 +147,10 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
+
+    /** Xray v26.12.22 requires VLESS outbound encryption; omitted values mean no encryption. */
+    internal fun vlessEncryption(method: String?): String = method.nullIfBlank() ?: "none"
+
     private fun toOutboundVless(profileItem: ProfileItem): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.VLESS)
 
@@ -154,7 +158,7 @@ object CoreOutboundBuilder {
             settings.address = getServerAddress(profileItem)
             settings.port = profileItem.serverPort.orEmpty().toInt()
             settings.id = profileItem.password.orEmpty()
-            settings.encryption = profileItem.method
+            settings.encryption = vlessEncryption(profileItem.method)
             // Xray-core rejects VLESS "flow" on the xdrive transport.
             settings.flow = if (profileItem.network == NetworkType.XDRIVE.type) null else profileItem.flow
             settings.level = AppConfig.DEFAULT_LEVEL
