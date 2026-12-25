@@ -11,10 +11,34 @@ import java.util.UUID
 /** Locale-neutral state formatted only when it reaches the main UI. */
 sealed interface MainStatus {
     data object Disconnected : MainStatus
+    data object Connecting : MainStatus
     data object Connected : MainStatus
+    data object Disconnecting : MainStatus
     data object Testing : MainStatus
     data class TestProgress(val progress: String) : MainStatus
     data class ConnectionTest(val result: ConnectionTestResult) : MainStatus
+}
+
+
+internal enum class ConnectionTransitionEvent {
+    START_REQUESTED,
+    STOP_REQUESTED,
+    SERVICE_RUNNING,
+    SERVICE_NOT_RUNNING,
+}
+
+internal fun transitionConnectionStatus(
+    current: MainStatus,
+    event: ConnectionTransitionEvent,
+): MainStatus = when (event) {
+    ConnectionTransitionEvent.START_REQUESTED ->
+        if (current == MainStatus.Disconnected) MainStatus.Connecting else current
+    ConnectionTransitionEvent.STOP_REQUESTED ->
+        if (current == MainStatus.Connected || current is MainStatus.ConnectionTest || current == MainStatus.Testing) {
+            MainStatus.Disconnecting
+        } else current
+    ConnectionTransitionEvent.SERVICE_RUNNING -> MainStatus.Connected
+    ConnectionTransitionEvent.SERVICE_NOT_RUNNING -> MainStatus.Disconnected
 }
 
 /**
