@@ -43,7 +43,7 @@ class LogcatViewModel(application: Application) : BaseViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun loadLogcat() {
-        runLogcat("-d", "-v", "time", "-s", "GoLog,${AppConfig.ANG_PACKAGE},AndroidRuntime,System.err") { lines ->
+        runLogcat("-d", "-v", "time", "-s", "GoLog,${AppConfig.ANG_PACKAGE},AndroidRuntime,System.err,RXZ-TIMING") { lines ->
             allLogs = lines.asReversed()
             applyFilter()
         }
