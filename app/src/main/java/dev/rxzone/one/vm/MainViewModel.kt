@@ -1073,6 +1073,7 @@ class MainViewModel(
     fun beginDisconnecting(): Boolean {
         val next = transitionConnectionStatus(_uiState.value.status, ConnectionTransitionEvent.STOP_REQUESTED)
         if (next != MainStatus.Disconnecting) return false
+        serviceStateRequeryPending = false
         _uiState.update { it.copy(status = next) }
         scheduleConnectionStateRequery()
         return true
