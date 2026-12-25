@@ -3,6 +3,8 @@ package dev.rxzone.one.ui.mobile.main
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
@@ -16,6 +18,7 @@ import dev.rxzone.one.dto.entities.ProfileItem
 import dev.rxzone.one.enums.EConfigType
 import dev.rxzone.one.enums.PermissionType
 import dev.rxzone.one.extension.toast
+import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.SettingsChangeManager
 import dev.rxzone.one.handler.SettingsManager
 import dev.rxzone.one.helper.QRCodeScanContract
@@ -49,6 +52,8 @@ import dev.rxzone.one.ui.mobile.server.ServerWireguardActivity
 import dev.rxzone.one.util.LogUtil
 import dev.rxzone.one.util.Utils
 import dev.rxzone.one.vm.MainViewModel
+
+private const val PREF_POST_NOTIFICATIONS_ASKED = "pref_post_notifications_asked"
 
 open class MainActivity : HelperBaseComponentActivity() {
 
@@ -96,7 +101,6 @@ open class MainActivity : HelperBaseComponentActivity() {
         super.onCreate(savedInstanceState)
         mainViewModel.onAction(MainAction.Initialize)
 
-        checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
         handleRefreshIntent(intent)
     }
 
@@ -180,6 +184,32 @@ open class MainActivity : HelperBaseComponentActivity() {
     }
 
     private fun requestServiceStart() {
+        if (mainViewModel.uiState.value.selectedGuid.isNullOrEmpty()) {
+            toast(R.string.title_file_chooser)
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !MmkvManager.decodeSettingsBool(PREF_POST_NOTIFICATIONS_ASKED)
+        ) {
+            val continueStart: () -> Unit = {
+                MmkvManager.encodeSettings(PREF_POST_NOTIFICATIONS_ASKED, true)
+                Handler(Looper.getMainLooper()).post {
+                    continueServiceStart()
+                }
+            }
+            checkAndRequestPermission(
+                PermissionType.POST_NOTIFICATIONS,
+                onGranted = continueStart,
+                onDenied = { _ -> continueStart() }
+            )
+            return
+        }
+
+        continueServiceStart()
+    }
+
+    private fun continueServiceStart() {
         if (!SettingsManager.isVpnMode()) {
             startV2Ray()
             return
@@ -195,10 +225,6 @@ open class MainActivity : HelperBaseComponentActivity() {
     }
 
     private fun startV2Ray() {
-        if (mainViewModel.uiState.value.selectedGuid.isNullOrEmpty()) {
-            toast(R.string.title_file_chooser)
-            return
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
         ) {
             checkAndRequestPermission(PermissionType.ACCESS_LOCAL_NETWORK) {}
