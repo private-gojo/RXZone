@@ -26,6 +26,8 @@ import dev.rxzone.one.enums.EConfigType
 import dev.rxzone.one.hotspot.HotspotUpstream
 import dev.rxzone.one.root.RootLanSharing
 import dev.rxzone.one.util.LogUtil
+import dev.rxzone.one.util.RxzTiming
+import dev.rxzone.one.helper.MessageHelper
 import dev.rxzone.one.util.Utils
 import java.lang.ref.SoftReference
 import java.util.concurrent.atomic.AtomicBoolean
@@ -38,6 +40,7 @@ class CoreVpnService : VpnService(), ServiceControl {
     private val isStartingLock = AtomicBoolean(false)
     override fun onCreate() {
         super.onCreate()
+        RxzTiming.mark("service_on_create_vpn")
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service created")
         val policy = StrictMode.ThreadPolicy.Builder().permitAll().build()
         StrictMode.setThreadPolicy(policy)
@@ -55,6 +58,7 @@ class CoreVpnService : VpnService(), ServiceControl {
 //    }
 
     override fun onDestroy() {
+        RxzTiming.mark("service_on_destroy_vpn")
         super.onDestroy()
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service destroyed")
 
@@ -77,6 +81,7 @@ class CoreVpnService : VpnService(), ServiceControl {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        RxzTiming.mark("service_on_start_command_vpn")
         NotificationManager.ensureForeground()
         // Always-on VPN restarts from OS deliver intent.action == SERVICE_INTERFACE or null intent.
         // Reset any stuck start lock left by a killed process to allow setupVpnService() to run.
@@ -90,6 +95,8 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service command received, systemVpnStart=$isSystemVpnStart")
         if (!setupVpnService()) {
+            RxzTiming.mark("vpn_setup_failure")
+            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_START_FAILURE, "VPN setup failed")
             unlockStart()
             // Stop service if setup fails to avoid infinite restart loops (START_STICKY)
             stopSelf()
@@ -182,7 +189,9 @@ class CoreVpnService : VpnService(), ServiceControl {
 
         // Create a new interface using the builder and save the parameters
         try {
+            RxzTiming.mark("vpn_establish_begin")
             mInterface = builder.establish()!!
+            RxzTiming.mark("vpn_establish_success")
             isRunning = true
             return true
         } catch (e: Exception) {
@@ -316,7 +325,10 @@ class CoreVpnService : VpnService(), ServiceControl {
             socksUpstream = HotspotUpstream(host = "127.0.0.1", port = socksPort)
         )
         tun2SocksService = service
-        return service.startTun2SocksChecked()
+        RxzTiming.mark("tun2socks_start_begin")
+        val started = service.startTun2SocksChecked()
+        RxzTiming.mark(if (started) "tun2socks_start_success" else "tun2socks_start_failure")
+        return started
     }
 
     fun stopSshTun2Socks() {
@@ -340,10 +352,13 @@ class CoreVpnService : VpnService(), ServiceControl {
             tun2SocksService = null
         }
 
+        RxzTiming.mark("tun2socks_start_begin")
         tun2SocksService?.startTun2Socks()
+        RxzTiming.mark("tun2socks_start_returned")
     }
 
     private fun stopAllService(isForced: Boolean = true) {
+        RxzTiming.mark("vpn_stop_begin")
 //        val configName = defaultDPreference.getPrefString(PREF_CURR_CONFIG_GUID, "")
 //        val emptyInfo = VpnNetworkInfo()
 //        val info = loadVpnNetworkInfo(configName, emptyInfo)!! + (lastNetworkInfo ?: emptyInfo)
@@ -351,11 +366,17 @@ class CoreVpnService : VpnService(), ServiceControl {
         unlockStart()
         isRunning = false
 
+        RxzTiming.mark("tun2socks_stop_begin")
         tun2SocksService?.stopTun2Socks()
         tun2SocksService = null
+        RxzTiming.mark("tun2socks_stop_complete")
 
+        RxzTiming.mark("root_lan_sharing_stop_begin")
         RootLanSharing.stopClientSharing(this)
+        RxzTiming.mark("root_lan_sharing_stop_complete")
+        RxzTiming.mark("core_stop_begin")
         CoreServiceManager.stopCoreLoop()
+        RxzTiming.mark("core_stop_returned")
 
         if (isForced) {
             //stopSelf has to be called ahead of mInterface.close(). otherwise v2ray core cannot be stooped
@@ -376,7 +397,9 @@ class CoreVpnService : VpnService(), ServiceControl {
 
             try {
                 if (::mInterface.isInitialized) {
+                    RxzTiming.mark("vpn_interface_close_begin")
                     mInterface.close()
+                    RxzTiming.mark("vpn_interface_close_complete")
                     LogUtil.i(AppConfig.TAG, "StartCore-VPN: VPN interface closed")
                 }
             } catch (e: Exception) {
