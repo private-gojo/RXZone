@@ -199,6 +199,7 @@ internal fun TvMainScreen(
                     TvMainTopBar(
                         isLoading = isLoading,
                         isRunning = uiState.isRunning,
+                        status = uiState.status,
                         showSearch = showSearch,
                         searchQuery = uiState.searchQuery,
                         focusRequesters = topBarFocus,
@@ -212,9 +213,14 @@ internal fun TvMainScreen(
                     )
                 },
                 bottomBar = {
-                    val connection = stringResource(if (uiState.isRunning) R.string.connection_connected_tv else R.string.connection_not_connected)
+                    val connection = stringResource(when (uiState.status) {
+                        MainStatus.Connecting -> R.string.connection_connecting
+                        MainStatus.Disconnecting -> R.string.connection_disconnecting
+                        MainStatus.Connected -> R.string.connection_connected_tv
+                        else -> R.string.connection_not_connected
+                    })
                     val details = when (uiState.status) {
-                        MainStatus.Connected, MainStatus.Disconnected -> ""
+                        MainStatus.Connected, MainStatus.Disconnected, MainStatus.Connecting, MainStatus.Disconnecting -> ""
                         else -> mainViewModel.formatStatus(uiState.status).replace('\n', ' ')
                     }
                     MainTvStatusBar(connection, details)
