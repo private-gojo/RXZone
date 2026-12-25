@@ -118,7 +118,7 @@ class MainViewModel(
             val requestId = safeIntent.getStringExtra(MessageHelper.EXTRA_REQUEST_ID).orEmpty()
             val messageKey = safeIntent.getIntExtra("key", 0)
             RxzTiming.mark("ui_received_$messageKey")
-            val event = when (messageKey)
+            val event = when (messageKey) {
                 AppConfig.MSG_STATE_RUNNING -> MainServiceEvent.StateRunning
                 AppConfig.MSG_STATE_NOT_RUNNING -> MainServiceEvent.StateNotRunning
                 AppConfig.MSG_STATE_START_SUCCESS -> MainServiceEvent.StateStartSuccess
@@ -215,6 +215,7 @@ class MainViewModel(
 
     private val testRequests = MainTestRequests()
     private var connectionReconcileJob: Job? = null
+    private var serviceStateRequeryPending = false
     private var bulkTestJob: Job? = null
 
     private val initialPageReady = CompletableDeferred<Unit>()
@@ -238,8 +239,16 @@ class MainViewModel(
 
     private fun handleServiceEvent(event: MainServiceEvent) {
         when (event) {
-            MainServiceEvent.StateRunning -> updateRunningState(true)
-            MainServiceEvent.StateNotRunning -> updateRunningState(false)
+            MainServiceEvent.StateRunning -> {
+                if (isConnectionTransitionActive() && !serviceStateRequeryPending) return
+                serviceStateRequeryPending = false
+                updateRunningState(true)
+            }
+            MainServiceEvent.StateNotRunning -> {
+                if (isConnectionTransitionActive() && !serviceStateRequeryPending) return
+                serviceStateRequeryPending = false
+                updateRunningState(false)
+            }
             MainServiceEvent.StateStartSuccess -> {
                 toastSuccess(R.string.toast_services_success)
                 updateRunningState(true)
@@ -1055,6 +1064,7 @@ class MainViewModel(
     fun beginConnecting(): Boolean {
         val next = transitionConnectionStatus(_uiState.value.status, ConnectionTransitionEvent.START_REQUESTED)
         if (next != MainStatus.Connecting) return false
+        serviceStateRequeryPending = false
         _uiState.update { it.copy(status = next) }
         scheduleConnectionStateRequery()
         return true
@@ -1073,6 +1083,7 @@ class MainViewModel(
 
     fun cancelConnectionTransition() {
         connectionReconcileJob?.cancel()
+        serviceStateRequeryPending = false
         _uiState.update { state ->
             state.copy(status = if (state.isRunning) MainStatus.Connected else MainStatus.Disconnected)
         }
@@ -1081,8 +1092,10 @@ class MainViewModel(
     private fun scheduleConnectionStateRequery() {
         connectionReconcileJob?.cancel()
         connectionReconcileJob = viewModelScope.launch {
-            delay(30_000L)
-            if (isConnectionTransitionActive()) {
+            while (isConnectionTransitionActive()) {
+                delay(30_000L)
+                if (!isConnectionTransitionActive()) break
+                serviceStateRequeryPending = true
                 RxzTiming.mark("service_state_requery")
                 MessageHelper.sendMsg2Service(app, AppConfig.MSG_REGISTER_CLIENT, "")
             }
@@ -1092,13 +1105,18 @@ class MainViewModel(
     // ---------- Running state ----------
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
         connectionReconcileJob?.cancel()
+        serviceStateRequeryPending = false
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         _uiState.update { state ->
             state.copy(
                 isRunning = running,
                 isTesting = testRequests.isTesting,
                 status = if (!clearTestingText && state.isRunning == running) state.status
-                else if (running) MainStatus.Connected else MainStatus.Disconnected
+                else transitionConnectionStatus(
+                    state.status,
+                    if (running) ConnectionTransitionEvent.SERVICE_RUNNING
+                    else ConnectionTransitionEvent.SERVICE_NOT_RUNNING
+                )
             )
         }
     }
