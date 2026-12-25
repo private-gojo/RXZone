@@ -316,7 +316,9 @@ object CoreServiceManager {
             RxzTiming.mark("ssh_stop_begin")
             SshEngine.stop()
             RxzTiming.mark("ssh_stop_complete")
+            RxzTiming.mark("ssh_tun2socks_stop_begin")
             (serviceControl?.get()?.getService() as? CoreVpnService)?.stopSshTun2Socks()
+            RxzTiming.mark("ssh_tun2socks_stop_complete")
         } else if (previousCore == ActiveCore.XRAY || previousCore == ActiveCore.STARTING_XRAY) {
             RxzTiming.mark("xray_stop_begin")
             if (coreController.isRunning) {
@@ -671,6 +673,7 @@ object CoreServiceManager {
                 }
 
                 AppConfig.MSG_STATE_STOP -> {
+                    RxzTiming.mark("stop_service_message_received")
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Stop service")
                     serviceControl.stopService()
                 }
