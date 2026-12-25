@@ -34,7 +34,7 @@ internal fun transitionConnectionStatus(
     ConnectionTransitionEvent.START_REQUESTED ->
         if (current == MainStatus.Disconnected) MainStatus.Connecting else current
     ConnectionTransitionEvent.STOP_REQUESTED ->
-        if (current == MainStatus.Connected || current is MainStatus.ConnectionTest || current == MainStatus.Testing) {
+        if (current == MainStatus.Connected || current is MainStatus.ConnectionTest || current == MainStatus.Testing || current is MainStatus.TestProgress) {
             MainStatus.Disconnecting
         } else current
     ConnectionTransitionEvent.SERVICE_RUNNING -> MainStatus.Connected
