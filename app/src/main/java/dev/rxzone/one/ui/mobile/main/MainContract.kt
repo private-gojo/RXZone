@@ -103,8 +103,8 @@ sealed interface MainAction {
  * Events received from background V2Ray Core and Test services
  */
 sealed class MainServiceEvent {
-    data object StateRunning : MainServiceEvent()
-    data object StateNotRunning : MainServiceEvent()
+    data class StateRunning(val requestId: String? = null) : MainServiceEvent()
+    data class StateNotRunning(val requestId: String? = null) : MainServiceEvent()
     data object StateStartSuccess : MainServiceEvent()
     data class StateStartFailure(val message: String? = null) : MainServiceEvent()
     data object StateStopSuccess : MainServiceEvent()
