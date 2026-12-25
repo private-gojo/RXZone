@@ -22,6 +22,7 @@ import dev.rxzone.one.hotspot.VpnHotspotSharingManager
 import dev.rxzone.one.util.HttpUtil
 import dev.rxzone.one.util.JsonUtil
 import dev.rxzone.one.util.LogUtil
+import dev.rxzone.one.util.RxzTiming
 import dev.rxzone.one.util.PackageUidResolver
 import dev.rxzone.one.util.Utils
 
@@ -1147,6 +1148,7 @@ object CoreConfigManager {
         val newHosts = dns.hosts?.toMutableMap() ?: mutableMapOf()
         val preferIpv6 = MmkvManager.decodeSettingsBool(AppConfig.PREF_PREFER_IPV6) == true
 
+        RxzTiming.mark("dns_resolve_begin")
         for (item in proxyOutboundList) {
             val domain = item.getServerAddress()
             if (domain.isNullOrEmpty()) {
@@ -1180,6 +1182,7 @@ object CoreConfigManager {
         }
 
         dns.hosts = newHosts
+        RxzTiming.mark("dns_resolve_complete")
     }
 
     /**
