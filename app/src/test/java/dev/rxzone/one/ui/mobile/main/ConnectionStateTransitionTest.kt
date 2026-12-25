@@ -29,6 +29,17 @@ class ConnectionStateTransitionTest {
     }
 
     @Test
+    fun stopRequestDuringTestMovesToDisconnecting() {
+        assertEquals(
+            MainStatus.Disconnecting,
+            transitionConnectionStatus(
+                MainStatus.TestProgress("2/5"),
+                ConnectionTransitionEvent.STOP_REQUESTED
+            )
+        )
+    }
+
+    @Test
     fun repeatedStopRequestDoesNotChangeDisconnectingState() {
         assertEquals(
             MainStatus.Disconnecting,
