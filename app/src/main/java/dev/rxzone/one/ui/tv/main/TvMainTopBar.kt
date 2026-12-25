@@ -1,5 +1,8 @@
 package dev.rxzone.one.ui.tv.main
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -43,6 +46,7 @@ import dev.rxzone.one.R
 import dev.rxzone.one.ui.mobile.compose.colorFabActive
 import dev.rxzone.one.ui.mobile.compose.verticalScrollbar
 import dev.rxzone.one.ui.mobile.main.MainAction
+import dev.rxzone.one.ui.mobile.main.MainStatus
 import dev.rxzone.one.ui.mobile.main.component.ImportMenuAction
 import dev.rxzone.one.ui.mobile.main.component.MainMoreMenuAction
 import dev.rxzone.one.ui.tv.compose.DpadHorizontalDirection
@@ -77,6 +81,7 @@ internal class TvMainTopBarFocus {
 internal fun TvMainTopBar(
     isLoading: Boolean,
     isRunning: Boolean,
+    status: MainStatus,
     showSearch: Boolean,
     searchQuery: String,
     focusRequesters: TvMainTopBarFocus,
@@ -93,7 +98,14 @@ internal fun TvMainTopBar(
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val maxMenuHeight = windowHeight - statusBarHeight - navBarHeight - 20.dp
     val moveDownModifier = Modifier.dpadVerticalFocusNavigation(onMoveUp = { false }, onMoveDown = onMoveDown)
-    val actions = remember(isRunning) { TvToolbarAction.visible(isRunning) }
+    val isTransitioning = status == MainStatus.Connecting || status == MainStatus.Disconnecting
+    val buttonActive = isRunning || isTransitioning
+    val startButtonColor by animateColorAsState(
+        targetValue = if (buttonActive) colorFabActive else Color.Transparent,
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "tvConnectionButtonColor"
+    )
+    val actions = remember(isRunning, isTransitioning) { TvToolbarAction.visible(isRunning || isTransitioning) }
     val focusOrder = remember(actions, focusRequesters) { actions.map(focusRequesters::get) }
 
     @Composable
@@ -173,13 +185,18 @@ internal fun TvMainTopBar(
                             val focus = focusRequesters[action]
                             when (action) {
                                 TvToolbarAction.Start -> TvIconButton(
-                                    icon = painterResource(if (isRunning) R.drawable.ic_stop_24dp else R.drawable.ic_play_24dp),
-                                    label = stringResource(if (isRunning) R.string.action_stop_service else R.string.tasker_start_service),
-                                    onClick = { onAction(MainAction.ToggleService) },
+                                    icon = painterResource(if (buttonActive) R.drawable.ic_stop_24dp else R.drawable.ic_play_24dp),
+                                    label = stringResource(when (status) {
+                                        MainStatus.Connecting -> R.string.connection_connecting
+                                        MainStatus.Disconnecting -> R.string.connection_disconnecting
+                                        else -> if (isRunning) R.string.action_stop_service else R.string.tasker_start_service
+                                    }),
+                                    onClick = { if (!isTransitioning) onAction(MainAction.ToggleService) },
                                     focusRequester = focus,
                                     modifier = moveDownModifier.dpadOrderedFocusNavigation(focus, focusOrder, onBeforeFirst = onOpenDrawer),
-                                    containerColor = if (isRunning) colorFabActive else Color.Transparent,
-                                    contentColor = if (isRunning) Color.White else null
+                                    enabled = !isTransitioning,
+                                    containerColor = startButtonColor,
+                                    contentColor = if (buttonActive) Color.White else null
                                 )
 
                                 TvToolbarAction.Test -> TvIconButton(
