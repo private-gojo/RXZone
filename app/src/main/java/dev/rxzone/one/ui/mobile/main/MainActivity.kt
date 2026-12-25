@@ -50,6 +50,7 @@ import dev.rxzone.one.ui.mobile.server.ServerVlessActivity
 import dev.rxzone.one.ui.mobile.server.ServerVmessActivity
 import dev.rxzone.one.ui.mobile.server.ServerWireguardActivity
 import dev.rxzone.one.util.LogUtil
+import dev.rxzone.one.util.RxzTiming
 import dev.rxzone.one.util.Utils
 import dev.rxzone.one.vm.MainViewModel
 
@@ -65,9 +66,17 @@ open class MainActivity : HelperBaseComponentActivity() {
         if (text != null) mainViewModel.onAction(MainAction.ImportBatchConfig(text))
     }
 
+    private var startPermissionPending = false
+
     private val requestVpnPermission =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == RESULT_OK) startV2Ray()
+            if (it.resultCode == RESULT_OK) {
+                startV2Ray()
+            } else {
+                startPermissionPending = false
+                mainViewModel.cancelConnectionTransition()
+                RxzTiming.mark("vpn_permission_denied")
+            }
         }
 
     private val profileEditorLauncher =
@@ -176,18 +185,22 @@ open class MainActivity : HelperBaseComponentActivity() {
     }
 
     private fun handleFabAction() {
+        RxzTiming.mark("tap")
+        if (startPermissionPending || mainViewModel.isConnectionTransitionActive()) return
         if (mainViewModel.uiState.value.isRunning) {
-            LauncherManager.stopService(this)
+            if (mainViewModel.beginDisconnecting()) LauncherManager.stopService(this)
         } else {
             requestServiceStart()
         }
     }
 
     private fun requestServiceStart() {
+        if (startPermissionPending || mainViewModel.isConnectionTransitionActive()) return
         if (mainViewModel.uiState.value.selectedGuid.isNullOrEmpty()) {
             toast(R.string.title_file_chooser)
             return
         }
+        startPermissionPending = true
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !MmkvManager.decodeSettingsBool(PREF_POST_NOTIFICATIONS_ASKED)
@@ -225,11 +238,14 @@ open class MainActivity : HelperBaseComponentActivity() {
     }
 
     private fun startV2Ray() {
+        startPermissionPending = false
+        if (!mainViewModel.beginConnecting()) return
+        RxzTiming.mark("start_requested")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
         ) {
             checkAndRequestPermission(PermissionType.ACCESS_LOCAL_NETWORK) {}
         }
-        LauncherManager.startService(this)
+        if (!LauncherManager.startService(this)) mainViewModel.cancelConnectionTransition()
     }
 
     private fun importManually(createConfigType: Int) {
