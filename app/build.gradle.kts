@@ -7,6 +7,11 @@ plugins {
     id("com.jaredsburrows.license")
 }
 
+// Runtime test outputs are consumed by later CI validation steps.
+tasks.withType<Test>().configureEach {
+    outputs.cacheIf { false }
+}
+
 android {
     namespace = "dev.rxzone.one"
     compileSdk {
