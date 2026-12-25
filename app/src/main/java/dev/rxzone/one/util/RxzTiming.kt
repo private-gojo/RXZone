@@ -11,6 +11,9 @@ object RxzTiming {
     private const val TAG = "RXZ-TIMING"
 
     fun mark(event: String) {
-        Log.i(TAG, "$event elapsed_ms=${SystemClock.elapsedRealtime()}")
+        // Diagnostics must never affect the caller.
+        runCatching {
+            Log.i(TAG, "$event elapsed_ms=${SystemClock.elapsedRealtime()}")
+        }
     }
 }
