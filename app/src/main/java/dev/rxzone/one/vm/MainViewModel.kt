@@ -39,6 +39,7 @@ import dev.rxzone.one.ui.mobile.main.MainAction
 import dev.rxzone.one.ui.mobile.main.MainServiceEvent
 import dev.rxzone.one.ui.mobile.main.MainStatus
 import dev.rxzone.one.ui.mobile.main.MainTestRequests
+import dev.rxzone.one.ui.mobile.main.transitionConnectionStatus
 import dev.rxzone.one.ui.mobile.main.MainUiState
 import dev.rxzone.one.ui.mobile.main.component.ServerGroupUiState
 import dev.rxzone.one.ui.mobile.main.component.ServerRowUiModel
