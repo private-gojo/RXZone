@@ -10,6 +10,7 @@ import dev.rxzone.one.core.CoreServiceManager
 import dev.rxzone.one.handler.AppLocaleManager
 import dev.rxzone.one.handler.NotificationManager
 import dev.rxzone.one.util.LogUtil
+import dev.rxzone.one.util.RxzTiming
 import java.lang.ref.SoftReference
 
 class CoreProxyOnlyService : Service(), ServiceControl {
@@ -18,6 +19,7 @@ class CoreProxyOnlyService : Service(), ServiceControl {
      */
     override fun onCreate() {
         super.onCreate()
+        RxzTiming.mark("service_on_create_proxy")
         LogUtil.i(AppConfig.TAG, "StartCore-Proxy: Service created")
         CoreServiceManager.serviceControl = SoftReference(this)
     }
@@ -30,6 +32,7 @@ class CoreProxyOnlyService : Service(), ServiceControl {
      * @return The start mode.
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        RxzTiming.mark("service_on_start_command_proxy")
         NotificationManager.ensureForeground()
         LogUtil.i(AppConfig.TAG, "StartCore-Proxy: Service command received")
 
@@ -51,8 +54,11 @@ class CoreProxyOnlyService : Service(), ServiceControl {
      * Destroys the service.
      */
     override fun onDestroy() {
+        RxzTiming.mark("service_on_destroy_proxy")
         super.onDestroy()
+        RxzTiming.mark("proxy_core_stop_begin")
         CoreServiceManager.stopCoreLoop()
+        RxzTiming.mark("proxy_core_stop_returned")
     }
 
     /**
