@@ -5,6 +5,7 @@ import dev.rxzone.one.AppConfig
 import dev.rxzone.one.dto.entities.AssetUrlCache
 import dev.rxzone.one.dto.entities.AssetUrlItem
 import dev.rxzone.one.vm.UserAssetViewModel
+import dev.rxzone.one.util.GeoAssetValidator
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -97,4 +98,101 @@ class UserAssetViewModelTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun geoAssetValidatorAcceptsGeoIpAndGeoSiteProtobufFiles() {
+        val dir = Files.createTempDirectory("rxzone-geo-valid-").toFile()
+        try {
+            val geoIp = File(dir, AppConfig.GEOIP_DAT).apply { writeBytes(validGeoIp()) }
+            val geoIpPrivate = File(dir, AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT).apply { writeBytes(validGeoIp()) }
+            val geoSite = File(dir, AppConfig.GEOSITE_DAT).apply { writeBytes(validGeoSite()) }
+
+            assertTrue(GeoAssetValidator.isValid(geoIp, geoIp.name))
+            assertTrue(GeoAssetValidator.isValid(geoIpPrivate, geoIpPrivate.name))
+            assertTrue(GeoAssetValidator.isValid(geoSite, geoSite.name))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun geoAssetValidatorRejectsEmptyHtmlTruncatedAndWrongStructure() {
+        val dir = Files.createTempDirectory("rxzone-geo-invalid-").toFile()
+        try {
+            val empty = File(dir, "empty.bin").apply { writeBytes(byteArrayOf()) }
+            val html = File(dir, "html.bin").apply { writeText("<html>error</html>") }
+            val truncated = File(dir, "truncated.bin").apply { writeBytes(byteArrayOf(0x0a, 0x05, 0x0a)) }
+            val wrongRoot = File(dir, "wrong-root.bin").apply { writeBytes(field(2, byteArrayOf(0x0a, 0x02, 0x55, 0x53))) }
+            val emptyEntry = File(dir, "empty-entry.bin").apply { writeBytes(field(1, byteArrayOf())) }
+
+            assertFalse(GeoAssetValidator.isValid(empty, AppConfig.GEOIP_DAT))
+            assertFalse(GeoAssetValidator.isValid(html, AppConfig.GEOIP_DAT))
+            assertFalse(GeoAssetValidator.isValid(truncated, AppConfig.GEOIP_DAT))
+            assertFalse(GeoAssetValidator.isValid(wrongRoot, AppConfig.GEOIP_DAT))
+            assertFalse(GeoAssetValidator.isValid(emptyEntry, AppConfig.GEOIP_DAT))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun invalidGeoDownloadPreservesExistingAssetAndRemovesTempFile() {
+        val dir = Files.createTempDirectory("rxzone-geo-preserve-").toFile()
+        try {
+            val target = File(dir, AppConfig.GEOIP_DAT).apply { writeText("previous-valid-content") }
+            val temp = File(dir, "geoip_temp").apply { writeText("<html>rate limited</html>") }
+
+            assertFalse(viewModel.installValidatedGeoAsset(temp, target, AppConfig.GEOIP_DAT))
+            assertEquals("previous-valid-content", target.readText())
+            assertFalse(temp.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun validGeoDownloadReplacesExistingAsset() {
+        val dir = Files.createTempDirectory("rxzone-geo-replace-").toFile()
+        try {
+            val target = File(dir, AppConfig.GEOIP_DAT).apply { writeText("old") }
+            val expected = validGeoIp()
+            val temp = File(dir, "geoip_temp").apply { writeBytes(expected) }
+
+            assertTrue(viewModel.installValidatedGeoAsset(temp, target, AppConfig.GEOIP_DAT))
+            assertEquals(expected.toList(), target.readBytes().toList())
+            assertFalse(temp.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun validGeoIp(): ByteArray {
+        val cidr = field(1, byteArrayOf(10, 0, 0, 1)) + fieldVarint(2, 32)
+        val entry = field(1, "US".toByteArray()) + field(2, cidr)
+        return field(1, entry)
+    }
+
+    private fun validGeoSite(): ByteArray {
+        val domain = fieldVarint(1, 0) + field(2, "example.com".toByteArray())
+        val entry = field(1, "CN".toByteArray()) + field(2, domain)
+        return field(1, entry)
+    }
+
+    private fun field(number: Int, value: ByteArray): ByteArray =
+        varint((number shl 3 or 2).toLong()) + varint(value.size.toLong()) + value
+
+    private fun fieldVarint(number: Int, value: Long): ByteArray =
+        varint((number shl 3).toLong()) + varint(value)
+
+    private fun varint(value: Long): ByteArray {
+        var remaining = value
+        val result = mutableListOf<Byte>()
+        while ((remaining and 0x7f.inv().toLong()) != 0L) {
+            result += ((remaining.toInt() and 0x7f) or 0x80).toByte()
+            remaining = remaining ushr 7
+        }
+        result += remaining.toByte()
+        return result.toByteArray()
+    }
+
 }

@@ -13,6 +13,7 @@ import dev.rxzone.one.extension.concatUrl
 import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.SettingsManager
 import dev.rxzone.one.util.HttpUtil
+import dev.rxzone.one.util.GeoAssetValidator
 import dev.rxzone.one.util.LogUtil
 import dev.rxzone.one.util.Utils
 import kotlinx.coroutines.CancellationException
@@ -242,9 +243,8 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
     ): Boolean {
         val targetTemp = File(extDir, item.remarks + "_temp")
         val target = File(extDir, item.remarks)
-        try {
-            if (
-                HttpUtil.downloadToFile(
+        return try {
+            if (!HttpUtil.downloadToFile(
                     UrlContentRequest(
                         url = item.url,
                         timeout = 15000,
@@ -255,16 +255,29 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                     targetTemp
                 )
             ) {
-                if (!replaceAssetFile(targetTemp, target)) {
-                    LogUtil.e(AppConfig.TAG, "Failed to replace geo file: ${item.remarks}")
-                    return false
-                }
-                return true
+                false
+            } else {
+                installValidatedGeoAsset(targetTemp, target, item.remarks)
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to download geo file: ${item.remarks}", e)
+            false
+        } finally {
+            targetTemp.delete()
         }
-        return false
+    }
+
+    internal fun installValidatedGeoAsset(temp: File, target: File, assetName: String): Boolean {
+        if (!GeoAssetValidator.isValid(temp, assetName)) {
+            LogUtil.w(AppConfig.TAG, "Rejected invalid geo asset: $assetName")
+            temp.delete()
+            return false
+        }
+        if (!replaceAssetFile(temp, target)) {
+            LogUtil.e(AppConfig.TAG, "Failed to replace geo file: $assetName")
+            return false
+        }
+        return true
     }
 
     internal fun replaceAssetFile(temp: File, target: File): Boolean {
