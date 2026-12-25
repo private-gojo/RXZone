@@ -11,6 +11,7 @@ import dev.rxzone.one.handler.AppLocaleManager
 import dev.rxzone.one.handler.NotificationManager
 import dev.rxzone.one.root.RootProxyManager
 import dev.rxzone.one.util.LogUtil
+import dev.rxzone.one.util.RxzTiming
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -48,15 +49,18 @@ class CoreRootService : Service(), ServiceControl {
 
     override fun onCreate() {
         super.onCreate()
+        RxzTiming.mark("service_on_create_root")
         LogUtil.i(AppConfig.TAG, "StartCore-Root: Service created")
         CoreServiceManager.serviceControl = SoftReference(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        RxzTiming.mark("service_on_start_command_root")
         return lifecycle.onStartCommand()
     }
 
     override fun onDestroy() {
+        RxzTiming.mark("service_on_destroy_root")
         super.onDestroy()
         lifecycle.onDestroy()
     }
@@ -139,6 +143,7 @@ internal class RootServiceLifecycle(
     }
 
     fun requestStop() {
+        RxzTiming.mark("root_stop_requested")
         synchronized(stateLock) {
             isStopping = true
             setupJob?.cancel()
@@ -162,10 +167,14 @@ internal class RootServiceLifecycle(
             }
         }
         if (hasTornDown.compareAndSet(false, true)) {
+            RxzTiming.mark("root_routing_stop_begin")
             // Remove routing rules BEFORE stopping the core so traffic is never redirected
             // to a dead listener. Synchronous on purpose — leaving rules behind breaks the net.
             stopRootProxy()
+            RxzTiming.mark("root_routing_stop_complete")
+            RxzTiming.mark("root_core_stop_begin")
             stopCoreLoop()
+            RxzTiming.mark("root_core_stop_complete")
         }
     }
 
