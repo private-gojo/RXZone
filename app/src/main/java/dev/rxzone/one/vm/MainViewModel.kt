@@ -34,6 +34,7 @@ import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.SettingsManager
 import dev.rxzone.one.handler.SubscriptionUpdater
 import dev.rxzone.one.helper.MessageHelper
+import dev.rxzone.one.ui.mobile.main.ConnectionTransitionEvent
 import dev.rxzone.one.ui.mobile.main.MainAction
 import dev.rxzone.one.ui.mobile.main.MainServiceEvent
 import dev.rxzone.one.ui.mobile.main.MainStatus
@@ -43,6 +44,7 @@ import dev.rxzone.one.ui.mobile.main.component.ServerGroupUiState
 import dev.rxzone.one.ui.mobile.main.component.ServerRowUiModel
 import dev.rxzone.one.ui.mobile.main.component.buildServerRowUiModel
 import dev.rxzone.one.util.LogUtil
+import dev.rxzone.one.util.RxzTiming
 import dev.rxzone.one.util.Utils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -114,7 +116,9 @@ class MainViewModel(
         override fun onReceive(context: Context?, intent: Intent?) {
             val safeIntent = intent ?: return
             val requestId = safeIntent.getStringExtra(MessageHelper.EXTRA_REQUEST_ID).orEmpty()
-            val event = when (safeIntent.getIntExtra("key", 0)) {
+            val messageKey = safeIntent.getIntExtra("key", 0)
+            RxzTiming.mark("ui_received_$messageKey")
+            val event = when (messageKey)
                 AppConfig.MSG_STATE_RUNNING -> MainServiceEvent.StateRunning
                 AppConfig.MSG_STATE_NOT_RUNNING -> MainServiceEvent.StateNotRunning
                 AppConfig.MSG_STATE_START_SUCCESS -> MainServiceEvent.StateStartSuccess
@@ -210,6 +214,7 @@ class MainViewModel(
     private val pendingTestResults = linkedMapOf<String, Long>()
 
     private val testRequests = MainTestRequests()
+    private var connectionReconcileJob: Job? = null
     private var bulkTestJob: Job? = null
 
     private val initialPageReady = CompletableDeferred<Unit>()
@@ -233,8 +238,8 @@ class MainViewModel(
 
     private fun handleServiceEvent(event: MainServiceEvent) {
         when (event) {
-            MainServiceEvent.StateRunning -> updateRunningState(true, clearTestingText = false)
-            MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
+            MainServiceEvent.StateRunning -> updateRunningState(true)
+            MainServiceEvent.StateNotRunning -> updateRunningState(false)
             MainServiceEvent.StateStartSuccess -> {
                 toastSuccess(R.string.toast_services_success)
                 updateRunningState(true)
@@ -325,7 +330,9 @@ class MainViewModel(
 
     internal fun formatStatus(status: MainStatus): String = when (status) {
         MainStatus.Disconnected -> getString(R.string.connection_not_connected)
+        MainStatus.Connecting -> getString(R.string.connection_connecting)
         MainStatus.Connected -> getString(R.string.connection_connected)
+        MainStatus.Disconnecting -> getString(R.string.connection_disconnecting)
         MainStatus.Testing -> getString(R.string.connection_test_testing)
         is MainStatus.TestProgress -> getString(
             R.string.connection_running_task_left,
@@ -1044,8 +1051,47 @@ class MainViewModel(
         }
     }
 
+    // ---------- Connection transitions ----------
+    fun beginConnecting(): Boolean {
+        val next = transitionConnectionStatus(_uiState.value.status, ConnectionTransitionEvent.START_REQUESTED)
+        if (next != MainStatus.Connecting) return false
+        _uiState.update { it.copy(status = next) }
+        scheduleConnectionStateRequery()
+        return true
+    }
+
+    fun beginDisconnecting(): Boolean {
+        val next = transitionConnectionStatus(_uiState.value.status, ConnectionTransitionEvent.STOP_REQUESTED)
+        if (next != MainStatus.Disconnecting) return false
+        _uiState.update { it.copy(status = next) }
+        scheduleConnectionStateRequery()
+        return true
+    }
+
+    fun isConnectionTransitionActive(): Boolean =
+        _uiState.value.status == MainStatus.Connecting || _uiState.value.status == MainStatus.Disconnecting
+
+    fun cancelConnectionTransition() {
+        connectionReconcileJob?.cancel()
+        _uiState.update { state ->
+            state.copy(status = if (state.isRunning) MainStatus.Connected else MainStatus.Disconnected)
+        }
+    }
+
+    private fun scheduleConnectionStateRequery() {
+        connectionReconcileJob?.cancel()
+        connectionReconcileJob = viewModelScope.launch {
+            delay(30_000L)
+            if (isConnectionTransitionActive()) {
+                RxzTiming.mark("service_state_requery")
+                MessageHelper.sendMsg2Service(app, AppConfig.MSG_REGISTER_CLIENT, "")
+            }
+        }
+    }
+
     // ---------- Running state ----------
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
+        connectionReconcileJob?.cancel()
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         _uiState.update { state ->
             state.copy(
@@ -1064,6 +1110,7 @@ class MainViewModel(
         reloadJob?.cancel()
         filterJob?.cancel()
         cancelAllPing()
+        connectionReconcileJob?.cancel()
         unregisterServiceReceiver()
         super.onCleared()
     }
