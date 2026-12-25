@@ -65,24 +65,45 @@ jobs:
           sdkmanager --install "ndk;$NDK_VERSION"
           echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 
+      - name: Cache HEV native libraries
+        id: cache-hev
+        uses: actions/cache@v6
+        with:
+          path: |
+            app/libs/*/libhev-socks5-tunnel.so
+            app/libs/*/libhevsockstun.so
+          key: hev-${{ env.NDK_VERSION }}-${{ hashFiles('compile-hevtun.sh', 'native/hev-socks5-tunnel/**') }}
+
       - name: Build HEV native libraries
+        if: steps.cache-hev.outputs.cache-hit != 'true'
         run: |
           bash compile-hevtun.sh
 
       - name: Set up Rust toolchain
+        id: rust-toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
 
+      - name: Cache RX SSH native libraries
+        id: cache-rx-ssh
+        uses: actions/cache@v6
+        with:
+          path: app/src/main/jniLibs/*/librx_ssh_core.so
+          key: rx-ssh-${{ env.NDK_VERSION }}-${{ steps.rust-toolchain.outputs.cachekey }}-${{ hashFiles('native/rx-ssh-core/**', '!native/rx-ssh-core/target/**') }}
+
       - name: Install cargo-ndk
+        if: steps.cache-rx-ssh.outputs.cache-hit != 'true'
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-ndk
 
       - name: Test standalone RX SSH core
+        if: steps.cache-rx-ssh.outputs.cache-hit != 'true'
         run: cargo test --manifest-path native/rx-ssh-core/Cargo.toml
 
       - name: Build RX SSH native libraries
+        if: steps.cache-rx-ssh.outputs.cache-hit != 'true'
         working-directory: native/rx-ssh-core
         run: |
           export ANDROID_NDK_HOME="$NDK_HOME"
