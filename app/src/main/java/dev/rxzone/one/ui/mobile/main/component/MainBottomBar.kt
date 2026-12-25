@@ -1,5 +1,9 @@
 package dev.rxzone.one.ui.mobile.main.component
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -26,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -45,6 +50,7 @@ import dev.rxzone.one.ui.mobile.compose.colorFabActive
 import dev.rxzone.one.ui.mobile.compose.colorFabInactiveDark
 import dev.rxzone.one.ui.mobile.compose.colorFabInactiveLight
 import dev.rxzone.one.ui.mobile.main.MainAction
+import dev.rxzone.one.ui.mobile.main.MainStatus
 
 private val KNOB_SIZE = 56.dp
 private val BAR_MAX_WIDTH = 480.dp
@@ -64,11 +70,26 @@ private const val TEXT_LINE_HEIGHT_FACTOR = 1.3f
 fun MainBottomBar(
     displayText: String,
     isRunning: Boolean,
+    status: MainStatus,
     isDarkTheme: Boolean,
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val textLayoutDirection = LocalLayoutDirection.current
+    val isTransitioning = status == MainStatus.Connecting || status == MainStatus.Disconnecting
+    val buttonActive = isRunning || isTransitioning
+    val buttonColor by animateColorAsState(
+        targetValue = if (buttonActive) colorFabActive
+        else if (isDarkTheme) colorFabInactiveDark else colorFabInactiveLight,
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "connectionButtonColor"
+    )
+    val iconRotation by animateFloatAsState(
+        targetValue = if (status == MainStatus.Connecting) 90f
+        else if (status == MainStatus.Disconnecting) -90f else 0f,
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "connectionButtonRotation"
+    )
 
     // The track is tall enough for two lines of text at the largest size (at the current font scale), so
     // its height is the same whether the message takes one line or two, in every language.
@@ -139,25 +160,24 @@ fun MainBottomBar(
                     }
                 }
                 FloatingActionButton(
-                    onClick = { onAction(MainAction.ToggleService) },
+                    onClick = { if (!isTransitioning) onAction(MainAction.ToggleService) },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = knobInset)
                         .size(KNOB_SIZE),
                     shape = CircleShape,
-                    containerColor = if (isRunning) colorFabActive
-                    else if (isDarkTheme) colorFabInactiveDark
-                    else colorFabInactiveLight
+                    containerColor = buttonColor
                 ) {
                     Icon(
-                        painter = if (isRunning) painterResource(R.drawable.ic_stop_24dp)
+                        painter = if (isRunning || status == MainStatus.Disconnecting) painterResource(R.drawable.ic_stop_24dp)
                         else painterResource(R.drawable.ic_play_24dp),
                         contentDescription = stringResource(
-                            if (isRunning) R.string.acc_stop else R.string.acc_start
+                            if (isRunning || status == MainStatus.Disconnecting) R.string.acc_stop else R.string.acc_start
                         ),
                         tint = Color.White,
                         modifier = Modifier
                             .size(24.dp)
+                            .graphicsLayer { rotationZ = iconRotation }
                     )
                 }
             }
