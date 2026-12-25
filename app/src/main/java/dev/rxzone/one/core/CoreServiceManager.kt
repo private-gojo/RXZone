@@ -36,6 +36,7 @@ import dev.rxzone.one.service.DialerNativeService
 import dev.rxzone.one.service.DialerWebviewService
 import dev.rxzone.one.service.NetworkMonitor
 import dev.rxzone.one.util.LogUtil
+import dev.rxzone.one.util.RxzTiming
 import dev.rxzone.one.util.Utils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -104,6 +105,7 @@ object CoreServiceManager {
      * Starts the V2Ray core service.
      */
     fun startCoreLoop(vpnInterface: ParcelFileDescriptor?): Boolean {
+        RxzTiming.mark("core_start_loop_begin")
         if (isRunning()) {
             LogUtil.w(AppConfig.TAG, "StartCore-Manager: Core already running")
             return false
@@ -117,6 +119,7 @@ object CoreServiceManager {
 
         try {
             doStartCoreLoop(service, vpnInterface)
+            RxzTiming.mark("core_start_loop_returned")
             return true
         } catch (e: Exception) {
             val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
@@ -160,7 +163,9 @@ object CoreServiceManager {
         val generation = sshStartGeneration.incrementAndGet()
         sshStartScope.launch {
             try {
+                RxzTiming.mark("ssh_start_begin")
                 val socksPort = SshEngine.start(config, vpnService)
+                RxzTiming.mark("ssh_engine_started")
                 if (generation != sshStartGeneration.get()) {
                     SshEngine.stop()
                     return@launch
@@ -169,6 +174,7 @@ object CoreServiceManager {
                 val hevStarted = withContext(Dispatchers.Main.immediate) {
                     vpnService.startSshTun2Socks(socksPort)
                 }
+                RxzTiming.mark(if (hevStarted) "ssh_tun2socks_started" else "ssh_tun2socks_failed")
                 if (!hevStarted) error("Failed to start HEV TUN-to-SOCKS adapter")
 
                 if (generation != sshStartGeneration.get()) {
@@ -181,6 +187,7 @@ object CoreServiceManager {
                 withContext(Dispatchers.Main.immediate) {
                     registerSshHotspotBackend()
                     if (!isReload) {
+                        RxzTiming.mark("start_success_sent_ssh")
                         MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
                     }
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Standalone SSH core started; HEV upstream 127.0.0.1:$socksPort")
@@ -223,7 +230,9 @@ object CoreServiceManager {
 
         initializeXray(service)
         activeCore = ActiveCore.STARTING_XRAY
+        RxzTiming.mark("config_build_begin")
         val result = CoreConfigManager.getV2rayConfig(service, guid)
+        RxzTiming.mark("config_build_complete")
         if (!result.status) {
             error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
         }
@@ -244,7 +253,9 @@ object CoreServiceManager {
         if (dialerAddr.isNotNullEmpty()) {
             CoreNativeManager.reconcileBrowserDialer(dialerAddr)
         }
+        RxzTiming.mark("xray_core_start_begin")
         coreController.startLoop(result.content, tunFd)
+        RxzTiming.mark("xray_core_start_returned")
 
         if (!coreController.isRunning) {
             activeCore = ActiveCore.NONE
@@ -274,6 +285,7 @@ object CoreServiceManager {
         }
 
         if (!isReload) {
+            RxzTiming.mark("start_success_sent_xray")
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
         }
         NotificationManager.startSpeedNotification()
@@ -286,6 +298,7 @@ object CoreServiceManager {
      * @return True if the core was stopped successfully, false otherwise.
      */
     fun stopCoreLoop(): Boolean {
+        RxzTiming.mark("core_stop_begin")
         val previousCore = activeCore
         sshStartGeneration.incrementAndGet()
         activeCore = ActiveCore.NONE
@@ -293,18 +306,24 @@ object CoreServiceManager {
         unregisterSshHotspotBackend()
         connectionTestScope.coroutineContext.cancelChildren()
 
+        RxzTiming.mark("network_monitor_stop_begin")
         networkMonitor?.unregister()
         networkMonitor = null
+        RxzTiming.mark("network_monitor_stop_complete")
         currentVpnInterface = null
 
         if (previousCore == ActiveCore.SSH || previousCore == ActiveCore.STARTING_SSH) {
+            RxzTiming.mark("ssh_stop_begin")
             SshEngine.stop()
+            RxzTiming.mark("ssh_stop_complete")
             (serviceControl?.get()?.getService() as? CoreVpnService)?.stopSshTun2Socks()
         } else if (previousCore == ActiveCore.XRAY || previousCore == ActiveCore.STARTING_XRAY) {
+            RxzTiming.mark("xray_stop_begin")
             if (coreController.isRunning) {
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
                         coreController.stopLoop()
+                        RxzTiming.mark("xray_stop_complete")
                     } catch (e: Exception) {
                         LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop Xray loop", e)
                     }
@@ -314,11 +333,14 @@ object CoreServiceManager {
         }
 
         if (browserDialer != null) {
+            RxzTiming.mark("browser_dialer_stop_begin")
             browserDialer!!.stop()
             browserDialer = null
+            RxzTiming.mark("browser_dialer_stop_complete")
         }
 
         val service = getService() ?: return false
+        RxzTiming.mark("stop_success_sent")
         MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_STOP_SUCCESS, "")
         NotificationManager.cancelNotification()
 
