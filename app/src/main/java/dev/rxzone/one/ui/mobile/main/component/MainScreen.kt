@@ -37,6 +37,7 @@ import dev.rxzone.one.ui.mobile.compose.LocalDarkTheme
 import dev.rxzone.one.ui.mobile.compose.QRCodeDialog
 import dev.rxzone.one.ui.mobile.compose.SubscriptionUpdateDialog
 import dev.rxzone.one.ui.mobile.main.MainAction
+import dev.rxzone.one.ui.mobile.main.MainStatus
 import dev.rxzone.one.vm.MainViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -262,6 +263,7 @@ fun MainScreen(
                 MainBottomBar(
                     displayText = displayText,
                     isRunning = isRunning,
+                    status = uiState.status,
                     isDarkTheme = isDarkTheme,
                     onAction = onAction,
                     modifier = Modifier
