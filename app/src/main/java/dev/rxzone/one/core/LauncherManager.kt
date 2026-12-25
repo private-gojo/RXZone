@@ -18,6 +18,7 @@ import dev.rxzone.one.service.CoreProxyOnlyService
 import dev.rxzone.one.service.CoreRootService
 import dev.rxzone.one.service.CoreVpnService
 import dev.rxzone.one.util.LogUtil
+import dev.rxzone.one.util.RxzTiming
 import dev.rxzone.one.util.Utils
 
 object LauncherManager {
@@ -37,18 +38,20 @@ object LauncherManager {
         return true
     }
 
-    fun startService(context: Context, guid: String? = null) {
+    fun startService(context: Context, guid: String? = null): Boolean {
         LogUtil.i(AppConfig.TAG, "LauncherManager: startService from ${context::class.java.simpleName}")
 
         if (guid != null) {
             MmkvManager.setSelectServer(guid)
         }
 
-        try {
+        return try {
             startContextService(context)
+            true
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: ${e.message}", e)
             context.toast(e.message ?: e.javaClass.simpleName)
+            false
         }
     }
 
@@ -128,6 +131,7 @@ object LauncherManager {
         }
 
         try {
+            RxzTiming.mark("start_service_call")
             ContextCompat.startForegroundService(context, intent)
         } catch (e: SecurityException) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: Missing permission to start foreground service", e)
