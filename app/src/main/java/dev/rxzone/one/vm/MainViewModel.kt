@@ -67,6 +67,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.PatternSyntaxException
 
@@ -119,8 +120,8 @@ class MainViewModel(
             val messageKey = safeIntent.getIntExtra("key", 0)
             RxzTiming.mark("ui_received_$messageKey")
             val event = when (messageKey) {
-                AppConfig.MSG_STATE_RUNNING -> MainServiceEvent.StateRunning
-                AppConfig.MSG_STATE_NOT_RUNNING -> MainServiceEvent.StateNotRunning
+                AppConfig.MSG_STATE_RUNNING -> MainServiceEvent.StateRunning(requestId.ifBlank { null })
+                AppConfig.MSG_STATE_NOT_RUNNING -> MainServiceEvent.StateNotRunning(requestId.ifBlank { null })
                 AppConfig.MSG_STATE_START_SUCCESS -> MainServiceEvent.StateStartSuccess
                 AppConfig.MSG_STATE_START_FAILURE -> MainServiceEvent.StateStartFailure(
                     safeIntent.getStringExtra("content")
@@ -163,7 +164,9 @@ class MainViewModel(
                 IntentFilter(AppConfig.BROADCAST_ACTION_ACTIVITY),
                 Utils.receiverFlags()
             )
-            MessageHelper.sendMsg2Service(app, AppConfig.MSG_REGISTER_CLIENT, "")
+            val requestId = UUID.randomUUID().toString()
+            initialServiceStateRequestId = requestId
+            MessageHelper.sendMsg2Service(app, AppConfig.MSG_REGISTER_CLIENT, "", requestId)
         }.onFailure {
             LogUtil.e(AppConfig.TAG, "Failed to register main service receiver", it)
         }
@@ -215,7 +218,9 @@ class MainViewModel(
 
     private val testRequests = MainTestRequests()
     private var connectionReconcileJob: Job? = null
-    private var serviceStateRequeryPending = false
+    private var initialServiceStateRequestId: String? = null
+    private var ignoredInitialServiceStateRequestId: String? = null
+    private var connectionStateRequeryRequestId: String? = null
     private var bulkTestJob: Job? = null
 
     private val initialPageReady = CompletableDeferred<Unit>()
@@ -239,14 +244,12 @@ class MainViewModel(
 
     private fun handleServiceEvent(event: MainServiceEvent) {
         when (event) {
-            MainServiceEvent.StateRunning -> {
-                if (isConnectionTransitionActive() && !serviceStateRequeryPending) return
-                serviceStateRequeryPending = false
+            is MainServiceEvent.StateRunning -> {
+                if (!shouldApplyServiceStateReply(event.requestId)) return
                 updateRunningState(true)
             }
-            MainServiceEvent.StateNotRunning -> {
-                if (isConnectionTransitionActive() && !serviceStateRequeryPending) return
-                serviceStateRequeryPending = false
+            is MainServiceEvent.StateNotRunning -> {
+                if (!shouldApplyServiceStateReply(event.requestId)) return
                 updateRunningState(false)
             }
             MainServiceEvent.StateStartSuccess -> {
@@ -1064,7 +1067,7 @@ class MainViewModel(
     fun beginConnecting(): Boolean {
         val next = transitionConnectionStatus(_uiState.value.status, ConnectionTransitionEvent.START_REQUESTED)
         if (next != MainStatus.Connecting) return false
-        serviceStateRequeryPending = false
+        ignorePendingInitialServiceStateReply()
         _uiState.update { it.copy(status = next) }
         scheduleConnectionStateRequery()
         return true
@@ -1073,7 +1076,7 @@ class MainViewModel(
     fun beginDisconnecting(): Boolean {
         val next = transitionConnectionStatus(_uiState.value.status, ConnectionTransitionEvent.STOP_REQUESTED)
         if (next != MainStatus.Disconnecting) return false
-        serviceStateRequeryPending = false
+        ignorePendingInitialServiceStateReply()
         _uiState.update { it.copy(status = next) }
         scheduleConnectionStateRequery()
         return true
@@ -1084,10 +1087,28 @@ class MainViewModel(
 
     fun cancelConnectionTransition() {
         connectionReconcileJob?.cancel()
-        serviceStateRequeryPending = false
+        connectionStateRequeryRequestId = null
         _uiState.update { state ->
             state.copy(status = if (state.isRunning) MainStatus.Connected else MainStatus.Disconnected)
         }
+    }
+
+    private fun ignorePendingInitialServiceStateReply() {
+        initialServiceStateRequestId?.let { ignoredInitialServiceStateRequestId = it }
+        initialServiceStateRequestId = null
+    }
+
+    private fun shouldApplyServiceStateReply(requestId: String?): Boolean {
+        if (requestId != null && requestId == ignoredInitialServiceStateRequestId) return false
+        if (requestId != null && requestId == connectionStateRequeryRequestId) {
+            connectionStateRequeryRequestId = null
+            return true
+        }
+        if (requestId != null && requestId == initialServiceStateRequestId) {
+            initialServiceStateRequestId = null
+            return !isConnectionTransitionActive()
+        }
+        return !isConnectionTransitionActive()
     }
 
     private fun scheduleConnectionStateRequery() {
@@ -1096,9 +1117,10 @@ class MainViewModel(
             while (isConnectionTransitionActive()) {
                 delay(30_000L)
                 if (!isConnectionTransitionActive()) break
-                serviceStateRequeryPending = true
+                val requestId = UUID.randomUUID().toString()
+                connectionStateRequeryRequestId = requestId
                 RxzTiming.mark("service_state_requery")
-                MessageHelper.sendMsg2Service(app, AppConfig.MSG_REGISTER_CLIENT, "")
+                MessageHelper.sendMsg2Service(app, AppConfig.MSG_REGISTER_CLIENT, "", requestId)
             }
         }
     }
@@ -1106,7 +1128,7 @@ class MainViewModel(
     // ---------- Running state ----------
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
         connectionReconcileJob?.cancel()
-        serviceStateRequeryPending = false
+        connectionStateRequeryRequestId = null
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         _uiState.update { state ->
             state.copy(
