@@ -217,7 +217,8 @@ internal fun TvMainScreen(
                         MainStatus.Connecting -> R.string.connection_connecting
                         MainStatus.Disconnecting -> R.string.connection_disconnecting
                         MainStatus.Connected -> R.string.connection_connected_tv
-                        else -> R.string.connection_not_connected
+                        MainStatus.Disconnected -> R.string.connection_not_connected
+                        else -> if (uiState.isRunning) R.string.connection_connected_tv else R.string.connection_not_connected
                     })
                     val details = when (uiState.status) {
                         MainStatus.Connected, MainStatus.Disconnected, MainStatus.Connecting, MainStatus.Disconnecting -> ""
