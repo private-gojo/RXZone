@@ -221,6 +221,7 @@ class MainViewModel(
     private var initialServiceStateRequestId: String? = null
     private var ignoredInitialServiceStateRequestId: String? = null
     private var connectionStateRequeryRequestId: String? = null
+    private var ignoredConnectionStateRequeryRequestId: String? = null
     private var bulkTestJob: Job? = null
 
     private val initialPageReady = CompletableDeferred<Unit>()
@@ -1087,6 +1088,7 @@ class MainViewModel(
 
     fun cancelConnectionTransition() {
         connectionReconcileJob?.cancel()
+        ignoredConnectionStateRequeryRequestId = connectionStateRequeryRequestId
         connectionStateRequeryRequestId = null
         _uiState.update { state ->
             state.copy(status = if (state.isRunning) MainStatus.Connected else MainStatus.Disconnected)
@@ -1099,10 +1101,12 @@ class MainViewModel(
     }
 
     private fun shouldApplyServiceStateReply(requestId: String?): Boolean {
-        if (requestId != null && requestId == ignoredInitialServiceStateRequestId) return false
+        if (requestId != null && (requestId == ignoredInitialServiceStateRequestId ||
+                    requestId == ignoredConnectionStateRequeryRequestId)
+        ) return false
         if (requestId != null && requestId == connectionStateRequeryRequestId) {
             connectionStateRequeryRequestId = null
-            return true
+            return isConnectionTransitionActive()
         }
         if (requestId != null && requestId == initialServiceStateRequestId) {
             initialServiceStateRequestId = null
@@ -1117,6 +1121,7 @@ class MainViewModel(
             while (isConnectionTransitionActive()) {
                 delay(30_000L)
                 if (!isConnectionTransitionActive()) break
+                ignoredConnectionStateRequeryRequestId = connectionStateRequeryRequestId
                 val requestId = UUID.randomUUID().toString()
                 connectionStateRequeryRequestId = requestId
                 RxzTiming.mark("service_state_requery")
@@ -1128,6 +1133,7 @@ class MainViewModel(
     // ---------- Running state ----------
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
         connectionReconcileJob?.cancel()
+        ignoredConnectionStateRequeryRequestId = connectionStateRequeryRequestId
         connectionStateRequeryRequestId = null
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         _uiState.update { state ->
