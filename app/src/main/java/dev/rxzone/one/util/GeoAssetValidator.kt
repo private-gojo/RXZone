@@ -24,7 +24,7 @@ internal object GeoAssetValidator {
         if (!file.isFile || file.length() <= 0L) return false
 
         return try {
-            FileInputStream(file).use { input ->
+            FileInputStream(file).buffered(64 * 1024).use { input ->
                 val bounded = LimitedInputStream(input, file.length())
                 var entryCount = 0
                 while (true) {

@@ -269,6 +269,7 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
 
     internal fun installValidatedGeoAsset(temp: File, target: File, assetName: String): Boolean {
         if (!GeoAssetValidator.isValid(temp, assetName)) {
+            runCatching { LogUtil.w(AppConfig.TAG, "Rejected invalid geo asset: $assetName") }
             temp.delete()
             return false
         }
