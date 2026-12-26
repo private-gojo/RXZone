@@ -312,6 +312,7 @@ object HttpUtil {
                 val body = response.body ?: return false
                 val totalBytes = body.contentLength().takeIf { it >= 0L }
                 var bytesRead = 0L
+                onProgress?.invoke(bytesRead, totalBytes)
                 body.byteStream().use { input ->
                     targetFile.outputStream().buffered().use { output ->
                         val buffer = ByteArray(16 * 1024)

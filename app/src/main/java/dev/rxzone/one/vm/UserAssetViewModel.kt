@@ -268,8 +268,10 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                 val percent = totalBytes?.takeIf { it > 0L }
                     ?.let { ((bytesRead * 100L) / it).toInt().coerceIn(0, 99) }
                 val previous = uiState.value.downloadStates[guid] as? AssetDownloadState.Downloading
-                val shouldEmit = if (percent != null) previous?.percent != percent else {
-                    previous == null || previous.bytesRead / 104858L != bytesRead / 104858L
+                val shouldEmit = when {
+                    percent != null -> previous?.percent != percent
+                    previous?.percent != null -> true
+                    else -> previous == null || previous.bytesRead / 104858L != bytesRead / 104858L
                 }
                 if (shouldEmit) updateDownloadState(guid, AssetDownloadState.Downloading(percent, bytesRead))
             }
