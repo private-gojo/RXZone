@@ -99,7 +99,7 @@ internal fun MobileGeoAssetSection(
                 Icon(painterResource(R.drawable.ic_cloud_download_24dp), contentDescription = stringResource(R.string.acc_download_file))
             }
             IconButton(onClick = { expanded = !expanded }) {
-                Text(if (expanded) "⌃" else "⌄", modifier = Modifier.rotate(arrowRotation), style = MaterialTheme.typography.titleLarge)
+                Text("⌄", modifier = Modifier.rotate(arrowRotation), style = MaterialTheme.typography.titleLarge)
             }
         }
         AnimatedVisibility(
