@@ -164,7 +164,7 @@ internal fun TvGeoAssetSection(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(R.string.asset_geo_files_sources), Modifier.weight(1f),
+                Text("Geo Source", Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium)
                 Text("⌄", Modifier.rotate(arrowRotation), style = MaterialTheme.typography.titleLarge)
             }
@@ -216,7 +216,7 @@ internal fun TvGeoAssetSection(
                         .dpadClickable { panel = GeoPanel.Source; lastControl = GeoControl.Source; restoreFocus = true }
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    Text(stringResource(R.string.asset_geo_files_sources), style = MaterialTheme.typography.bodyLarge)
+                    Text("Geo file asset (optional)", style = MaterialTheme.typography.bodyLarge)
                     Text(source, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
