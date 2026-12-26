@@ -63,7 +63,7 @@ internal fun TvGeoAssetSection(
     source: String,
     busy: Boolean,
     headerFocusRequester: FocusRequester,
-    onMoveUpToToolbar: () -> Boolean,
+    onMoveUpToToolbar: () -> Unit,
     onMoveDownToRouting: () -> Unit,
     onSetSource: (String) -> Unit,
     onDownload: () -> Unit,
@@ -149,7 +149,7 @@ internal fun TvGeoAssetSection(
                     .then(track(GeoControl.Header))
                     .dpadOrderedFocusNavigation(headerFocusRequester, headerOrder)
                     .dpadVerticalFocusNavigation(
-                        onMoveUp = onMoveUpToToolbar,
+                        onMoveUp = { onMoveUpToToolbar(); true },
                         onMoveDown = { addFocus.requestFocus(); true }
                     )
                     .dpadFocusOutline(headerFocusRequester)
