@@ -338,7 +338,7 @@ object HttpUtil {
                 true
             }
         } catch (e: Exception) {
-            if (!call.isCanceled) LogUtil.e(AppConfig.TAG, "Failed to download file: $url", e)
+            if (!call.isCanceled()) LogUtil.e(AppConfig.TAG, "Failed to download file: $url", e)
             false
         }
     }

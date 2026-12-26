@@ -108,7 +108,7 @@ class HttpUtilTest {
                 target,
                 onCall = { call ->
                     call.cancel()
-                    callWasCancelled = call.isCanceled
+                    callWasCancelled = call.isCanceled()
                 }
             )
 
