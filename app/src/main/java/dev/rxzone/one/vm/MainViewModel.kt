@@ -45,6 +45,8 @@ import dev.rxzone.one.ui.mobile.main.component.ServerGroupUiState
 import dev.rxzone.one.ui.mobile.main.component.ServerRowUiModel
 import dev.rxzone.one.ui.mobile.main.component.buildServerRowUiModel
 import dev.rxzone.one.util.LogUtil
+import dev.rxzone.one.util.BUILT_IN_ASSET_SOURCE
+import dev.rxzone.one.util.assetSourcePreferenceKey
 import dev.rxzone.one.util.RxzTiming
 import dev.rxzone.one.util.Utils
 import kotlinx.coroutines.CancellationException
@@ -1212,7 +1214,9 @@ class MainViewModel(
         MmkvManager.decodeSubsList()
 
     private fun initAssets() {
-        SettingsManager.initAssets(app, app.assets)
+        SettingsManager.initAssets(app, app.assets) { filename ->
+            MmkvManager.encodeSettings(assetSourcePreferenceKey(filename), BUILT_IN_ASSET_SOURCE)
+        }
     }
 
     private fun syncSubscriptions() {
