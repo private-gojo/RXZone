@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +68,7 @@ import dev.rxzone.one.ui.mobile.compose.SettingsListItem
 import dev.rxzone.one.ui.mobile.compose.verticalScrollbar
 import dev.rxzone.one.util.LogUtil
 import dev.rxzone.one.util.Utils
+import dev.rxzone.one.vm.AssetDownloadState
 import dev.rxzone.one.vm.AssetFileMetadata
 import dev.rxzone.one.vm.UserAssetUiState
 import dev.rxzone.one.vm.UserAssetViewModel
@@ -281,7 +285,7 @@ internal fun UserAssetScreen(
                 UserAssetItem(
                     item = item,
                     fileMetadata = uiState.fileMetadata[item.guid],
-                    isDownloading = uiState.downloadingItem == item.assetUrl.remarks,
+                    downloadState = uiState.downloadStates[item.guid],
                     onEdit = { onEditAsset(item.guid) },
                     onDeleteClick = {
                         deleteTarget = AssetDeleteTarget(item.guid, item.assetUrl.remarks)
@@ -310,7 +314,7 @@ internal fun UserAssetScreen(
 private fun UserAssetItem(
     item: AssetUrlCache,
     fileMetadata: AssetFileMetadata?,
-    isDownloading: Boolean = false,
+    downloadState: AssetDownloadState?,
     onEdit: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
@@ -351,14 +355,26 @@ private fun UserAssetItem(
                 maxLines = 1,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (isDownloading) {
-                Spacer(modifier = Modifier.height(4.dp))
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp),
-                    color = MaterialTheme.colorScheme.secondary
-                )
+            when (val state = downloadState) {
+                is AssetDownloadState.Downloading -> {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    if (state.percent == null) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 2.dp), color = MaterialTheme.colorScheme.secondary)
+                        Text(stringResource(R.string.asset_downloaded_mb, state.bytesRead / 1048576f), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        val progress by animateFloatAsState(targetValue = state.percent / 100f,
+                            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing), label = "assetDownloadProgress")
+                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            color = MaterialTheme.colorScheme.secondary)
+                        Text(stringResource(R.string.asset_download_percent, state.percent), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                AssetDownloadState.Checking -> Text(stringResource(R.string.asset_download_checking), style = MaterialTheme.typography.bodySmall)
+                AssetDownloadState.Completed -> Text(stringResource(R.string.asset_download_completed), style = MaterialTheme.typography.bodySmall)
+                AssetDownloadState.Failed -> Text(stringResource(R.string.asset_download_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                null -> Unit
             }
         }
         if (showEditButton) {

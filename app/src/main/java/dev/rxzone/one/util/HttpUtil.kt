@@ -289,7 +289,8 @@ object HttpUtil {
 
     fun downloadToFile(
         request: UrlContentRequest,
-        targetFile: File
+        targetFile: File,
+        onProgress: ((bytesRead: Long, totalBytes: Long?) -> Unit)? = null
     ): Boolean {
         val url = request.url ?: return false
         val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
@@ -297,6 +298,7 @@ object HttpUtil {
             .url(url)
             .get()
             .header("Connection", "close")
+            .header("Accept-Encoding", "identity")
         if (request.httpPort != 0 && !request.proxyUsername.isNullOrBlank() && !request.proxyPassword.isNullOrBlank()) {
             requestBuilder.header("Proxy-Authorization", Credentials.basic(request.proxyUsername, request.proxyPassword))
         }
@@ -308,9 +310,18 @@ object HttpUtil {
                     return false
                 }
                 val body = response.body ?: return false
+                val totalBytes = body.contentLength().takeIf { it >= 0L }
+                var bytesRead = 0L
                 body.byteStream().use { input ->
-                    targetFile.outputStream().use { output ->
-                        input.copyTo(output)
+                    targetFile.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(16 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            bytesRead += count
+                            onProgress?.invoke(bytesRead, totalBytes)
+                        }
                     }
                 }
                 true

@@ -3,6 +3,9 @@ package dev.rxzone.one.ui.tv.assets
 import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,6 +56,7 @@ import dev.rxzone.one.ui.tv.compose.rememberDpadFocusTargets
 import dev.rxzone.one.ui.tv.compose.rememberLazyDpadFocus
 import dev.rxzone.one.ui.tv.compose.requestFocusWhenReady
 import dev.rxzone.one.ui.tv.settings.TvSettingsListDialog
+import dev.rxzone.one.vm.AssetDownloadState
 import dev.rxzone.one.vm.AssetFileMetadata
 import dev.rxzone.one.vm.UserAssetUiState
 import kotlinx.coroutines.launch
@@ -200,7 +204,7 @@ internal fun TvUserAssetScreen(
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    AssetDetails(asset, uiState.fileMetadata[asset.guid], uiState.downloadingItem == asset.assetUrl.remarks,
+                    AssetDetails(asset, uiState.fileMetadata[asset.guid], uiState.downloadStates[asset.guid],
                         navigation(Control.Details).weight(1f).dpadFocusOutline(rowTarget(asset, Control.Details)).focusable())
                     if (asset.canEdit()) {
                         TvIconButton(painterResource(R.drawable.ic_edit_24dp), stringResource(R.string.action_edit),
@@ -256,7 +260,7 @@ internal fun TvUserAssetScreen(
 }
 
 @Composable
-private fun AssetDetails(asset: AssetUrlCache, metadata: AssetFileMetadata?, downloading: Boolean, modifier: Modifier) {
+private fun AssetDetails(asset: AssetUrlCache, metadata: AssetFileMetadata?, downloadState: AssetDownloadState?, modifier: Modifier) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val description = if (metadata == null) stringResource(R.string.msg_file_not_found) else remember(context, locale, metadata) {
@@ -268,6 +272,24 @@ private fun AssetDetails(asset: AssetUrlCache, metadata: AssetFileMetadata?, dow
     Column(modifier.semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(asset.assetUrl.remarks, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        if (downloading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
+        when (val state = downloadState) {
+            is AssetDownloadState.Downloading -> {
+                if (state.percent == null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
+                    Text(stringResource(R.string.asset_downloaded_mb, state.bytesRead / 1048576f), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    val progress by animateFloatAsState(targetValue = state.percent / 100f,
+                        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing), label = "tvAssetDownloadProgress")
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    Text(stringResource(R.string.asset_download_percent, state.percent), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            AssetDownloadState.Checking -> Text(stringResource(R.string.asset_download_checking), style = MaterialTheme.typography.bodySmall)
+            AssetDownloadState.Completed -> Text(stringResource(R.string.asset_download_completed), style = MaterialTheme.typography.bodySmall)
+            AssetDownloadState.Failed -> Text(stringResource(R.string.asset_download_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            null -> Unit
+        }
     }
 }

@@ -23,6 +23,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -30,10 +31,17 @@ import java.io.IOException
 
 internal data class AssetFileMetadata(val length: Long, val lastModified: Long)
 
+internal sealed class AssetDownloadState {
+    data class Downloading(val percent: Int?, val bytesRead: Long) : AssetDownloadState()
+    data object Checking : AssetDownloadState()
+    data object Completed : AssetDownloadState()
+    data object Failed : AssetDownloadState()
+}
+
 internal data class UserAssetUiState(
     val assets: List<AssetUrlCache> = emptyList(),
     val fileMetadata: Map<String, AssetFileMetadata> = emptyMap(),
-    val downloadingItem: String? = null
+    val downloadStates: Map<String, AssetDownloadState> = emptyMap()
 )
 
 class UserAssetViewModel(application: Application) : BaseViewModel(application) {
@@ -72,7 +80,7 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                 }
             }.toMap()
             ensureActive()
-            _uiState.value = UserAssetUiState(snapshot, metadata)
+            _uiState.update { it.copy(assets = snapshot, fileMetadata = metadata) }
         }.also { reloadJob = it }
     }
 
@@ -214,28 +222,36 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         val snapshot = uiState.value.assets
         var successCount = 0
         val failures = mutableListOf<String>()
+        _uiState.update { it.copy(downloadStates = emptyMap()) }
 
-        try {
-            snapshot.forEach { cache ->
-                val item = cache.assetUrl
-                _uiState.value = _uiState.value.copy(downloadingItem = item.remarks)
-                onProgress?.invoke(item.remarks)
-                val portsToTry = if (httpPort == 0) listOf(0) else listOf(httpPort, 0)
-                if (portsToTry.any { tryDownload(item, extDir, it, proxyUsername, proxyPassword) }) {
-                    successCount++
-                } else {
-                    failures.add(item.remarks)
-                }
+        snapshot.forEach { cache ->
+            val item = cache.assetUrl
+            _uiState.update {
+                it.copy(downloadStates = it.downloadStates + (cache.guid to AssetDownloadState.Downloading(0, 0L)))
             }
-        } finally {
-            _uiState.value = _uiState.value.copy(downloadingItem = null)
+            onProgress?.invoke(item.remarks)
+            val portsToTry = if (httpPort == 0) listOf(0) else listOf(httpPort, 0)
+            var downloaded = false
+            portsToTry.forEachIndexed { index, port ->
+                if (!downloaded && index > 0) {
+                    _uiState.update {
+                        it.copy(downloadStates = it.downloadStates + (cache.guid to AssetDownloadState.Downloading(null, 0L)))
+                    }
+                }
+                if (!downloaded) downloaded = tryDownload(item, cache.guid, extDir, port, proxyUsername, proxyPassword)
+            }
+            if (downloaded) successCount++ else failures.add(item.remarks)
         }
-
         return GeoDownloadResult(successCount, failures.size, failures)
+    }
+
+    private fun updateDownloadState(guid: String, state: AssetDownloadState) {
+        _uiState.update { current -> current.copy(downloadStates = current.downloadStates + (guid to state)) }
     }
 
     private fun tryDownload(
         item: AssetUrlItem,
+        guid: String,
         extDir: File,
         httpPort: Int,
         proxyUsername: String? = null,
@@ -244,23 +260,31 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         val targetTemp = File(extDir, item.remarks + "_temp")
         val target = File(extDir, item.remarks)
         return try {
-            if (!HttpUtil.downloadToFile(
-                    UrlContentRequest(
-                        url = item.url,
-                        timeout = 15000,
-                        httpPort = httpPort,
-                        proxyUsername = proxyUsername,
-                        proxyPassword = proxyPassword
-                    ),
-                    targetTemp
-                )
-            ) {
+            val downloaded = HttpUtil.downloadToFile(
+                UrlContentRequest(url = item.url, timeout = 15000, httpPort = httpPort,
+                    proxyUsername = proxyUsername, proxyPassword = proxyPassword),
+                targetTemp
+            ) { bytesRead, totalBytes ->
+                val percent = totalBytes?.takeIf { it > 0L }
+                    ?.let { ((bytesRead * 100L) / it).toInt().coerceIn(0, 99) }
+                val previous = uiState.value.downloadStates[guid] as? AssetDownloadState.Downloading
+                val shouldEmit = if (percent != null) previous?.percent != percent else {
+                    previous == null || previous.bytesRead / 104858L != bytesRead / 104858L
+                }
+                if (shouldEmit) updateDownloadState(guid, AssetDownloadState.Downloading(percent, bytesRead))
+            }
+            if (!downloaded) {
+                updateDownloadState(guid, AssetDownloadState.Failed)
                 false
             } else {
-                installValidatedGeoAsset(targetTemp, target, item.remarks)
+                updateDownloadState(guid, AssetDownloadState.Checking)
+                val installed = installValidatedGeoAsset(targetTemp, target, item.remarks)
+                updateDownloadState(guid, if (installed) AssetDownloadState.Completed else AssetDownloadState.Failed)
+                installed
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to download geo file: ${item.remarks}", e)
+            updateDownloadState(guid, AssetDownloadState.Failed)
             false
         } finally {
             targetTemp.delete()

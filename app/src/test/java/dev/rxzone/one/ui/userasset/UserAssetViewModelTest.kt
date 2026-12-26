@@ -4,6 +4,7 @@ import android.app.Application
 import dev.rxzone.one.AppConfig
 import dev.rxzone.one.dto.entities.AssetUrlCache
 import dev.rxzone.one.dto.entities.AssetUrlItem
+import dev.rxzone.one.vm.AssetDownloadState
 import dev.rxzone.one.vm.UserAssetViewModel
 import dev.rxzone.one.util.GeoAssetValidator
 import kotlinx.coroutines.runBlocking
@@ -84,16 +85,13 @@ class UserAssetViewModelTest {
         val dir = Files.createTempDirectory("rxzone-asset-test-").toFile()
         try {
             val progressItems = mutableListOf<String>()
-            val downloadingStates = mutableListOf<String?>()
             runBlocking {
                 viewModel.downloadGeoFiles(dir, 0) { remarks ->
                     progressItems.add(remarks)
-                    downloadingStates.add(viewModel.uiState.value.downloadingItem)
                 }
             }
             assertEquals(viewModel.uiState.value.assets.map { it.assetUrl.remarks }, progressItems)
-            assertEquals(progressItems, downloadingStates)
-            assertEquals(null, viewModel.uiState.value.downloadingItem)
+            assertEquals(emptyMap<String, AssetDownloadState>(), viewModel.uiState.value.downloadStates)
         } finally {
             dir.deleteRecursively()
         }
