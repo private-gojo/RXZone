@@ -71,7 +71,7 @@ internal fun MobileGeoAssetSection(
         ) {
             IconButton(onClick = { expanded = !expanded }, modifier = Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.asset_geo_files_sources), modifier = Modifier.weight(1f),
+                    Text("Geo Source", modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium)
                     Text("⌄", modifier = Modifier.rotate(arrowRotation), style = MaterialTheme.typography.titleLarge)
                 }
@@ -107,7 +107,7 @@ internal fun MobileGeoAssetSection(
         ) {
             Column(Modifier.fillMaxWidth()) {
                 SettingsListItem(
-                    title = stringResource(R.string.asset_geo_files_sources),
+                    title = "Geo file asset (optional)",
                     entries = geoFilesSourcesList,
                     values = geoFilesSourcesList,
                     selectedValue = geoFilesSource,
