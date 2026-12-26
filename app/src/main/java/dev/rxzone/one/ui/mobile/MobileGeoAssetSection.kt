@@ -91,7 +91,7 @@ internal fun MobileGeoAssetSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_location_on_24dp),
+                painter = painterResource(R.drawable.ic_globe_location_pin_24dp),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
