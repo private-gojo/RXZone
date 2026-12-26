@@ -398,14 +398,22 @@ fun RoutingSettingScreen(
                         enter = expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)),
                         exit = shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing))
                     ) {
-                        SettingsListItem(
-                            title = stringResource(R.string.routing_settings_domain_strategy),
-                            entries = domainStrategies,
-                            values = domainStrategies,
-                            selectedValue = domainStrategy,
-                            onSelected = onDomainStrategySelected,
-                            enabled = !routingIsLoading
-                        )
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                        ) {
+                            SettingsListItem(
+                                title = stringResource(R.string.routing_settings_domain_strategy),
+                                entries = domainStrategies,
+                                values = domainStrategies,
+                                selectedValue = domainStrategy,
+                                onSelected = onDomainStrategySelected,
+                                enabled = !routingIsLoading
+                            )
+                        }
                     }
                 }
             }
@@ -427,9 +435,14 @@ fun RoutingSettingScreen(
                                 index == rulesets.lastIndex -> RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp, topStart = 0.dp, topEnd = 0.dp)
                                 else -> RoundedCornerShape(0.dp)
                             }
-                            RoutingSettingsCard(shape = ruleShape, verticalPadding = 0.dp) {
+                            RoutingSettingsCard(
+                                shape = ruleShape,
+                                verticalPadding = 0.dp,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                            ) {
                                 if (index > 0) {
                                     HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 12.dp),
                                         thickness = 0.5.dp,
                                         color = MaterialTheme.colorScheme.outlineVariant
                                     )
@@ -497,7 +510,7 @@ private fun RoutingRulesetItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 3.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(

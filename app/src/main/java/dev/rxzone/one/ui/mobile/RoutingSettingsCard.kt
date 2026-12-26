@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +24,7 @@ internal fun RoutingSettingsCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(12.dp),
     verticalPadding: Dp = 5.dp,
+    contentPadding: PaddingValues = PaddingValues(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
@@ -37,7 +39,7 @@ internal fun RoutingSettingsCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                .padding(contentPadding),
             content = content
         )
     }
