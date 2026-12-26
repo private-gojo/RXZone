@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
 @Composable
 internal fun RoutingSettingsCard(
     modifier: Modifier = Modifier,
@@ -38,8 +39,11 @@ internal fun RoutingSettingsCard(
                 .fillMaxWidth()
                 .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             content = content
+        )
     }
 }
+
+@Composable
 internal fun RoutingSettingsAccent() {
     Box(
         modifier = Modifier
@@ -47,3 +51,4 @@ internal fun RoutingSettingsAccent() {
             .size(width = 4.dp, height = 18.dp)
             .background(Color(0xFFE53935), RoundedCornerShape(50))
     )
+}
