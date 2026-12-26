@@ -236,14 +236,13 @@ internal fun TvRoutingSettingScreen(
                         .onFocusChanged { if (it.isFocused && windowFocused && !restoreOnReturn) rememberOrigin(RoutingControl.RoutingHeader) }
                         .dpadOrderedFocusNavigation(routingHeaderFocus, listOf(routingHeaderFocus), onBeforeFirst = { back.requestFocus() })
                         .dpadVerticalFocusNavigation({ requestRow(geoHeaderFocus) }, {
-                            if (routingExpanded) requestRow(strategyFocus)
-                            else rowFocus[ids.firstOrNull()]?.get(RoutingControl.Rule)?.let(requestRow) ?: true
+                            if (routingExpanded) requestRow(strategyFocus) else true
                         })
                         .dpadFocusOutline(routingHeaderFocus).dpadClickable { routingExpanded = !routingExpanded }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Routing Rule", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.routing_settings_rule_title), style = MaterialTheme.typography.titleMedium)
                     Text(if (routingExpanded) "⌃" else "⌄", style = MaterialTheme.typography.titleLarge)
                 }
             }
