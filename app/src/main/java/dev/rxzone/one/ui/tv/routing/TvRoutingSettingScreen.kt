@@ -105,13 +105,15 @@ internal fun TvRoutingSettingScreen(
     val strategyFocus = toolbar.getValue(RoutingControl.Strategy)
     val geoHeaderFocus = remember { FocusRequester() }
     val listState = rememberLazyListState()
-    val focusRows = remember(ids, strategyFocus) { listOf(listOf(strategyFocus)) + ids.map { rowFocus.getValue(it).values.toList() } }
+    val focusRows = remember(ids, strategyFocus, geoHeaderFocus) {
+        listOf(listOf(geoHeaderFocus), listOf(strategyFocus)) + ids.map { rowFocus.getValue(it).values.toList() }
+    }
     val requestRow = rememberLazyDpadFocus(focusRows) { listState.scrollToItem(it) }
     val reorder = rememberSyncedDpadReorderState(ids, onMoveFinished = {
         pendingMove?.let { onAction(TvRoutingListAction.Move(it.id, it.offset)) }
         pendingMove = null
     }) { key, index ->
-        listState.keepDpadReorderItemVisible(key, index + 1) // The strategy and heading share one lazy item.
+        listState.keepDpadReorderItemVisible(key, index + 2) // Geo section precedes the strategy and heading item.
         rowFocus[key]?.get(RoutingControl.Rule)?.requestFocus()
     }
     LaunchedEffect(loading) { if (loading) reorder.cancelInteraction() }
@@ -229,7 +231,7 @@ internal fun TvRoutingSettingScreen(
                     Row(
                         track(RoutingControl.Strategy).fillMaxWidth().heightIn(min = 48.dp)
                             .dpadOrderedFocusNavigation(strategyFocus, listOf(strategyFocus), onBeforeFirst = { back.requestFocus() })
-                            .dpadVerticalFocusNavigation({ back.requestFocus() },
+                            .dpadVerticalFocusNavigation({ geoHeaderFocus.requestFocus() },
                                 { rowFocus[ids.firstOrNull()]?.get(RoutingControl.Rule)?.let(requestRow) ?: true })
                             .dpadFocusOutline(strategyFocus).dpadClickable { if (!loading) dialog = RoutingDialog.Strategy }.padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically

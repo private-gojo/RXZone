@@ -63,7 +63,7 @@ internal fun TvGeoAssetSection(
     source: String,
     busy: Boolean,
     headerFocusRequester: FocusRequester,
-    onMoveUpToToolbar: () -> Unit,
+    onMoveUpToToolbar: () -> Boolean,
     onMoveDownToRouting: () -> Unit,
     onSetSource: (String) -> Unit,
     onDownload: () -> Unit,
