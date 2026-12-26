@@ -224,7 +224,7 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         val failures = mutableListOf<String>()
         _uiState.update { it.copy(downloadStates = emptyMap()) }
 
-        snapshot.forEach { cache ->
+        snapshot.filterNot { it.assetUrl.url == "file" }.forEach { cache ->
             val item = cache.assetUrl
             _uiState.update {
                 it.copy(downloadStates = it.downloadStates + (cache.guid to AssetDownloadState.Downloading(0, 0L)))

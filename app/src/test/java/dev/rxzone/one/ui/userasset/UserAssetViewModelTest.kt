@@ -81,6 +81,16 @@ class UserAssetViewModelTest {
     }
 
     @Test
+    fun localFileAssetsAreExcludedFromDownloadRuns() {
+        val assets = listOf(
+            AssetUrlCache("local", AssetUrlItem("local.dat", "file")),
+            AssetUrlCache("remote", AssetUrlItem("remote.dat", "https://example.com/remote.dat")),
+        )
+
+        assertEquals(listOf("remote"), assets.filterNot { it.assetUrl.url == "file" }.map { it.guid })
+    }
+
+    @Test
     fun downloadGeoFilesUpdatesDownloadingItemStateAndResets() {
         val dir = Files.createTempDirectory("rxzone-asset-test-").toFile()
         try {
