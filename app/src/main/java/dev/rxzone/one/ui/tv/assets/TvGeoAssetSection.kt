@@ -107,7 +107,7 @@ internal fun TvGeoAssetSection(
         }
     }
 
-    fun requestLastFocus() {
+    suspend fun requestLastFocus() {
         if (!expanded) {
             requestFocusWhenReady(headerFocusRequester)
             return
@@ -223,6 +223,7 @@ internal fun TvGeoAssetSection(
                 assets.forEachIndexed { index, asset ->
                     val row = targets.getValue(asset.guid)
                     val order = rowOrders[index]
+                    @Composable
                     fun navigation(control: GeoControl): Modifier {
                         val target = rowTarget(asset, control)
                         return track(control, asset.guid)
