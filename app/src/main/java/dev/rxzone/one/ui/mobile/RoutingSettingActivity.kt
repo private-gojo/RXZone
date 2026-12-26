@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -212,6 +213,7 @@ fun RoutingSettingScreen(
     val domainStrategy by viewModel.domainStrategy.collectAsStateWithLifecycle()
     var showMenu by remember { mutableStateOf(false) }
     var showPresetDialog by remember { mutableStateOf(false) }
+    var routingRulesExpanded by rememberSaveable { mutableStateOf(false) }
 
     val domainStrategies = stringArrayResource(R.array.routing_domain_strategy).toList()
     val lazyListState = rememberLazyListState()
@@ -272,27 +274,31 @@ fun RoutingSettingScreen(
             contentPadding = NavigationBarsBottomPadding()
         ) {
             item(key = "geo_assets") { geoSection() }
-            item(key = "domain_strategy") {
-                SettingsListItem(
-                    title = stringResource(R.string.routing_settings_domain_strategy),
-                    entries = domainStrategies,
-                    values = domainStrategies,
-                    selectedValue = domainStrategy,
-                    onSelected = { onDomainStrategySelected(it) }
-                )
+            item(key = "routing_rule_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { routingRulesExpanded = !routingRulesExpanded }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.routing_settings_rule_title), modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium)
+                    Text(if (routingRulesExpanded) "⌃" else "⌄", style = MaterialTheme.typography.titleLarge)
+                }
             }
-            item {
-                Text(
-                    text = stringResource(R.string.routing_settings_rule_title),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-
-            itemsIndexed(
-                items = rulesets,
-                key = { _, ruleset -> ruleset.id }
-            ) { index, ruleset ->
+            if (routingRulesExpanded) {
+                item(key = "domain_strategy") {
+                    SettingsListItem(
+                        title = stringResource(R.string.routing_settings_domain_strategy),
+                        entries = domainStrategies,
+                        values = domainStrategies,
+                        selectedValue = domainStrategy,
+                        onSelected = { onDomainStrategySelected(it) }
+                    )
+                }
+                itemsIndexed(
+                    items = rulesets,
+                    key = { _, ruleset -> ruleset.id }
+                ) { index, ruleset ->
                 ReorderableItem(reorderableState, key = ruleset.id, enabled = !isLoading) { isDragging ->
                     ReorderableListItem(
                         scope = this,
@@ -310,6 +316,7 @@ fun RoutingSettingScreen(
                         )
                     }
                     ItemDivider()
+                }
                 }
             }
         }
@@ -382,8 +389,8 @@ private fun RoutingRulesetItem(
             }
         }
 
-        Column(
-            horizontalAlignment = Alignment.End,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 8.dp)
         ) {
             IconButton(onClick = onEdit, enabled = enabled) {
@@ -392,7 +399,6 @@ private fun RoutingRulesetItem(
                     contentDescription = stringResource(R.string.acc_edit)
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
             Switch(
                 checked = ruleset.enabled ?: false,
                 onCheckedChange = onEnabledChange,
