@@ -67,7 +67,7 @@ import dev.rxzone.one.ui.tv.compose.tvListRowDecoration
 import dev.rxzone.one.ui.tv.compose.verticalDpadReorderTarget
 import dev.rxzone.one.ui.tv.settings.TvSettingsListDialog
 
-private enum class RoutingControl { Back, Add, More, Strategy, Rule, Enable, Edit, Delete }
+private enum class RoutingControl { Back, Add, More, Strategy, RoutingHeader, Rule, Enable, Edit, Delete }
 private enum class RoutingDialog { Strategy, Presets }
 private data class RoutingMove(val id: String, val offset: Int)
 
@@ -104,16 +104,20 @@ internal fun TvRoutingSettingScreen(
     val more = toolbar.getValue(RoutingControl.More)
     val strategyFocus = toolbar.getValue(RoutingControl.Strategy)
     val geoHeaderFocus = remember { FocusRequester() }
+    val routingHeaderFocus = remember { FocusRequester() }
+    var routingExpanded by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val focusRows = remember(ids, strategyFocus, geoHeaderFocus) {
-        listOf(listOf(geoHeaderFocus), listOf(strategyFocus)) + ids.map { rowFocus.getValue(it).values.toList() }
+    val focusRows = remember(ids, strategyFocus, geoHeaderFocus, routingHeaderFocus, routingExpanded) {
+        listOf(listOf(geoHeaderFocus), listOf(routingHeaderFocus)) +
+            (if (routingExpanded) listOf(listOf(strategyFocus)) else emptyList()) +
+            (if (routingExpanded) ids.map { rowFocus.getValue(it).values.toList() } else emptyList())
     }
     val requestRow = rememberLazyDpadFocus(focusRows) { listState.scrollToItem(it) }
     val reorder = rememberSyncedDpadReorderState(ids, onMoveFinished = {
         pendingMove?.let { onAction(TvRoutingListAction.Move(it.id, it.offset)) }
         pendingMove = null
     }) { key, index ->
-        listState.keepDpadReorderItemVisible(key, index + 2) // Geo section precedes the strategy and heading item.
+        listState.keepDpadReorderItemVisible(key, index + if (routingExpanded) 3 else 2) // Geo section and routing header precede the rules.
         rowFocus[key]?.get(RoutingControl.Rule)?.requestFocus()
     }
     LaunchedEffect(loading) { if (loading) reorder.cancelInteraction() }
@@ -224,14 +228,31 @@ internal fun TvRoutingSettingScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             item(key = "geo_assets") {
-                geoSection(geoHeaderFocus, { more.requestFocus() }, { requestRow(strategyFocus) })
+                geoSection(geoHeaderFocus, { more.requestFocus() }, { requestRow(routingHeaderFocus) })
             }
-            item(key = RoutingControl.Strategy) {
-                Column {
+            item(key = RoutingControl.RoutingHeader) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .onFocusChanged { if (it.isFocused && windowFocused && !restoreOnReturn) rememberOrigin(RoutingControl.RoutingHeader) }
+                        .dpadOrderedFocusNavigation(routingHeaderFocus, listOf(routingHeaderFocus), onBeforeFirst = { back.requestFocus() })
+                        .dpadVerticalFocusNavigation({ requestRow(geoHeaderFocus) }, {
+                            if (routingExpanded) requestRow(strategyFocus)
+                            else rowFocus[ids.firstOrNull()]?.get(RoutingControl.Rule)?.let(requestRow) ?: true
+                        })
+                        .dpadFocusOutline(routingHeaderFocus).dpadClickable { routingExpanded = !routingExpanded }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Routing Rule", style = MaterialTheme.typography.titleMedium)
+                    Text(if (routingExpanded) "⌃" else "⌄", style = MaterialTheme.typography.titleLarge)
+                }
+            }
+            if (routingExpanded) {
+                item(key = RoutingControl.Strategy) {
                     Row(
                         track(RoutingControl.Strategy).fillMaxWidth().heightIn(min = 48.dp)
                             .dpadOrderedFocusNavigation(strategyFocus, listOf(strategyFocus), onBeforeFirst = { back.requestFocus() })
-                            .dpadVerticalFocusNavigation({ requestRow(geoHeaderFocus) },
+                            .dpadVerticalFocusNavigation({ requestRow(routingHeaderFocus) },
                                 { rowFocus[ids.firstOrNull()]?.get(RoutingControl.Rule)?.let(requestRow) ?: true })
                             .dpadFocusOutline(strategyFocus).dpadClickable { if (!loading) dialog = RoutingDialog.Strategy }.padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
@@ -239,11 +260,8 @@ internal fun TvRoutingSettingScreen(
                         Text(stringResource(R.string.routing_settings_domain_strategy))
                         Text(strategy, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(stringResource(R.string.routing_settings_rule_title), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.titleMedium)
                 }
-            }
-            itemsIndexed(displayedRules, key = { _, rule -> rule.id }) { index, rule ->
+                itemsIndexed(displayedRules, key = { _, rule -> rule.id }) { index, rule ->
                 val targets = rowFocus.getValue(rule.id)
                 val order = targets.values.toList()
                 val previous = rowFocus[ids.getOrNull(index - 1)]
@@ -264,6 +282,7 @@ internal fun TvRoutingSettingScreen(
                         onDelete = { if (!loading) deleteId = rule.id })
                     HorizontalDivider(Modifier.padding(top = 4.dp))
                 }
+            }
             }
         }
     }
@@ -330,10 +349,10 @@ private fun TvRoutingRuleRow(
             if (rule.outboundTag.isNotEmpty()) Text(rule.outboundTag, color = MaterialTheme.colorScheme.tertiary,
                 style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        TvListRowSwitch(stringResource(R.string.routing_settings_enable_rule), rule.enabled, onEnable,
-            navigation(RoutingControl.Enable).focusRequester(targets.getValue(RoutingControl.Enable)))
         TvIconButton(painterResource(R.drawable.ic_edit_24dp), stringResource(R.string.action_edit), { onEdit(RoutingControl.Edit) }, navigation(RoutingControl.Edit),
             focusRequester = targets.getValue(RoutingControl.Edit), contentDescription = stringResource(R.string.acc_edit))
+        TvListRowSwitch(stringResource(R.string.routing_settings_enable_rule), rule.enabled, onEnable,
+            navigation(RoutingControl.Enable).focusRequester(targets.getValue(RoutingControl.Enable)))
         TvIconButton(painterResource(R.drawable.ic_delete_24dp), stringResource(R.string.action_delete), onDelete, navigation(RoutingControl.Delete),
             focusRequester = targets.getValue(RoutingControl.Delete), contentDescription = stringResource(R.string.acc_delete))
     }
