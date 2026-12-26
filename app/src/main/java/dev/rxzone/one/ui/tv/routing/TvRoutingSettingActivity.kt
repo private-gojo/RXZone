@@ -1,5 +1,6 @@
 package dev.rxzone.one.ui.tv.routing
 
+import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
@@ -11,13 +12,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dev.rxzone.one.R
 import dev.rxzone.one.enums.RoutingType
-import dev.rxzone.one.ui.mobile.base.BaseComponentActivity
+import dev.rxzone.one.extension.toast
+import dev.rxzone.one.ui.mobile.base.HelperBaseComponentActivity
+import dev.rxzone.one.ui.tv.assets.TvAddAssetAction
+import dev.rxzone.one.ui.tv.assets.TvGeoAssetSection
+import dev.rxzone.one.ui.tv.assets.TvUserAssetUrlActivity
 import dev.rxzone.one.ui.tv.scanner.TvQrScanContract
+import dev.rxzone.one.util.Utils
 import dev.rxzone.one.vm.RoutingSettingsViewModel
+import dev.rxzone.one.vm.UserAssetViewModel
+import java.io.File
 import kotlinx.coroutines.launch
 
-class TvRoutingSettingActivity : BaseComponentActivity() {
+class TvRoutingSettingActivity : HelperBaseComponentActivity() {
     private val viewModel: RoutingSettingsViewModel by viewModels()
+    private val assetViewModel: UserAssetViewModel by viewModels()
+    private val extDir by lazy { File(Utils.userAssetPath(this)) }
+    private val assetQrScanner = registerForActivityResult(TvQrScanContract()) { url ->
+        if (url != null) {
+            if (Utils.isValidUrl(url)) openSourceEditor(scannedUrl = url)
+            else toast(R.string.toast_invalid_url)
+        }
+    }
     private val qrScanner = registerForActivityResult(TvQrScanContract()) { result ->
         if (result != null) viewModel.importRulesets(result)
     }
@@ -29,6 +45,7 @@ class TvRoutingSettingActivity : BaseComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.reloadInBackground()
+        assetViewModel.reload(extDir)
     }
 
     @Composable
@@ -36,7 +53,41 @@ class TvRoutingSettingActivity : BaseComponentActivity() {
         val rules by viewModel.rulesetsFlow.collectAsStateWithLifecycle()
         val loading by viewModel.isLoading.collectAsStateWithLifecycle()
         val strategy by viewModel.domainStrategy.collectAsStateWithLifecycle()
-        TvRoutingSettingScreen(rules, loading, strategy, editorNavigation, { editorNavigation = RoutingEditorNavigation.Idle }, ::dispatch)
+        val assetState by assetViewModel.uiState.collectAsStateWithLifecycle()
+        val assetSource by assetViewModel.geoFilesSource.collectAsStateWithLifecycle()
+        val assetBusy by assetViewModel.isLoading.collectAsStateWithLifecycle()
+        TvRoutingSettingScreen(rules, loading, strategy, editorNavigation, { editorNavigation = RoutingEditorNavigation.Idle }, ::dispatch) { header, moveUp, moveDown ->
+            TvGeoAssetSection(
+                uiState = assetState,
+                source = assetSource,
+                busy = assetBusy,
+                headerFocusRequester = header,
+                onMoveUpToToolbar = moveUp,
+                onMoveDownToRouting = moveDown,
+                onSetSource = { assetViewModel.setGeoFilesSource(it, extDir) },
+                onDownload = { assetViewModel.downloadGeoFilesAndRefresh(extDir) },
+                onAdd = ::addAsset,
+                onEdit = { openSourceEditor(assetId = it) },
+                onDelete = { asset ->
+                    assetViewModel.removeAsset(asset.guid, asset.assetUrl.remarks, extDir).join()
+                    assetViewModel.uiState.value.assets.none { it.guid == asset.guid }
+                }
+            )
+        }
+    }
+
+    private fun addAsset(action: TvAddAssetAction) {
+        when (action) {
+            TvAddAssetAction.File -> launchFileChooser { uri -> uri?.let { assetViewModel.importLocalAsset(it, extDir) } }
+            TvAddAssetAction.Url -> openSourceEditor()
+            TvAddAssetAction.QRCode -> assetQrScanner.launch(Unit)
+        }
+    }
+
+    private fun openSourceEditor(assetId: String? = null, scannedUrl: String? = null) {
+        startActivity(Intent(this, TvUserAssetUrlActivity::class.java)
+            .putExtra(TvUserAssetUrlActivity.EXTRA_ASSET_ID, assetId)
+            .putExtra(TvUserAssetUrlActivity.EXTRA_SCANNED_URL, scannedUrl))
     }
 
     private fun dispatch(action: TvRoutingListAction) {

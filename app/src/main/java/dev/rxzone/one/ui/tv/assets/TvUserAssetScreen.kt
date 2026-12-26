@@ -77,7 +77,7 @@ private class AssetTargets {
     val delete = FocusRequester()
 }
 
-private fun AssetUrlCache.canEdit() = assetUrl.locked != true && assetUrl.url != "file"
+internal fun AssetUrlCache.canEdit() = assetUrl.locked != true && assetUrl.url != "file"
 
 @Composable
 internal fun TvUserAssetScreen(
@@ -263,7 +263,7 @@ internal fun TvUserAssetScreen(
 }
 
 @Composable
-private fun AssetDetails(asset: AssetUrlCache, metadata: AssetFileMetadata?, installedSource: String?, selectedSource: String,
+internal fun AssetDetails(asset: AssetUrlCache, metadata: AssetFileMetadata?, installedSource: String?, selectedSource: String,
     downloadState: AssetDownloadState?, modifier: Modifier) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]

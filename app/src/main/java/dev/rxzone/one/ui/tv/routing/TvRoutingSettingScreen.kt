@@ -45,6 +45,7 @@ import androidx.compose.ui.zIndex
 import dev.rxzone.one.R
 import dev.rxzone.one.dto.entities.RulesetItem
 import dev.rxzone.one.extension.moveItem
+import dev.rxzone.one.ui.tv.assets.TvGeoAssetSection
 import dev.rxzone.one.ui.tv.compose.DpadReorderItem
 import dev.rxzone.one.ui.tv.compose.TvDeleteConfirmDialog
 import dev.rxzone.one.ui.tv.compose.TvIconButton
@@ -82,7 +83,8 @@ private val ruleControls = listOf(RoutingControl.Rule, RoutingControl.Enable, Ro
 @Composable
 internal fun TvRoutingSettingScreen(
     rules: List<RulesetItem>, loading: Boolean, strategy: String, editorNavigation: RoutingEditorNavigation,
-    onEditorFocusRestored: () -> Unit, onAction: (TvRoutingListAction) -> Unit
+    onEditorFocusRestored: () -> Unit, onAction: (TvRoutingListAction) -> Unit,
+    geoSection: @Composable (FocusRequester, () -> Unit, () -> Unit) -> Unit
 ) {
     var pendingMove by remember { mutableStateOf<RoutingMove?>(null) }
     val move = pendingMove
@@ -101,6 +103,7 @@ internal fun TvRoutingSettingScreen(
     val add = toolbar.getValue(RoutingControl.Add)
     val more = toolbar.getValue(RoutingControl.More)
     val strategyFocus = toolbar.getValue(RoutingControl.Strategy)
+    val geoHeaderFocus = remember { FocusRequester() }
     val listState = rememberLazyListState()
     val focusRows = remember(ids, strategyFocus) { listOf(listOf(strategyFocus)) + ids.map { rowFocus.getValue(it).values.toList() } }
     val requestRow = rememberLazyDpadFocus(focusRows) { listState.scrollToItem(it) }
@@ -162,7 +165,7 @@ internal fun TvRoutingSettingScreen(
     val topOrder = listOf(back, add, more)
     @Composable
     fun topNavigation(control: RoutingControl) =
-        track(control).dpadTopBarFocusNavigation(toolbar.getValue(control), topOrder) { requestRow(strategyFocus) }
+        track(control).dpadTopBarFocusNavigation(toolbar.getValue(control), topOrder) { geoHeaderFocus.requestFocus() }
 
     fun closeMenu(control: RoutingControl = RoutingControl.More) {
         showMenu = false
@@ -218,6 +221,9 @@ internal fun TvRoutingSettingScreen(
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).padding(horizontal = 48.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            item(key = "geo_assets") {
+                geoSection(geoHeaderFocus, { more.requestFocus() }, { requestRow(strategyFocus) })
+            }
             item(key = RoutingControl.Strategy) {
                 Column {
                     Row(
