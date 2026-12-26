@@ -42,6 +42,7 @@ internal data class AssetFileMetadata(val length: Long, val lastModified: Long)
 private class AssetDownloadControl {
     val cancelled = AtomicBoolean(false)
     val call = AtomicReference<Call?>(null)
+    var installStarted = false
 }
 
 private enum class AssetDownloadOutcome { Success, Failed, Cancelled }
@@ -83,8 +84,11 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
 
     fun cancelDownload(guid: String): Boolean {
         val control = activeDownloads[guid] ?: return false
-        control.cancelled.set(true)
-        control.call.get()?.cancel()
+        synchronized(control) {
+            if (control.installStarted) return false
+            control.cancelled.set(true)
+            control.call.get()?.cancel()
+        }
         return true
     }
 
@@ -373,7 +377,15 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                 }
                 if (control.cancelled.get()) return AssetDownloadOutcome.Cancelled
                 updateDownloadState(guid, AssetDownloadState.Checking)
-                if (control.cancelled.get()) return AssetDownloadOutcome.Cancelled
+                val mayInstall = synchronized(control) {
+                    if (control.cancelled.get()) {
+                        false
+                    } else {
+                        control.installStarted = true
+                        true
+                    }
+                }
+                if (!mayInstall) return AssetDownloadOutcome.Cancelled
                 val installed = installValidatedGeoAsset(targetTemp, target, item.remarks)
                 if (installed) {
                     sourceLabelForAssetUrl(item.url)?.let { recordInstalledSource(item.remarks, it) }
