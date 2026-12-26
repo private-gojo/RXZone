@@ -81,13 +81,6 @@ import java.io.File
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-private enum class RoutingAddAction(@StringRes val labelRes: Int) {
-    AddRule(R.string.routing_settings_add_rule),
-    AddAssetFile(R.string.routing_settings_add_asset_file),
-    AddAssetUrl(R.string.routing_settings_add_asset_url),
-    ScanAssetQr(R.string.routing_settings_scan_asset_qr)
-}
-
 private enum class RoutingMenuAction(@StringRes val labelRes: Int) {
     ImportPredefined(R.string.routing_settings_import_predefined_rulesets),
     ImportClipboard(R.string.routing_settings_import_rulesets_from_clipboard),

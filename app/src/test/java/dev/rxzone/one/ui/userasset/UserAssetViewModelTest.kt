@@ -8,12 +8,19 @@ import dev.rxzone.one.vm.AssetDownloadState
 import dev.rxzone.one.vm.isDownloadableAsset
 import dev.rxzone.one.vm.UserAssetViewModel
 import dev.rxzone.one.util.GeoAssetValidator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
+import okhttp3.Call
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.io.File
 import java.nio.file.Files
 
@@ -37,7 +44,7 @@ class UserAssetViewModelTest {
 
     @Test
     fun savedAssetKeepsItsIdentityAndReplacesMatchingBuiltIn() {
-        val saved = AssetUrlCache("saved-guid", AssetUrlItem(AppConfig.GEOSITE_DAT, "not-a-url"))
+        val saved = AssetUrlCache("saved-guid", AssetUrlItem(AppConfig.GEOSITE_DAT, "https://example.invalid/geosite.dat"))
         val custom = AssetUrlCache("custom-guid", AssetUrlItem("custom.dat", "file"))
         val builtIns = viewModel.buildAssetList(emptyList(), "source")
         val rows = viewModel.buildAssetList(listOf(saved, custom), "source")
@@ -173,6 +180,64 @@ class UserAssetViewModelTest {
             assertEquals(expected.toList(), target.readBytes().toList())
             assertFalse(temp.exists())
         } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cancellingOneAssetKeepsOldFileSkipsRetryAndContinuesWithNextAsset() = runBlocking {
+        val dir = Files.createTempDirectory("rxzone-asset-cancel-").toFile()
+        val first = AssetUrlCache(
+            "cancelled-guid",
+            AssetUrlItem(AppConfig.GEOIP_DAT, "https://example.invalid/geoip.dat")
+        )
+        val next = AssetUrlCache(
+            "next-guid",
+            AssetUrlItem(AppConfig.GEOSITE_DAT, "not-a-url")
+        )
+        val oldFile = File(dir, AppConfig.GEOIP_DAT).apply { writeText("previous-installed-content") }
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val attemptedPorts = CopyOnWriteArrayList<Int>()
+        val cancellationCall = mock(Call::class.java)
+        val originalDownloader = viewModel.downloadFile
+        viewModel.downloadFile = { request, target, _, onCall ->
+            attemptedPorts += request.httpPort
+            if (request.url == first.assetUrl.url) {
+                onCall?.invoke(cancellationCall)
+                started.countDown()
+                release.await(5, TimeUnit.SECONDS)
+                false
+            } else {
+                target.writeBytes(validGeoSite())
+                true
+            }
+        }
+
+        try {
+            val download = async(Dispatchers.IO) {
+                viewModel.downloadGeoFiles(listOf(first, next), dir, 8080)
+            }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            assertTrue(viewModel.cancelDownload(first.guid))
+            release.countDown()
+
+            val result = download.await()
+
+            verify(cancellationCall).cancel()
+            assertEquals(1, result.successCount)
+            assertEquals(0, result.failureCount)
+            assertEquals(1, result.cancelledCount)
+            assertEquals(listOf(8080, 8080), attemptedPorts)
+            assertEquals("previous-installed-content", oldFile.readText())
+            assertTrue(File(dir, AppConfig.GEOSITE_DAT).exists())
+            assertFalse(File(dir, AppConfig.GEOIP_DAT + "_temp").exists())
+            assertFalse(File(dir, AppConfig.GEOSITE_DAT + "_temp").exists())
+            assertFalse(viewModel.uiState.value.downloadStates.containsKey(first.guid))
+            assertEquals(AssetDownloadState.Completed, viewModel.uiState.value.downloadStates[next.guid])
+        } finally {
+            release.countDown()
+            viewModel.downloadFile = originalDownloader
             dir.deleteRecursively()
         }
     }

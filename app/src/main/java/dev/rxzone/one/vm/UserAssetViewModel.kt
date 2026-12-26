@@ -32,8 +32,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import okhttp3.Call
 
 internal data class AssetFileMetadata(val length: Long, val lastModified: Long)
+
+private class AssetDownloadControl {
+    val cancelled = AtomicBoolean(false)
+    val call = AtomicReference<Call?>(null)
+}
+
+private enum class AssetDownloadOutcome { Success, Failed, Cancelled }
 
 internal sealed class AssetDownloadState {
     data class Downloading(val percent: Int?, val bytesRead: Long) : AssetDownloadState()
@@ -59,6 +70,23 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
     val geoFilesSource: StateFlow<String> = _geoFilesSource.asStateFlow()
 
     private var reloadJob: Job? = null
+    private val activeDownloads = ConcurrentHashMap<String, AssetDownloadControl>()
+
+    internal var downloadFile: (
+        UrlContentRequest,
+        File,
+        ((Long, Long?) -> Unit)?,
+        ((Call) -> Unit)?
+    ) -> Boolean = { request, target, progress, onCall ->
+        HttpUtil.downloadToFile(request, target, progress, onCall)
+    }
+
+    fun cancelDownload(guid: String): Boolean {
+        val control = activeDownloads[guid] ?: return false
+        control.cancelled.set(true)
+        control.call.get()?.cancel()
+        return true
+    }
 
     private fun loadGeoFilesSource(): String {
         return MmkvManager.decodeSettingsString(AppConfig.PREF_GEO_FILES_SOURCES) ?: AppConfig.GEO_FILES_SOURCES.first()
@@ -187,7 +215,7 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                         result.successCount
                     )
                 )
-            } else {
+            } else if (result.failureCount > 0 || result.cancelledCount == 0) {
                 toastError(R.string.toast_failure)
             }
 
@@ -233,31 +261,66 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         proxyUsername: String? = null,
         proxyPassword: String? = null,
         onProgress: (suspend (String) -> Unit)? = null
+    ): GeoDownloadResult = downloadGeoFiles(
+        uiState.value.assets,
+        extDir,
+        httpPort,
+        proxyUsername,
+        proxyPassword,
+        onProgress
+    )
+
+    internal suspend fun downloadGeoFiles(
+        snapshot: List<AssetUrlCache>,
+        extDir: File,
+        httpPort: Int,
+        proxyUsername: String? = null,
+        proxyPassword: String? = null,
+        onProgress: (suspend (String) -> Unit)? = null
     ): GeoDownloadResult {
-        val snapshot = uiState.value.assets
+        activeDownloads.clear()
         var successCount = 0
+        var cancelledCount = 0
         val failures = mutableListOf<String>()
         _uiState.update { it.copy(downloadStates = emptyMap()) }
 
         snapshot.filter { isDownloadableAsset(it.assetUrl) }.forEach { cache ->
             val item = cache.assetUrl
+            val control = AssetDownloadControl()
+            activeDownloads[cache.guid] = control
             _uiState.update {
                 it.copy(downloadStates = it.downloadStates + (cache.guid to AssetDownloadState.Downloading(0, 0L)))
             }
-            onProgress?.invoke(item.remarks)
-            val portsToTry = if (httpPort == 0) listOf(0) else listOf(httpPort, 0)
-            var downloaded = false
-            portsToTry.forEachIndexed { index, port ->
-                if (!downloaded && index > 0) {
-                    _uiState.update {
-                        it.copy(downloadStates = it.downloadStates + (cache.guid to AssetDownloadState.Downloading(null, 0L)))
+            try {
+                onProgress?.invoke(item.remarks)
+                val portsToTry = if (httpPort == 0) listOf(0) else listOf(httpPort, 0)
+                var outcome = AssetDownloadOutcome.Failed
+                for ((index, port) in portsToTry.withIndex()) {
+                    if (control.cancelled.get()) {
+                        outcome = AssetDownloadOutcome.Cancelled
+                        break
                     }
+                    if (index > 0) {
+                        _uiState.update {
+                            it.copy(downloadStates = it.downloadStates + (cache.guid to AssetDownloadState.Downloading(null, 0L)))
+                        }
+                    }
+                    outcome = tryDownload(item, cache.guid, extDir, port, proxyUsername, proxyPassword, control)
+                    if (outcome != AssetDownloadOutcome.Failed) break
                 }
-                if (!downloaded) downloaded = tryDownload(item, cache.guid, extDir, port, proxyUsername, proxyPassword)
+                when (outcome) {
+                    AssetDownloadOutcome.Success -> successCount++
+                    AssetDownloadOutcome.Cancelled -> {
+                        cancelledCount++
+                        _uiState.update { it.copy(downloadStates = it.downloadStates - cache.guid) }
+                    }
+                    AssetDownloadOutcome.Failed -> failures.add(item.remarks)
+                }
+            } finally {
+                activeDownloads.remove(cache.guid, control)
             }
-            if (downloaded) successCount++ else failures.add(item.remarks)
         }
-        return GeoDownloadResult(successCount, failures.size, failures)
+        return GeoDownloadResult(successCount, failures.size, failures, cancelledCount)
     }
 
     private fun updateDownloadState(guid: String, state: AssetDownloadState) {
@@ -270,34 +333,45 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         extDir: File,
         httpPort: Int,
         proxyUsername: String? = null,
-        proxyPassword: String? = null
-    ): Boolean {
+        proxyPassword: String? = null,
+        control: AssetDownloadControl
+    ): AssetDownloadOutcome {
         val targetTemp = File(extDir, item.remarks + "_temp")
         val target = File(extDir, item.remarks)
         return try {
-            val downloaded = HttpUtil.downloadToFile(
+            val downloaded = downloadFile(
                 UrlContentRequest(url = item.url, timeout = 15000, httpPort = httpPort,
                     proxyUsername = proxyUsername, proxyPassword = proxyPassword),
-                targetTemp
-            ) { bytesRead, totalBytes ->
-                val percent = totalBytes?.takeIf { it > 0L }
-                    ?.let { ((bytesRead * 100L) / it).toInt().coerceIn(0, 99) }
-                val previous = uiState.value.downloadStates[guid] as? AssetDownloadState.Downloading
-                val shouldEmit = when {
-                    percent != null -> previous?.percent != percent
-                    previous?.percent != null -> true
-                    else -> previous == null || previous.bytesRead / 104858L != bytesRead / 104858L
+                targetTemp,
+                { bytesRead, totalBytes ->
+                    if (!control.cancelled.get()) {
+                        val percent = totalBytes?.takeIf { it > 0L }
+                            ?.let { ((bytesRead * 100L) / it).toInt().coerceIn(0, 99) }
+                        val previous = uiState.value.downloadStates[guid] as? AssetDownloadState.Downloading
+                        val shouldEmit = when {
+                            percent != null -> previous?.percent != percent
+                            previous?.percent != null -> true
+                            else -> previous == null || previous.bytesRead / 104858L != bytesRead / 104858L
+                        }
+                        if (shouldEmit) updateDownloadState(guid, AssetDownloadState.Downloading(percent, bytesRead))
+                    }
+                },
+                { call ->
+                    control.call.set(call)
+                    if (control.cancelled.get()) call.cancel()
                 }
-                if (shouldEmit) updateDownloadState(guid, AssetDownloadState.Downloading(percent, bytesRead))
-            }
-            if (!downloaded) {
+            )
+            if (control.cancelled.get()) {
+                AssetDownloadOutcome.Cancelled
+            } else if (!downloaded) {
                 updateDownloadState(guid, AssetDownloadState.Failed)
-                false
+                AssetDownloadOutcome.Failed
             } else {
                 val completedDownload = uiState.value.downloadStates[guid] as? AssetDownloadState.Downloading
                 if (completedDownload?.percent != null) {
                     updateDownloadState(guid, AssetDownloadState.Downloading(100, targetTemp.length()))
                 }
+                if (control.cancelled.get()) return AssetDownloadOutcome.Cancelled
                 updateDownloadState(guid, AssetDownloadState.Checking)
                 if (control.cancelled.get()) return AssetDownloadOutcome.Cancelled
                 val installed = installValidatedGeoAsset(targetTemp, target, item.remarks)
@@ -305,12 +379,16 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                     sourceLabelForAssetUrl(item.url)?.let { recordInstalledSource(item.remarks, it) }
                 }
                 updateDownloadState(guid, if (installed) AssetDownloadState.Completed else AssetDownloadState.Failed)
-                installed
+                if (installed) AssetDownloadOutcome.Success else AssetDownloadOutcome.Failed
             }
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to download geo file: ${item.remarks}", e)
-            updateDownloadState(guid, AssetDownloadState.Failed)
-            false
+            if (control.cancelled.get()) {
+                AssetDownloadOutcome.Cancelled
+            } else {
+                LogUtil.e(AppConfig.TAG, "Failed to download geo file: ${item.remarks}", e)
+                updateDownloadState(guid, AssetDownloadState.Failed)
+                AssetDownloadOutcome.Failed
+            }
         } finally {
             targetTemp.delete()
         }
@@ -348,7 +426,8 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
     data class GeoDownloadResult(
         val successCount: Int,
         val failureCount: Int,
-        val failedAssets: List<String>
+        val failedAssets: List<String>,
+        val cancelledCount: Int = 0
     )
 }
 
