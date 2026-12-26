@@ -73,7 +73,6 @@ internal fun MobileGeoAssetSection(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Geo Source", modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium)
-                    Text("⌄", modifier = Modifier.rotate(arrowRotation), style = MaterialTheme.typography.titleLarge)
                 }
             }
             androidx.compose.foundation.layout.Box {
@@ -98,6 +97,9 @@ internal fun MobileGeoAssetSection(
             }
             IconButton(onClick = onDownloadClick, enabled = !isLoading) {
                 Icon(painterResource(R.drawable.ic_cloud_download_24dp), contentDescription = stringResource(R.string.acc_download_file))
+            }
+            IconButton(onClick = { expanded = !expanded }) {
+                Text(if (expanded) "⌃" else "⌄", modifier = Modifier.rotate(arrowRotation), style = MaterialTheme.typography.titleLarge)
             }
         }
         AnimatedVisibility(
