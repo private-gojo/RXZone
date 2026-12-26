@@ -290,7 +290,7 @@ private fun AssetDetails(asset: AssetUrlCache, metadata: AssetFileMetadata?, ins
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (display.differsFromSelected) {
+                if (display.differsFromSelected && downloadState !is AssetDownloadState.Downloading && downloadState != AssetDownloadState.Checking) {
                     Text(stringResource(R.string.asset_source_differs_from_selected),
                         style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF9800), modifier = Modifier.padding(start = 6.dp))
                 }

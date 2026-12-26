@@ -35,8 +35,19 @@ class GeoAssetSourceTest {
     }
 
     @Test
-    fun localAndBuiltInLabelsArePreservedAsExplicitSources() {
-        assertEquals(LOCAL_ASSET_SOURCE, sourceLabelForAssetUrl("file"))
-        assertEquals(BUILT_IN_ASSET_SOURCE, BUILT_IN_ASSET_SOURCE)
+    fun mismatchHintRequiresOneOfTheThreeSelectorSources() {
+        val selected = AppConfig.GEO_FILES_SOURCES.first()
+        val other = AppConfig.GEO_FILES_SOURCES.last()
+        assertTrue(assetSourceDisplay(AppConfig.GEOIP_DAT, other, selected)!!.differsFromSelected)
+        assertFalse(assetSourceDisplay(AppConfig.GEOIP_DAT, BUILT_IN_ASSET_SOURCE, selected)!!.differsFromSelected)
+        assertFalse(assetSourceDisplay(AppConfig.GEOIP_DAT, LOCAL_ASSET_SOURCE, selected)!!.differsFromSelected)
+        assertFalse(assetSourceDisplay(AppConfig.GEOIP_DAT, "custom.example.com", selected)!!.differsFromSelected)
+    }
+
+    @Test
+    fun mismatchHintDoesNotShowWhenInstalledSourceMatchesSelection() {
+        AppConfig.GEO_FILES_SOURCES.forEach { source ->
+            assertFalse(assetSourceDisplay(AppConfig.GEOIP_DAT, source, source)!!.differsFromSelected)
+        }
     }
 }

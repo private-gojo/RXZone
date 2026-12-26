@@ -376,7 +376,7 @@ private fun UserAssetItem(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (display.differsFromSelected) {
+                    if (display.differsFromSelected && downloadState !is AssetDownloadState.Downloading && downloadState != AssetDownloadState.Checking) {
                         Spacer(Modifier.size(6.dp))
                         Text(stringResource(R.string.asset_source_differs_from_selected),
                             style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF9800))

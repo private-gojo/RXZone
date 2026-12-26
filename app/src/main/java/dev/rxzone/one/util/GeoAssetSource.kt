@@ -24,6 +24,8 @@ internal fun sourceLabelForAssetUrl(url: String): String? {
     return host
 }
 
+internal fun isSelectorGeoAssetSource(source: String): Boolean = source in AppConfig.GEO_FILES_SOURCES
+
 internal fun assetSourceDisplay(
     filename: String,
     installedSource: String?,
@@ -32,6 +34,6 @@ internal fun assetSourceDisplay(
     val label = installedSource?.takeIf { it.isNotBlank() } ?: return null
     val differs = filename != AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT &&
         (filename == AppConfig.GEOSITE_DAT || filename == AppConfig.GEOIP_DAT) &&
-        label != selectedSource
+        isSelectorGeoAssetSource(label) && label != selectedSource
     return AssetSourceDisplay(label, differs)
 }
