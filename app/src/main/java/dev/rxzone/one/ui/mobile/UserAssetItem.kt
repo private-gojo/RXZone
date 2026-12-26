@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,10 +47,12 @@ internal fun UserAssetItem(
     selectedGeoSource: String,
     downloadState: AssetDownloadState?,
     onEdit: () -> Unit,
-    onDeleteClick: () -> Unit
+    onDeleteClick: () -> Unit,
+    onCancelDownload: () -> Unit
 ) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
+    val isDownloading = downloadState is AssetDownloadState.Downloading
     val propertiesText = if (fileMetadata != null) {
         val fileSize = Formatter.formatFileSize(context, fileMetadata.length)
         val skeleton = if (DateFormat.is24HourFormat(context)) "yMMMdHm" else "yMMMdhm"
@@ -59,17 +64,29 @@ internal fun UserAssetItem(
     }
     val showEditButton = item.assetUrl.locked != true && item.assetUrl.url != "file"
     val sourceDisplay = assetSourceDisplay(item.assetUrl.remarks, installedSource, selectedGeoSource)
+    val showInstalledStatus = fileMetadata != null &&
+        downloadState !is AssetDownloadState.Downloading &&
+        downloadState != AssetDownloadState.Checking &&
+        downloadState != AssetDownloadState.Failed
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(8.dp),
+            .padding(horizontal = 4.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_file_24dp),
+            contentDescription = null,
+            modifier = Modifier
+                .padding(start = 4.dp, end = 8.dp)
+                .size(22.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(8.dp)
+                .padding(vertical = 6.dp)
         ) {
             Text(
                 text = item.assetUrl.remarks,
@@ -77,7 +94,7 @@ internal fun UserAssetItem(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = propertiesText,
                 style = MaterialTheme.typography.bodySmall,
@@ -99,8 +116,11 @@ internal fun UserAssetItem(
                     )
                     if (display.differsFromSelected && downloadState !is AssetDownloadState.Downloading && downloadState != AssetDownloadState.Checking) {
                         Spacer(Modifier.size(6.dp))
-                        Text(stringResource(R.string.asset_source_differs_from_selected),
-                            style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF9800))
+                        Text(
+                            stringResource(R.string.asset_source_differs_from_selected),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFFF9800)
+                        )
                     }
                 }
             }
@@ -108,38 +128,78 @@ internal fun UserAssetItem(
                 is AssetDownloadState.Downloading -> {
                     Spacer(modifier = Modifier.height(4.dp))
                     if (state.percent == null) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 2.dp), color = MaterialTheme.colorScheme.secondary)
-                        Text(stringResource(R.string.asset_downloaded_mb, state.bytesRead / 1048576f), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LinearProgressIndicator(
+                            Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            stringResource(R.string.asset_downloaded_mb, state.bytesRead / 1048576f),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     } else {
-                        val progress by animateFloatAsState(targetValue = state.percent / 100f,
-                            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing), label = "assetDownloadProgress")
-                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                            color = MaterialTheme.colorScheme.secondary)
-                        Text(stringResource(R.string.asset_download_percent, state.percent), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val progress by animateFloatAsState(
+                            targetValue = state.percent / 100f,
+                            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+                            label = "assetDownloadProgress"
+                        )
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            stringResource(R.string.asset_download_percent, state.percent),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
-                AssetDownloadState.Checking -> Text(stringResource(R.string.asset_download_checking), style = MaterialTheme.typography.bodySmall)
-                AssetDownloadState.Completed -> Text(stringResource(R.string.asset_download_completed), style = MaterialTheme.typography.bodySmall)
-                AssetDownloadState.Failed -> Text(stringResource(R.string.asset_download_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                null -> Unit
+                AssetDownloadState.Checking -> Text(
+                    stringResource(R.string.asset_download_checking),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                AssetDownloadState.Failed -> Text(
+                    stringResource(R.string.asset_download_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                AssetDownloadState.Completed, null -> Unit
             }
         }
+
+        if (showInstalledStatus) {
+            Icon(
+                imageVector = Icons.Default.CheckCircle,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = Color(0xFF4CAF50)
+            )
+        }
         if (showEditButton) {
-            IconButton(onClick = onEdit) {
+            IconButton(onClick = onEdit, enabled = !isDownloading) {
                 Icon(
                     painter = painterResource(R.drawable.ic_edit_24dp),
                     contentDescription = stringResource(R.string.acc_edit),
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
-        IconButton(onClick = onDeleteClick) {
+        if (isDownloading) {
+            IconButton(onClick = onCancelDownload) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.action_cancel),
+                    modifier = Modifier.size(22.dp),
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+        IconButton(onClick = onDeleteClick, enabled = !isDownloading) {
             Icon(
                 painter = painterResource(R.drawable.ic_delete_24dp),
                 contentDescription = stringResource(R.string.acc_delete),
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
     }

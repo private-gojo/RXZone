@@ -37,7 +37,7 @@ class UserAssetViewModelTest {
 
     @Test
     fun savedAssetKeepsItsIdentityAndReplacesMatchingBuiltIn() {
-        val saved = AssetUrlCache("saved-guid", AssetUrlItem(AppConfig.GEOSITE_DAT, "https://example.invalid/geosite.dat"))
+        val saved = AssetUrlCache("saved-guid", AssetUrlItem(AppConfig.GEOSITE_DAT, "not-a-url"))
         val custom = AssetUrlCache("custom-guid", AssetUrlItem("custom.dat", "file"))
         val builtIns = viewModel.buildAssetList(emptyList(), "source")
         val rows = viewModel.buildAssetList(listOf(saved, custom), "source")

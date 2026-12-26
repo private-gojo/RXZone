@@ -290,7 +290,8 @@ object HttpUtil {
     fun downloadToFile(
         request: UrlContentRequest,
         targetFile: File,
-        onProgress: ((bytesRead: Long, totalBytes: Long?) -> Unit)? = null
+        onProgress: ((bytesRead: Long, totalBytes: Long?) -> Unit)? = null,
+        onCall: ((Call) -> Unit)? = null
     ): Boolean {
         val url = request.url ?: return false
         val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
@@ -303,8 +304,10 @@ object HttpUtil {
             requestBuilder.header("Proxy-Authorization", Credentials.basic(request.proxyUsername, request.proxyPassword))
         }
 
+        val call = client.newCall(requestBuilder.build())
+        onCall?.invoke(call)
         return try {
-            client.newCall(requestBuilder.build()).execute().use { response ->
+            call.execute().use { response ->
                 if (!response.isSuccessful) {
                     runCatching { LogUtil.w(AppConfig.TAG, "Failed to download file, code=${response.code}, url=$url") }
                     return false
@@ -328,7 +331,7 @@ object HttpUtil {
                 true
             }
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to download file: $url", e)
+            if (!call.isCanceled) LogUtil.e(AppConfig.TAG, "Failed to download file: $url", e)
             false
         }
     }

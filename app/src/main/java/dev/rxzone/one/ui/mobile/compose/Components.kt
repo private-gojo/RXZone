@@ -63,6 +63,8 @@ fun AppTopBar(
     title: String,
     onBackClick: () -> Unit,
     isLoading: Boolean = false,
+    titleMaxLines: Int = Int.MAX_VALUE,
+    titleOverflow: TextOverflow = TextOverflow.Clip,
     isSearchActive: Boolean = false,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
@@ -81,7 +83,7 @@ fun AppTopBar(
                         placeholder = searchPlaceholder
                     )
                 } else {
-                    Text(text = title)
+                    Text(text = title, maxLines = titleMaxLines, overflow = titleOverflow)
                 }
             },
             navigationIcon = {

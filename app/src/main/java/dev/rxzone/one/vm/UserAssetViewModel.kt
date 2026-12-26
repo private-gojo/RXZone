@@ -299,6 +299,7 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                     updateDownloadState(guid, AssetDownloadState.Downloading(100, targetTemp.length()))
                 }
                 updateDownloadState(guid, AssetDownloadState.Checking)
+                if (control.cancelled.get()) return AssetDownloadOutcome.Cancelled
                 val installed = installValidatedGeoAsset(targetTemp, target, item.remarks)
                 if (installed) {
                     sourceLabelForAssetUrl(item.url)?.let { recordInstalledSource(item.remarks, it) }

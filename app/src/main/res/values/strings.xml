@@ -471,6 +471,11 @@
     <!-- RoutingSettingActivity -->
     <string name="routing_settings_domain_strategy">Domain strategy</string>
     <string name="routing_settings_title">Routing Settings</string>
+    <string name="geo_assets_title">Geo Assets</string>
+    <string name="routing_rules_title">Routing Rules</string>
+    <string name="routing_settings_add_asset_file">Add asset file</string>
+    <string name="routing_settings_add_asset_url">Add asset URL</string>
+    <string name="routing_settings_scan_asset_qr">Scan asset QR</string>
     <string name="routing_settings_tips">A rule applies only when every configured matching condition is satisfied (AND). Rules are checked from top to bottom; the first matching rule is applied.</string>
     <string name="routing_settings_comma_tip">Separate multiple entries with commas (,).</string>
     <string name="routing_settings_save">Save</string>

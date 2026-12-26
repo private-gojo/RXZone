@@ -6,16 +6,14 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,35 +26,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.rxzone.one.R
 import dev.rxzone.one.vm.UserAssetUiState
 import dev.rxzone.one.ui.mobile.compose.DeleteConfirmDialog
 import dev.rxzone.one.ui.mobile.compose.ItemDivider
-import dev.rxzone.one.ui.mobile.compose.SettingsListItem
-
-private enum class GeoAssetAddAction(val label: Int) {
-    File(R.string.menu_item_add_file),
-    Url(R.string.menu_item_add_url),
-    QRCode(R.string.menu_item_scan_qrcode)
-}
+import dev.rxzone.one.ui.mobile.compose.SelectListDialog
 
 @Composable
 internal fun MobileGeoAssetSection(
     uiState: UserAssetUiState,
     geoFilesSource: String,
     geoFilesSourcesList: List<String>,
-    isLoading: Boolean,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     onGeoSourceSelected: (String) -> Unit,
-    onAddFileClick: () -> Unit,
-    onAddUrlClick: () -> Unit,
-    onAddQrcodeClick: () -> Unit,
-    onDownloadClick: () -> Unit,
     onEditAsset: (String) -> Unit,
-    onRemoveAsset: (String, String) -> Unit
+    onRemoveAsset: (String, String) -> Unit,
+    onCancelDownload: (String) -> Unit
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    var showAddMenu by rememberSaveable { mutableStateOf(false) }
+    var showSourceDialog by rememberSaveable { mutableStateOf(false) }
     var deleteGuid by rememberSaveable { mutableStateOf<String?>(null) }
     val arrowRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -64,55 +54,46 @@ internal fun MobileGeoAssetSection(
         label = "geoAssetSectionArrow"
     )
 
-    Column(Modifier.fillMaxWidth()) {
+    RoutingSettingsCard {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onExpandedChange(!expanded) }
+                .padding(vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = { expanded = !expanded }, modifier = Modifier.weight(1f)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.asset_geo_files_sources), modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium)
-                    Text("⌄", modifier = Modifier.rotate(arrowRotation), style = MaterialTheme.typography.titleLarge)
-                }
-            }
-            androidx.compose.foundation.layout.Box {
-                IconButton(onClick = { showAddMenu = true }) {
-                    Icon(painterResource(R.drawable.ic_add_24dp), contentDescription = stringResource(R.string.acc_add_asset))
-                }
-                DropdownMenu(expanded = showAddMenu, onDismissRequest = { showAddMenu = false }) {
-                    GeoAssetAddAction.entries.forEach { action ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(action.label)) },
-                            onClick = {
-                                showAddMenu = false
-                                when (action) {
-                                    GeoAssetAddAction.File -> onAddFileClick()
-                                    GeoAssetAddAction.Url -> onAddUrlClick()
-                                    GeoAssetAddAction.QRCode -> onAddQrcodeClick()
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-            IconButton(onClick = onDownloadClick, enabled = !isLoading) {
-                Icon(painterResource(R.drawable.ic_cloud_download_24dp), contentDescription = stringResource(R.string.acc_download_file))
-            }
+            Text(
+                text = stringResource(R.string.geo_assets_title),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_expand_more_24dp),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(24.dp)
+                    .rotate(arrowRotation)
+            )
         }
+
+        Text(
+            text = geoFilesSource,
+            modifier = Modifier
+                .clickable { showSourceDialog = true }
+                .padding(bottom = 5.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
         AnimatedVisibility(
             visible = expanded,
             enter = expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)),
             exit = shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing))
         ) {
             Column(Modifier.fillMaxWidth()) {
-                SettingsListItem(
-                    title = stringResource(R.string.asset_geo_files_sources),
-                    entries = geoFilesSourcesList,
-                    values = geoFilesSourcesList,
-                    selectedValue = geoFilesSource,
-                    onSelected = onGeoSourceSelected
-                )
                 uiState.assets.forEach { asset ->
                     UserAssetItem(
                         item = asset,
@@ -121,12 +102,28 @@ internal fun MobileGeoAssetSection(
                         selectedGeoSource = geoFilesSource,
                         downloadState = uiState.downloadStates[asset.guid],
                         onEdit = { onEditAsset(asset.guid) },
-                        onDeleteClick = { deleteGuid = asset.guid }
+                        onDeleteClick = { deleteGuid = asset.guid },
+                        onCancelDownload = { onCancelDownload(asset.guid) }
                     )
                     ItemDivider()
                 }
             }
         }
+    }
+
+    if (showSourceDialog) {
+        SelectListDialog(
+            title = stringResource(R.string.geo_assets_title),
+            options = geoFilesSourcesList,
+            optionText = { it },
+            selectedOption = geoFilesSource,
+            onSelected = {
+                showSourceDialog = false
+                onGeoSourceSelected(it)
+            },
+            onDismiss = { showSourceDialog = false },
+            showRadio = true
+        )
     }
 
     uiState.assets.firstOrNull { it.guid == deleteGuid }?.let { asset ->

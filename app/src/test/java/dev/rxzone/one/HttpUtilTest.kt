@@ -97,4 +97,27 @@ class HttpUtilTest {
         } finally { server.stop(0); dir.deleteRecursively() }
     }
 
+    @Test
+    fun downloadToFileExposesTheActiveCallForCancellation() {
+        val dir = Files.createTempDirectory("rxzone-http-cancel-").toFile()
+        try {
+            var callWasCancelled = false
+            val target = File(dir, "cancelled.bin")
+            val success = HttpUtil.downloadToFile(
+                UrlContentRequest(url = "http://127.0.0.1:1/cancel", timeout = 5000, httpPort = 0),
+                target,
+                onCall = { call ->
+                    call.cancel()
+                    callWasCancelled = call.isCanceled
+                }
+            )
+
+            assertEquals(false, success)
+            assertEquals(true, callWasCancelled)
+            assertEquals(false, target.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
 }

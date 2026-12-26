@@ -6,6 +6,13 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,25 +27,29 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,6 +80,13 @@ import dev.rxzone.one.util.Utils
 import java.io.File
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+
+private enum class RoutingAddAction(@StringRes val labelRes: Int) {
+    AddRule(R.string.routing_settings_add_rule),
+    AddAssetFile(R.string.routing_settings_add_asset_file),
+    AddAssetUrl(R.string.routing_settings_add_asset_url),
+    ScanAssetQr(R.string.routing_settings_scan_asset_qr)
+}
 
 private enum class RoutingMenuAction(@StringRes val labelRes: Int) {
     ImportPredefined(R.string.routing_settings_import_predefined_rulesets),
@@ -107,8 +125,13 @@ class RoutingSettingActivity : HelperBaseComponentActivity() {
         val assetBusy by assetViewModel.isLoading.collectAsStateWithLifecycle()
         RoutingSettingScreen(
             viewModel = viewModel,
+            assetIsLoading = assetBusy,
             onBackClick = { finish() },
             onAddRule = { startActivity(Intent(this, RoutingEditActivity::class.java)) },
+            onAddAssetFile = ::showAssetFileChooser,
+            onAddAssetUrl = { startActivity(Intent(this, UserAssetUrlActivity::class.java)) },
+            onScanAssetQr = { assetQrScanner.launch(Unit) },
+            onDownloadGeoAssets = { assetViewModel.downloadGeoFilesAndRefresh(extDir) },
             onEditRule = { position ->
                 startActivity(Intent(this, RoutingEditActivity::class.java).putExtra("position", position))
             },
@@ -117,19 +140,17 @@ class RoutingSettingActivity : HelperBaseComponentActivity() {
             onImportClipboard = { viewModel.importFromClipboard() },
             onImportQRcode = { qrScanner.launch(Unit) },
             onExportClipboard = { viewModel.exportToClipboard() },
-            geoSection = {
+            geoSection = { expanded, onExpandedChange ->
                 MobileGeoAssetSection(
                     uiState = assetUiState,
                     geoFilesSource = assetSource,
                     geoFilesSourcesList = AppConfig.GEO_FILES_SOURCES,
-                    isLoading = assetBusy,
+                    expanded = expanded,
+                    onExpandedChange = onExpandedChange,
                     onGeoSourceSelected = { assetViewModel.setGeoFilesSource(it, extDir) },
-                    onAddFileClick = ::showAssetFileChooser,
-                    onAddUrlClick = { startActivity(Intent(this, UserAssetUrlActivity::class.java)) },
-                    onAddQrcodeClick = { assetQrScanner.launch(Unit) },
-                    onDownloadClick = { assetViewModel.downloadGeoFilesAndRefresh(extDir) },
                     onEditAsset = { guid -> startActivity(Intent(this, UserAssetUrlActivity::class.java).putExtra("assetId", guid)) },
-                    onRemoveAsset = { guid, name -> assetViewModel.removeAsset(guid, name, extDir) }
+                    onRemoveAsset = { guid, name -> assetViewModel.removeAsset(guid, name, extDir) },
+                    onCancelDownload = { guid -> assetViewModel.cancelDownload(guid) }
                 )
             }
         )
@@ -197,47 +218,117 @@ class RoutingSettingActivity : HelperBaseComponentActivity() {
 @Composable
 fun RoutingSettingScreen(
     viewModel: RoutingSettingsViewModel,
+    assetIsLoading: Boolean,
     onBackClick: () -> Unit,
     onAddRule: () -> Unit,
+    onAddAssetFile: () -> Unit,
+    onAddAssetUrl: () -> Unit,
+    onScanAssetQr: () -> Unit,
+    onDownloadGeoAssets: () -> Unit,
     onEditRule: (Int) -> Unit,
     onDomainStrategySelected: (String) -> Unit,
     onImportPredefined: (RoutingType) -> Unit,
     onImportClipboard: () -> Unit,
     onImportQRcode: () -> Unit,
     onExportClipboard: () -> Unit,
-    geoSection: @Composable () -> Unit
+    geoSection: @Composable (Boolean, (Boolean) -> Unit) -> Unit
 ) {
     val rulesets by viewModel.rulesetsFlow.collectAsStateWithLifecycle()
-    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val routingIsLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val domainStrategy by viewModel.domainStrategy.collectAsStateWithLifecycle()
+    val isLoading = routingIsLoading || assetIsLoading
+    var geoExpanded by rememberSaveable { mutableStateOf(false) }
+    var rulesExpanded by rememberSaveable { mutableStateOf(true) }
+    var showAddMenu by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showPresetDialog by remember { mutableStateOf(false) }
 
     val domainStrategies = stringArrayResource(R.array.routing_domain_strategy).toList()
     val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        // Lazy list indices include the preceding non-rule content, so resolve the stable rule keys.
+        // Only rule keys may be passed to the routing ViewModel.
         val fromIndex = rulesets.indexOfFirst { it.id == from.key }
         val toIndex = rulesets.indexOfFirst { it.id == to.key }
-        viewModel.move(fromIndex, toIndex)
+        if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
+            viewModel.move(fromIndex, toIndex)
+        }
     }
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (rulesExpanded) 180f else 0f,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        label = "routingRulesArrow"
+    )
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             AppTopBar(
                 title = stringResource(R.string.routing_settings_title),
+                titleMaxLines = 1,
+                titleOverflow = TextOverflow.Ellipsis,
                 onBackClick = onBackClick,
                 isLoading = isLoading,
                 actions = {
-                    IconButton(onClick = onAddRule, enabled = !isLoading) {
+                    Box {
+                        IconButton(onClick = { showAddMenu = true }) {
+                            Icon(
+                                painterResource(R.drawable.ic_add_24dp),
+                                contentDescription = stringResource(R.string.acc_add_rule)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showAddMenu,
+                            onDismissRequest = { showAddMenu = false },
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.routing_settings_add_rule)) },
+                                enabled = !routingIsLoading,
+                                onClick = {
+                                    showAddMenu = false
+                                    onAddRule()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.routing_settings_add_asset_file)) },
+                                enabled = !assetIsLoading,
+                                onClick = {
+                                    showAddMenu = false
+                                    onAddAssetFile()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.routing_settings_add_asset_url)) },
+                                enabled = !assetIsLoading,
+                                onClick = {
+                                    showAddMenu = false
+                                    onAddAssetUrl()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.routing_settings_scan_asset_qr)) },
+                                enabled = !assetIsLoading,
+                                onClick = {
+                                    showAddMenu = false
+                                    onScanAssetQr()
+                                }
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = {
+                            geoExpanded = true
+                            onDownloadGeoAssets()
+                        },
+                        enabled = !assetIsLoading
+                    ) {
                         Icon(
-                            painterResource(R.drawable.ic_add_24dp),
-                            contentDescription = stringResource(R.string.acc_add_rule)
+                            painterResource(R.drawable.ic_cloud_download_24dp),
+                            contentDescription = stringResource(R.string.acc_download_file)
                         )
                     }
                     Box {
-                        IconButton(onClick = { showMenu = true }, enabled = !isLoading) {
+                        IconButton(onClick = { showMenu = true }, enabled = !routingIsLoading) {
                             Icon(
                                 painterResource(R.drawable.ic_more_vert_24dp),
                                 contentDescription = stringResource(R.string.acc_more)
@@ -271,50 +362,77 @@ fun RoutingSettingScreen(
                 .verticalScrollbar(lazyListState),
             contentPadding = NavigationBarsBottomPadding()
         ) {
-            item(key = "geo_assets") { geoSection() }
-            item(key = "domain_strategy") {
-                SettingsListItem(
-                    title = stringResource(R.string.routing_settings_domain_strategy),
-                    entries = domainStrategies,
-                    values = domainStrategies,
-                    selectedValue = domainStrategy,
-                    onSelected = { onDomainStrategySelected(it) }
-                )
+            item(key = "geo_assets") {
+                geoSection(geoExpanded) { geoExpanded = it }
             }
-            item {
-                Text(
-                    text = stringResource(R.string.routing_settings_rule_title),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-
-            itemsIndexed(
-                items = rulesets,
-                key = { _, ruleset -> ruleset.id }
-            ) { index, ruleset ->
-                ReorderableItem(reorderableState, key = ruleset.id, enabled = !isLoading) { isDragging ->
-                    ReorderableListItem(
-                        scope = this,
-                        isDragging = isDragging,
-                        dragEnabled = !isLoading
+            item(key = "routing_rules_section") {
+                RoutingSettingsCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { rulesExpanded = !rulesExpanded }
+                            .padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RoutingRulesetItem(
-                            ruleset = ruleset,
-                            enabled = !isLoading,
-                            onEdit = { onEditRule(index) },
-                            onEnabledChange = { checked ->
-                                val updated = ruleset.copy(enabled = checked)
-                                viewModel.update(index, updated)
-                            }
+                        Text(
+                            text = stringResource(R.string.routing_rules_title),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Icon(
+                            painter = painterResource(R.drawable.ic_expand_more_24dp),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .rotate(arrowRotation)
                         )
                     }
-                    ItemDivider()
+                    AnimatedVisibility(
+                        visible = rulesExpanded,
+                        enter = expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)),
+                        exit = shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing))
+                    ) {
+                        SettingsListItem(
+                            title = stringResource(R.string.routing_settings_domain_strategy),
+                            entries = domainStrategies,
+                            values = domainStrategies,
+                            selectedValue = domainStrategy,
+                            onSelected = onDomainStrategySelected,
+                            enabled = !routingIsLoading
+                        )
+                    }
+                }
+            }
+
+            if (rulesExpanded) {
+                itemsIndexed(
+                    items = rulesets,
+                    key = { _, ruleset -> ruleset.id }
+                ) { index, ruleset ->
+                    ReorderableItem(reorderableState, key = ruleset.id, enabled = !routingIsLoading) { isDragging ->
+                        ReorderableListItem(
+                            scope = this,
+                            isDragging = isDragging,
+                            dragEnabled = !routingIsLoading
+                        ) {
+                            RoutingSettingsCard {
+                                RoutingRulesetItem(
+                                    ruleset = ruleset,
+                                    enabled = !routingIsLoading,
+                                    onEdit = { onEditRule(index) },
+                                    onEnabledChange = { checked ->
+                                        val updated = ruleset.copy(enabled = checked)
+                                        viewModel.update(index, updated)
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
     }
-
 
     if (showPresetDialog) {
         SelectListDialog(
@@ -337,13 +455,51 @@ private fun RoutingRulesetItem(
     onEdit: () -> Unit,
     onEnabledChange: (Boolean) -> Unit
 ) {
+    val outboundTag = ruleset.outboundTag.orEmpty()
+    val tagLabel: String
+    val tagColor: Color
+    when (outboundTag.lowercase()) {
+        "direct" -> {
+            tagLabel = "Direct"
+            tagColor = Color(0xFF43A047)
+        }
+        "proxy" -> {
+            tagLabel = "Proxy"
+            tagColor = Color(0xFFF38020)
+        }
+        "block" -> {
+            tagLabel = "Block"
+            tagColor = Color(0xFFE53935)
+        }
+        else -> {
+            tagLabel = outboundTag.ifBlank { "—" }
+            tagColor = MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 2.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Surface(
+            shape = RoundedCornerShape(6.dp),
+            color = tagColor.copy(alpha = 0.14f)
+        ) {
+            Text(
+                text = tagLabel,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = tagColor,
+                maxLines = 1
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp, end = 4.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = ruleset.remarks ?: "",
@@ -361,48 +517,33 @@ private fun RoutingRulesetItem(
                     )
                 }
             }
-            val domainIpInfo = (ruleset.domain ?: ruleset.ip ?: ruleset.process ?: ruleset.port)?.toString() ?: ""
+            val domainIpInfo = (ruleset.domain ?: ruleset.ip ?: ruleset.process ?: ruleset.port)?.toString().orEmpty()
             if (domainIpInfo.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = domainIpInfo,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (!ruleset.outboundTag.isNullOrEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = ruleset.outboundTag,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colorConfigType
-                )
-            }
         }
-
-        Column(
-            horizontalAlignment = Alignment.End,
-            modifier = Modifier.padding(start = 8.dp)
-        ) {
-            IconButton(onClick = onEdit, enabled = enabled) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_edit_24dp),
-                    contentDescription = stringResource(R.string.acc_edit)
-                )
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Switch(
-                checked = ruleset.enabled ?: false,
-                onCheckedChange = onEnabledChange,
-                enabled = enabled,
-                modifier = Modifier.scale(0.7f),
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
-                    checkedTrackColor = MaterialTheme.colorScheme.secondary
-                )
+        IconButton(onClick = onEdit, enabled = enabled) {
+            Icon(
+                painter = painterResource(R.drawable.ic_edit_24dp),
+                contentDescription = stringResource(R.string.acc_edit)
             )
         }
+        Switch(
+            checked = ruleset.enabled,
+            onCheckedChange = onEnabledChange,
+            enabled = enabled,
+            modifier = Modifier.padding(end = 2.dp),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
+                checkedTrackColor = MaterialTheme.colorScheme.secondary
+            )
+        )
     }
 }
