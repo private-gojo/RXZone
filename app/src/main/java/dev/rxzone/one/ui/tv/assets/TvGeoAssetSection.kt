@@ -123,7 +123,7 @@ internal fun TvGeoAssetSection(
         requestFocusWhenReady(target, headerFocusRequester)
     }
 
-    LaunchedEffect(windowFocused, assets, expanded, panel, deleteId) {
+    LaunchedEffect(windowFocused, assets, expanded, panel, deleteId, restoreFocus) {
         if (!windowFocused) {
             restoreFocus = true
             return@LaunchedEffect
