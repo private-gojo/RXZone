@@ -204,10 +204,11 @@ class UserAssetViewModelTest {
         viewModel.downloadFile = { request, target, _, onCall ->
             attemptedPorts += request.httpPort
             if (request.url == first.assetUrl.url) {
+                target.writeBytes(validGeoIp())
                 onCall?.invoke(cancellationCall)
                 started.countDown()
                 release.await(5, TimeUnit.SECONDS)
-                false
+                true
             } else {
                 target.writeBytes(validGeoSite())
                 true
