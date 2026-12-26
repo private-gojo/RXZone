@@ -4,6 +4,7 @@ import dev.rxzone.one.AppConfig
 import dev.rxzone.one.AppConfig.LOOPBACK
 import dev.rxzone.one.BuildConfig
 import dev.rxzone.one.dto.UrlContentRequest
+import okhttp3.Call
 import okhttp3.Credentials
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
