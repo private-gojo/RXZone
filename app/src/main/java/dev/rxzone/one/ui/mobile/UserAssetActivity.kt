@@ -40,6 +40,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -67,6 +68,7 @@ import dev.rxzone.one.ui.mobile.compose.NavigationBarsBottomPadding
 import dev.rxzone.one.ui.mobile.compose.SettingsListItem
 import dev.rxzone.one.ui.mobile.compose.verticalScrollbar
 import dev.rxzone.one.util.LogUtil
+import dev.rxzone.one.util.assetSourceDisplay
 import dev.rxzone.one.util.Utils
 import dev.rxzone.one.vm.AssetDownloadState
 import dev.rxzone.one.vm.AssetFileMetadata
@@ -165,6 +167,7 @@ class UserAssetActivity : HelperBaseComponentActivity() {
         contentResolver.openInputStream(uri).use { inputStream ->
             targetFile.outputStream().use { fileOut ->
                 inputStream?.copyTo(fileOut)
+                viewModel.recordLocalAssetInstalled(targetFile.name)
                 toastSuccess(R.string.toast_success)
                 viewModel.reload(extDir)
             }
@@ -285,6 +288,8 @@ internal fun UserAssetScreen(
                 UserAssetItem(
                     item = item,
                     fileMetadata = uiState.fileMetadata[item.guid],
+                    installedSource = uiState.installedSources[item.assetUrl.remarks],
+                    selectedGeoSource = geoFilesSource,
                     downloadState = uiState.downloadStates[item.guid],
                     onEdit = { onEditAsset(item.guid) },
                     onDeleteClick = {
@@ -314,6 +319,8 @@ internal fun UserAssetScreen(
 private fun UserAssetItem(
     item: AssetUrlCache,
     fileMetadata: AssetFileMetadata?,
+    installedSource: String?,
+    selectedGeoSource: String,
     downloadState: AssetDownloadState?,
     onEdit: () -> Unit,
     onDeleteClick: () -> Unit
@@ -330,6 +337,7 @@ private fun UserAssetItem(
         stringResource(R.string.msg_file_not_found)
     }
     val showEditButton = item.assetUrl.locked != true && item.assetUrl.url != "file"
+    val sourceDisplay = assetSourceDisplay(item.assetUrl.remarks, installedSource, selectedGeoSource)
 
     Row(
         modifier = Modifier
@@ -355,6 +363,26 @@ private fun UserAssetItem(
                 maxLines = 1,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            sourceDisplay?.let { display ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = when (display.label) {
+                            "Local file" -> stringResource(R.string.asset_source_local_file)
+                            "Built-in" -> stringResource(R.string.asset_source_built_in)
+                            else -> display.label
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (display.differsFromSelected) {
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.asset_source_differs_from_selected),
+                            style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF9800))
+                    }
+                }
+            }
             when (val state = downloadState) {
                 is AssetDownloadState.Downloading -> {
                     Spacer(modifier = Modifier.height(4.dp))

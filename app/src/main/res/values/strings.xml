@@ -243,6 +243,9 @@
     <string name="asset_download_checking">Checking…</string>
     <string name="asset_download_completed">Completed</string>
     <string name="asset_download_failed">Failed</string>
+    <string name="asset_source_local_file">Local file</string>
+    <string name="asset_source_built_in">Built-in</string>
+    <string name="asset_source_differs_from_selected">differs from selected</string>
     <string name="menu_item_export_proxy_app">Export to Clipboard</string>
     <string name="menu_item_import_proxy_app">Import from Clipboard</string>
     <string name="per_app_proxy_settings">Per-app settings</string>

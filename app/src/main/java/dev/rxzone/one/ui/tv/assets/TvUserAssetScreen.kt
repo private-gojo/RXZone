@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -59,6 +60,7 @@ import dev.rxzone.one.ui.tv.settings.TvSettingsListDialog
 import dev.rxzone.one.vm.AssetDownloadState
 import dev.rxzone.one.vm.AssetFileMetadata
 import dev.rxzone.one.vm.UserAssetUiState
+import dev.rxzone.one.util.assetSourceDisplay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -204,7 +206,8 @@ internal fun TvUserAssetScreen(
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    AssetDetails(asset, uiState.fileMetadata[asset.guid], uiState.downloadStates[asset.guid],
+                    AssetDetails(asset, uiState.fileMetadata[asset.guid], uiState.installedSources[asset.assetUrl.remarks], source,
+                        uiState.downloadStates[asset.guid],
                         navigation(Control.Details).weight(1f).dpadFocusOutline(rowTarget(asset, Control.Details)).focusable())
                     if (asset.canEdit()) {
                         TvIconButton(painterResource(R.drawable.ic_edit_24dp), stringResource(R.string.action_edit),
@@ -260,7 +263,8 @@ internal fun TvUserAssetScreen(
 }
 
 @Composable
-private fun AssetDetails(asset: AssetUrlCache, metadata: AssetFileMetadata?, downloadState: AssetDownloadState?, modifier: Modifier) {
+private fun AssetDetails(asset: AssetUrlCache, metadata: AssetFileMetadata?, installedSource: String?, selectedSource: String,
+    downloadState: AssetDownloadState?, modifier: Modifier) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val description = if (metadata == null) stringResource(R.string.msg_file_not_found) else remember(context, locale, metadata) {
@@ -269,9 +273,29 @@ private fun AssetDetails(asset: AssetUrlCache, metadata: AssetFileMetadata?, dow
         val date = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(Date(metadata.lastModified))
         "$size  •  $date"
     }
+    val sourceDisplay = assetSourceDisplay(asset.assetUrl.remarks, installedSource, selectedSource)
     Column(modifier.semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(asset.assetUrl.remarks, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        sourceDisplay?.let { display ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = when (display.label) {
+                        "Local file" -> stringResource(R.string.asset_source_local_file)
+                        "Built-in" -> stringResource(R.string.asset_source_built_in)
+                        else -> display.label
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (display.differsFromSelected) {
+                    Text(stringResource(R.string.asset_source_differs_from_selected),
+                        style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF9800), modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+        }
         when (val state = downloadState) {
             is AssetDownloadState.Downloading -> {
                 if (state.percent == null) {

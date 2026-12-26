@@ -5,6 +5,7 @@ import dev.rxzone.one.AppConfig
 import dev.rxzone.one.dto.entities.AssetUrlCache
 import dev.rxzone.one.dto.entities.AssetUrlItem
 import dev.rxzone.one.vm.AssetDownloadState
+import dev.rxzone.one.vm.isDownloadableAsset
 import dev.rxzone.one.vm.UserAssetViewModel
 import dev.rxzone.one.util.GeoAssetValidator
 import kotlinx.coroutines.runBlocking
@@ -87,7 +88,9 @@ class UserAssetViewModelTest {
             AssetUrlCache("remote", AssetUrlItem("remote.dat", "https://example.com/remote.dat")),
         )
 
-        assertEquals(listOf("remote"), assets.filterNot { it.assetUrl.url == "file" }.map { it.guid })
+        assertEquals(listOf("remote"), assets.filter { isDownloadableAsset(it.assetUrl) }.map { it.guid })
+        assertFalse(isDownloadableAsset(assets.first().assetUrl))
+        assertTrue(isDownloadableAsset(assets.last().assetUrl))
     }
 
     @Test

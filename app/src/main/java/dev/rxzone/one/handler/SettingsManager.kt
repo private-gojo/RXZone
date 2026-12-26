@@ -306,7 +306,7 @@ object SettingsManager {
      * @param context The application context.
      * @param assets The AssetManager.
      */
-    fun initAssets(context: Context, assets: AssetManager) {
+    fun initAssets(context: Context, assets: AssetManager, onAssetCopied: ((String) -> Unit)? = null) {
         val extFolder = Utils.userAssetPath(context)
 
         try {
@@ -321,6 +321,7 @@ object SettingsManager {
                             input.copyTo(output)
                         }
                     }
+                    onAssetCopied?.invoke(it)
                     LogUtil.i(AppConfig.TAG, "Copied from apk assets folder to ${target.absolutePath}")
                 }
         } catch (e: Exception) {

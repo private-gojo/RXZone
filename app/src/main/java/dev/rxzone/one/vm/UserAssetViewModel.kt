@@ -14,6 +14,10 @@ import dev.rxzone.one.handler.MmkvManager
 import dev.rxzone.one.handler.SettingsManager
 import dev.rxzone.one.util.HttpUtil
 import dev.rxzone.one.util.GeoAssetValidator
+import dev.rxzone.one.util.BUILT_IN_ASSET_SOURCE
+import dev.rxzone.one.util.LOCAL_ASSET_SOURCE
+import dev.rxzone.one.util.assetSourcePreferenceKey
+import dev.rxzone.one.util.sourceLabelForAssetUrl
 import dev.rxzone.one.util.LogUtil
 import dev.rxzone.one.util.Utils
 import kotlinx.coroutines.CancellationException
@@ -41,7 +45,8 @@ internal sealed class AssetDownloadState {
 internal data class UserAssetUiState(
     val assets: List<AssetUrlCache> = emptyList(),
     val fileMetadata: Map<String, AssetFileMetadata> = emptyMap(),
-    val downloadStates: Map<String, AssetDownloadState> = emptyMap()
+    val downloadStates: Map<String, AssetDownloadState> = emptyMap(),
+    val installedSources: Map<String, String> = emptyMap()
 )
 
 class UserAssetViewModel(application: Application) : BaseViewModel(application) {
@@ -79,14 +84,23 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                     asset.guid to AssetFileMetadata(file.length(), file.lastModified())
                 }
             }.toMap()
+            val installedSources = snapshot.mapNotNull { asset ->
+                val filename = asset.assetUrl.remarks
+                if (files[filename] == null) return@mapNotNull null
+                MmkvManager.decodeSettingsString(assetSourcePreferenceKey(filename))
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { filename to it }
+            }.toMap()
             ensureActive()
-            _uiState.update { it.copy(assets = snapshot, fileMetadata = metadata) }
+            _uiState.update { it.copy(assets = snapshot, fileMetadata = metadata, installedSources = installedSources) }
         }.also { reloadJob = it }
     }
 
     fun initAssets(extDir: File): Job {
         return viewModelScope.launch(Dispatchers.IO) {
-            SettingsManager.initAssets(app, app.assets)
+            SettingsManager.initAssets(app, app.assets) { filename ->
+                recordInstalledSource(filename, BUILT_IN_ASSET_SOURCE)
+            }
             reload(_geoFilesSource.value, extDir).join()
         }
     }
@@ -125,6 +139,7 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                             MmkvManager.encodeAsset(id, item)
                             installed = MmkvManager.decodeAsset(id) == item && replaceAssetFile(temp, extDir.resolve(name))
                             if (!installed) throw IOException("Unable to install local asset")
+                            recordInstalledSource(name, LOCAL_ASSET_SOURCE)
                         } finally {
                             if (!installed) MmkvManager.removeAssetUrl(id)
                         }
@@ -224,7 +239,7 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         val failures = mutableListOf<String>()
         _uiState.update { it.copy(downloadStates = emptyMap()) }
 
-        snapshot.filterNot { it.assetUrl.url == "file" }.forEach { cache ->
+        snapshot.filter { isDownloadableAsset(it.assetUrl) }.forEach { cache ->
             val item = cache.assetUrl
             _uiState.update {
                 it.copy(downloadStates = it.downloadStates + (cache.guid to AssetDownloadState.Downloading(0, 0L)))
@@ -285,6 +300,9 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                 }
                 updateDownloadState(guid, AssetDownloadState.Checking)
                 val installed = installValidatedGeoAsset(targetTemp, target, item.remarks)
+                if (installed) {
+                    sourceLabelForAssetUrl(item.url)?.let { recordInstalledSource(item.remarks, it) }
+                }
                 updateDownloadState(guid, if (installed) AssetDownloadState.Completed else AssetDownloadState.Failed)
                 installed
             }
@@ -295,6 +313,14 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         } finally {
             targetTemp.delete()
         }
+    }
+
+    fun recordLocalAssetInstalled(filename: String) {
+        recordInstalledSource(filename, LOCAL_ASSET_SOURCE)
+    }
+
+    private fun recordInstalledSource(filename: String, source: String) {
+        MmkvManager.encodeSettings(assetSourcePreferenceKey(filename), source)
     }
 
     internal fun installValidatedGeoAsset(temp: File, target: File, assetName: String): Boolean {
@@ -324,6 +350,8 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
         val failedAssets: List<String>
     )
 }
+
+internal fun isDownloadableAsset(item: AssetUrlItem): Boolean = item.url != "file"
 
 internal fun isLocalAssetFileName(name: String): Boolean =
     name.isNotBlank() && name != "." && name != ".." && name.none { it == '/' || it == '\\' || it == '\u0000' }
