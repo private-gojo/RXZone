@@ -23,11 +23,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -68,7 +70,7 @@ import dev.rxzone.one.ui.mobile.compose.AppDropdownMenuItems
 import dev.rxzone.one.ui.mobile.compose.AppTopBar
 import dev.rxzone.one.ui.mobile.compose.ItemDivider
 import dev.rxzone.one.ui.mobile.compose.NavigationBarsBottomPadding
-import dev.rxzone.one.ui.mobile.compose.ReorderableListItem
+import dev.rxzone.one.ui.mobile.compose.reorderableDragHandle
 import dev.rxzone.one.ui.mobile.compose.SelectListDialog
 import dev.rxzone.one.ui.mobile.compose.SettingsListItem
 import dev.rxzone.one.ui.mobile.compose.colorConfigType
@@ -361,6 +363,7 @@ fun RoutingSettingScreen(
         ) {
             item(key = "geo_assets") {
                 geoSection(geoExpanded) { geoExpanded = it }
+                Spacer(modifier = Modifier.height(14.dp))
             }
             item(key = "routing_rules_section") {
                 RoutingSettingsCard(
@@ -406,6 +409,7 @@ fun RoutingSettingScreen(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
                         ) {
                             SettingsListItem(
+                                icon = painterResource(R.drawable.ic_layers_24dp),
                                 title = stringResource(R.string.routing_settings_domain_strategy),
                                 entries = domainStrategies,
                                 values = domainStrategies,
@@ -424,11 +428,13 @@ fun RoutingSettingScreen(
                     key = { _, ruleset -> ruleset.id }
                 ) { index, ruleset ->
                     ReorderableItem(reorderableState, key = ruleset.id, enabled = !routingIsLoading) { isDragging ->
-                        ReorderableListItem(
-                            scope = this,
-                            isDragging = isDragging,
-                            dragEnabled = !routingIsLoading
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shadowElevation = if (isDragging) 4.dp else 0.dp
                         ) {
+                            val dragHandleModifier = with(this@ReorderableItem) {
+                                reorderableDragHandle(enabled = !routingIsLoading)
+                            }
                             val ruleShape = when {
                                 rulesets.size == 1 -> RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp, topStart = 0.dp, topEnd = 0.dp)
                                 index == 0 -> RoundedCornerShape(0.dp)
@@ -450,6 +456,7 @@ fun RoutingSettingScreen(
                                 RoutingRulesetItem(
                                     ruleset = ruleset,
                                     enabled = !routingIsLoading,
+                                    dragHandleModifier = dragHandleModifier,
                                     onEdit = { onEditRule(index) },
                                     onEnabledChange = { checked ->
                                         val updated = ruleset.copy(enabled = checked)
@@ -482,28 +489,34 @@ fun RoutingSettingScreen(
 private fun RoutingRulesetItem(
     ruleset: RulesetItem,
     enabled: Boolean,
+    dragHandleModifier: Modifier,
     onEdit: () -> Unit,
     onEnabledChange: (Boolean) -> Unit
 ) {
     val outboundTag = ruleset.outboundTag.orEmpty()
     val tagLabel: String
     val tagColor: Color
+    val tagTextColor: Color
     when (outboundTag.lowercase()) {
         "direct" -> {
             tagLabel = "Direct"
-            tagColor = Color(0xFF43A047)
+            tagColor = Color(0xFF3DDC55)
+            tagTextColor = Color(0xFF202124)
         }
         "proxy" -> {
             tagLabel = "Proxy"
             tagColor = Color(0xFFF38020)
+            tagTextColor = Color(0xFF202124)
         }
         "block" -> {
             tagLabel = "Block"
-            tagColor = Color(0xFFE53935)
+            tagColor = Color(0xFFE5243B)
+            tagTextColor = Color.White
         }
         else -> {
             tagLabel = outboundTag.ifBlank { "—" }
-            tagColor = MaterialTheme.colorScheme.onSurfaceVariant
+            tagColor = Color(0xFF9E9E9E)
+            tagTextColor = Color(0xFF202124)
         }
     }
 
@@ -514,23 +527,27 @@ private fun RoutingRulesetItem(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.widthIn(min = 56.dp),
-            shape = RoundedCornerShape(6.dp),
-            color = tagColor.copy(alpha = 0.14f)
+            modifier = Modifier
+                .width(60.dp)
+                .then(dragHandleModifier),
+            shape = CircleShape,
+            color = tagColor
         ) {
             Text(
                 text = tagLabel,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 5.dp),
                 style = MaterialTheme.typography.labelMedium,
-                color = tagColor,
+                color = tagTextColor,
                 textAlign = TextAlign.Center,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(modifier = Modifier.width(12.dp))
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 10.dp, end = 4.dp)
+            modifier = Modifier.weight(1f)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -561,7 +578,11 @@ private fun RoutingRulesetItem(
                 )
             }
         }
-        IconButton(onClick = onEdit, enabled = enabled) {
+        IconButton(
+            onClick = onEdit,
+            enabled = enabled,
+            modifier = Modifier.size(48.dp)
+        ) {
             Icon(
                 painter = painterResource(R.drawable.ic_edit_24dp),
                 contentDescription = stringResource(R.string.acc_edit)
@@ -571,7 +592,7 @@ private fun RoutingRulesetItem(
             checked = ruleset.enabled,
             onCheckedChange = onEnabledChange,
             enabled = enabled,
-            modifier = Modifier.padding(end = 2.dp),
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
                 checkedTrackColor = MaterialTheme.colorScheme.secondary
