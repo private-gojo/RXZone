@@ -167,7 +167,7 @@ internal fun TvRoutingSettingScreen(
     val topOrder = listOf(back, add, more)
     @Composable
     fun topNavigation(control: RoutingControl) =
-        track(control).dpadTopBarFocusNavigation(toolbar.getValue(control), topOrder) { geoHeaderFocus.requestFocus() }
+        track(control).dpadTopBarFocusNavigation(toolbar.getValue(control), topOrder) { requestRow(geoHeaderFocus) }
 
     fun closeMenu(control: RoutingControl = RoutingControl.More) {
         showMenu = false
@@ -231,7 +231,7 @@ internal fun TvRoutingSettingScreen(
                     Row(
                         track(RoutingControl.Strategy).fillMaxWidth().heightIn(min = 48.dp)
                             .dpadOrderedFocusNavigation(strategyFocus, listOf(strategyFocus), onBeforeFirst = { back.requestFocus() })
-                            .dpadVerticalFocusNavigation({ geoHeaderFocus.requestFocus() },
+                            .dpadVerticalFocusNavigation({ requestRow(geoHeaderFocus) },
                                 { rowFocus[ids.firstOrNull()]?.get(RoutingControl.Rule)?.let(requestRow) ?: true })
                             .dpadFocusOutline(strategyFocus).dpadClickable { if (!loading) dialog = RoutingDialog.Strategy }.padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
