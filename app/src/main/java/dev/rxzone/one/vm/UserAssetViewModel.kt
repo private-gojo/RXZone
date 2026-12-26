@@ -279,6 +279,10 @@ class UserAssetViewModel(application: Application) : BaseViewModel(application) 
                 updateDownloadState(guid, AssetDownloadState.Failed)
                 false
             } else {
+                val completedDownload = uiState.value.downloadStates[guid] as? AssetDownloadState.Downloading
+                if (completedDownload?.percent != null) {
+                    updateDownloadState(guid, AssetDownloadState.Downloading(100, targetTemp.length()))
+                }
                 updateDownloadState(guid, AssetDownloadState.Checking)
                 val installed = installValidatedGeoAsset(targetTemp, target, item.remarks)
                 updateDownloadState(guid, if (installed) AssetDownloadState.Completed else AssetDownloadState.Failed)
