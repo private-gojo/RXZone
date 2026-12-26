@@ -363,7 +363,7 @@ fun RoutingSettingScreen(
         ) {
             item(key = "geo_assets") {
                 geoSection(geoExpanded) { geoExpanded = it }
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(4.dp))
             }
             item(key = "routing_rules_section") {
                 RoutingSettingsCard(
