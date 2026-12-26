@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import dev.rxzone.one.ui.mobile.main.MainAction
 import dev.rxzone.one.ui.mobile.main.MainActivity
 import dev.rxzone.one.ui.mobile.main.component.MainDestination
-import dev.rxzone.one.ui.tv.assets.TvUserAssetActivity
 import dev.rxzone.one.ui.tv.backup.TvBackupActivity
 import dev.rxzone.one.ui.tv.logcat.TvLogcatActivity
 import dev.rxzone.one.ui.tv.perappproxy.TvPerAppProxyActivity
@@ -43,7 +42,6 @@ class TvMainActivity : MainActivity() {
                     MainDestination.Routing -> TvRoutingSettingActivity::class.java
                     MainDestination.Settings -> TvSettingsActivity::class.java
                     MainDestination.Subscriptions -> TvSubSettingActivity::class.java
-                    MainDestination.UserAssets -> TvUserAssetActivity::class.java
                     else -> return@TvMainScreen onNavigate(destination)
                 }
                 settingsActivityLauncher.launch(Intent(this, activityClass))

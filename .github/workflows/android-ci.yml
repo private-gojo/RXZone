@@ -11,6 +11,7 @@ on:
       - feature/hotspot-standalone
       - feature/ssh-core-integration
       - 'fix/**'
+      - 'feat/**'
       - update/new-version-package
   pull_request:
     branches:

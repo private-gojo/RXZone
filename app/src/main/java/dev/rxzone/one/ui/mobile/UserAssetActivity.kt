@@ -78,7 +78,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 
-private enum class AddAssetMenuAction(@StringRes val labelRes: Int) {
+internal enum class AddAssetMenuAction(@StringRes val labelRes: Int) {
     File(R.string.menu_item_add_file),
     Url(R.string.menu_item_add_url),
     QRCode(R.string.menu_item_scan_qrcode)
@@ -316,7 +316,7 @@ internal fun UserAssetScreen(
 }
 
 @Composable
-private fun UserAssetItem(
+internal fun UserAssetItem(
     item: AssetUrlCache,
     fileMetadata: AssetFileMetadata?,
     installedSource: String?,

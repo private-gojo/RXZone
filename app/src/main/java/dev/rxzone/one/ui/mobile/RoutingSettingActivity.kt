@@ -1,7 +1,9 @@
 package dev.rxzone.one.ui.mobile
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -41,10 +43,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.rxzone.one.R
+import dev.rxzone.one.AppConfig
+import dev.rxzone.one.dto.entities.AssetUrlItem
 import dev.rxzone.one.dto.entities.RulesetItem
 import dev.rxzone.one.enums.RoutingType
 import dev.rxzone.one.helper.QRCodeScanContract
-import dev.rxzone.one.ui.mobile.base.BaseComponentActivity
+import dev.rxzone.one.ui.mobile.base.HelperBaseComponentActivity
 import dev.rxzone.one.ui.mobile.compose.AppDropdownMenuItems
 import dev.rxzone.one.ui.mobile.compose.AppTopBar
 import dev.rxzone.one.ui.mobile.compose.ItemDivider
@@ -55,6 +59,14 @@ import dev.rxzone.one.ui.mobile.compose.SettingsListItem
 import dev.rxzone.one.ui.mobile.compose.colorConfigType
 import dev.rxzone.one.ui.mobile.compose.verticalScrollbar
 import dev.rxzone.one.vm.RoutingSettingsViewModel
+import dev.rxzone.one.vm.UserAssetViewModel
+import dev.rxzone.one.handler.MmkvManager
+import dev.rxzone.one.extension.toast
+import dev.rxzone.one.extension.toastError
+import dev.rxzone.one.extension.toastSuccess
+import dev.rxzone.one.util.LogUtil
+import dev.rxzone.one.util.Utils
+import java.io.File
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -73,10 +85,15 @@ private enum class RoutingPreset(val type: RoutingType, @StringRes val labelRes:
     RussiaWhitelist(RoutingType.WHITE_RUSSIA, R.string.routing_preset_russia_whitelist)
 }
 
-class RoutingSettingActivity : BaseComponentActivity() {
+class RoutingSettingActivity : HelperBaseComponentActivity() {
     private val viewModel: RoutingSettingsViewModel by viewModels()
+    private val assetViewModel: UserAssetViewModel by viewModels()
+    private val extDir by lazy { File(Utils.userAssetPath(this)) }
     private val qrScanner = registerForActivityResult(QRCodeScanContract()) { text ->
         if (text != null) viewModel.importRulesets(text)
+    }
+    private val assetQrScanner = registerForActivityResult(QRCodeScanContract()) { url ->
+        if (url != null) importAsset(url)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,6 +102,9 @@ class RoutingSettingActivity : BaseComponentActivity() {
 
     @Composable
     override fun ScreenContent() {
+        val assetUiState by assetViewModel.uiState.collectAsStateWithLifecycle()
+        val assetSource by assetViewModel.geoFilesSource.collectAsStateWithLifecycle()
+        val assetBusy by assetViewModel.isLoading.collectAsStateWithLifecycle()
         RoutingSettingScreen(
             viewModel = viewModel,
             onBackClick = { finish() },
@@ -96,13 +116,81 @@ class RoutingSettingActivity : BaseComponentActivity() {
             onImportPredefined = { type -> viewModel.importPredefined(type) },
             onImportClipboard = { viewModel.importFromClipboard() },
             onImportQRcode = { qrScanner.launch(Unit) },
-            onExportClipboard = { viewModel.exportToClipboard() }
+            onExportClipboard = { viewModel.exportToClipboard() },
+            geoSection = {
+                MobileGeoAssetSection(
+                    uiState = assetUiState,
+                    geoFilesSource = assetSource,
+                    geoFilesSourcesList = AppConfig.GEO_FILES_SOURCES,
+                    isLoading = assetBusy,
+                    onGeoSourceSelected = { assetViewModel.setGeoFilesSource(it, extDir) },
+                    onAddFileClick = ::showAssetFileChooser,
+                    onAddUrlClick = { startActivity(Intent(this, UserAssetUrlActivity::class.java)) },
+                    onAddQrcodeClick = { assetQrScanner.launch(Unit) },
+                    onDownloadClick = { assetViewModel.downloadGeoFilesAndRefresh(extDir) },
+                    onEditAsset = { guid -> startActivity(Intent(this, UserAssetUrlActivity::class.java).putExtra("assetId", guid)) },
+                    onRemoveAsset = { guid, name -> assetViewModel.removeAsset(guid, name, extDir) }
+                )
+            }
         )
     }
 
     override fun onResume() {
         super.onResume()
         viewModel.reload()
+        assetViewModel.reload(extDir)
+    }
+
+    private fun showAssetFileChooser() {
+        launchFileChooser { uri ->
+            if (uri == null) return@launchFileChooser
+            val assetId = Utils.getUuid()
+            runCatching {
+                val assetItem = AssetUrlItem(getAssetCursorName(uri) ?: uri.toString(), "file")
+                val assetList = MmkvManager.decodeAssetUrls()
+                if (assetList.any { it.assetUrl.remarks == assetItem.remarks && it.guid != assetId }) {
+                    toast(R.string.msg_remark_is_duplicate)
+                } else {
+                    MmkvManager.encodeAsset(assetId, assetItem)
+                    copyAssetFile(uri)
+                }
+            }.onFailure {
+                toastError(R.string.toast_asset_copy_failed)
+                MmkvManager.removeAssetUrl(assetId)
+            }
+        }
+    }
+
+    private fun copyAssetFile(uri: Uri): String {
+        val targetFile = File(extDir, getAssetCursorName(uri) ?: uri.toString())
+        contentResolver.openInputStream(uri).use { inputStream ->
+            targetFile.outputStream().use { fileOut ->
+                inputStream?.copyTo(fileOut)
+                assetViewModel.recordLocalAssetInstalled(targetFile.name)
+                toastSuccess(R.string.toast_success)
+                assetViewModel.reload(extDir)
+            }
+        }
+        return targetFile.path
+    }
+
+    private fun getAssetCursorName(uri: Uri): String? = try {
+        contentResolver.query(uri, null, null, null, null)?.let { cursor ->
+            cursor.run {
+                if (moveToFirst()) getString(getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
+            }.also { cursor.close() }
+        }
+    } catch (e: Exception) {
+        LogUtil.e(AppConfig.TAG, "Failed to get cursor name", e)
+        null
+    }
+
+    private fun importAsset(url: String?) {
+        if (!Utils.isValidUrl(url)) {
+            toast(R.string.toast_invalid_url)
+            return
+        }
+        startActivity(Intent(this, UserAssetUrlActivity::class.java).putExtra(UserAssetUrlActivity.ASSET_URL_QRCODE, url))
     }
 }
 
@@ -116,7 +204,8 @@ fun RoutingSettingScreen(
     onImportPredefined: (RoutingType) -> Unit,
     onImportClipboard: () -> Unit,
     onImportQRcode: () -> Unit,
-    onExportClipboard: () -> Unit
+    onExportClipboard: () -> Unit,
+    geoSection: @Composable () -> Unit
 ) {
     val rulesets by viewModel.rulesetsFlow.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
@@ -182,6 +271,7 @@ fun RoutingSettingScreen(
                 .verticalScrollbar(lazyListState),
             contentPadding = NavigationBarsBottomPadding()
         ) {
+            item(key = "geo_assets") { geoSection() }
             item(key = "domain_strategy") {
                 SettingsListItem(
                     title = stringResource(R.string.routing_settings_domain_strategy),

@@ -31,7 +31,6 @@ import dev.rxzone.one.ui.mobile.PerAppProxyActivity
 import dev.rxzone.one.ui.mobile.RoutingSettingActivity
 import dev.rxzone.one.ui.mobile.SettingsActivity
 import dev.rxzone.one.ui.mobile.SubSettingActivity
-import dev.rxzone.one.ui.mobile.UserAssetActivity
 import dev.rxzone.one.ui.mobile.base.HelperBaseComponentActivity
 import dev.rxzone.one.ui.mobile.main.component.MainDestination
 import dev.rxzone.one.ui.mobile.main.component.MainScreen
@@ -167,7 +166,6 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainDestination.PerAppProxy -> Intent(this, PerAppProxyActivity::class.java)
             MainDestination.Routing -> Intent(this, RoutingSettingActivity::class.java)
             MainDestination.VpnHotspotSharing -> Intent(this, VpnHotspotSharingActivity::class.java)
-            MainDestination.UserAssets -> Intent(this, UserAssetActivity::class.java)
             MainDestination.Settings -> Intent(this, SettingsActivity::class.java)
             MainDestination.Logcat -> Intent(this, LogcatActivity::class.java)
             MainDestination.CheckUpdate -> Intent(this, CheckUpdateActivity::class.java)
