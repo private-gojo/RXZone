@@ -290,8 +290,14 @@ object HttpUtil {
     fun downloadToFile(
         request: UrlContentRequest,
         targetFile: File,
+        onProgress: ((bytesRead: Long, totalBytes: Long?) -> Unit)? = null
+    ): Boolean = downloadToFile(request, targetFile, onProgress, null)
+
+    fun downloadToFile(
+        request: UrlContentRequest,
+        targetFile: File,
         onProgress: ((bytesRead: Long, totalBytes: Long?) -> Unit)? = null,
-        onCall: ((Call) -> Unit)? = null
+        onCall: ((Call) -> Unit)?
     ): Boolean {
         val url = request.url ?: return false
         val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)

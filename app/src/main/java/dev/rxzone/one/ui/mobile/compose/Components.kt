@@ -63,14 +63,14 @@ fun AppTopBar(
     title: String,
     onBackClick: () -> Unit,
     isLoading: Boolean = false,
-    titleMaxLines: Int = Int.MAX_VALUE,
-    titleOverflow: TextOverflow = TextOverflow.Clip,
     isSearchActive: Boolean = false,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     onSearchClose: () -> Unit = {},
     searchPlaceholder: String? = null,
     navigationIcon: @Composable (() -> Unit)? = null,
+    titleMaxLines: Int = Int.MAX_VALUE,
+    titleOverflow: TextOverflow = TextOverflow.Clip,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Column {
