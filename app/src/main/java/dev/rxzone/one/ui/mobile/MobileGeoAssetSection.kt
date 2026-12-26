@@ -62,6 +62,7 @@ internal fun MobileGeoAssetSection(
                 .padding(vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            RoutingSettingsAccent()
             Text(
                 text = stringResource(R.string.geo_assets_title),
                 modifier = Modifier.weight(1f),

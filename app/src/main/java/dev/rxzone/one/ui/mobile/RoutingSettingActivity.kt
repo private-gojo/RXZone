@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -31,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -52,6 +54,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.rxzone.one.R
@@ -360,7 +363,14 @@ fun RoutingSettingScreen(
                 geoSection(geoExpanded) { geoExpanded = it }
             }
             item(key = "routing_rules_section") {
-                RoutingSettingsCard {
+                RoutingSettingsCard(
+                    shape = if (rulesExpanded && rulesets.isNotEmpty()) {
+                        RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+                    } else {
+                        RoundedCornerShape(12.dp)
+                    },
+                    verticalPadding = 0.dp
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -368,6 +378,7 @@ fun RoutingSettingScreen(
                             .padding(vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        RoutingSettingsAccent()
                         Text(
                             text = stringResource(R.string.routing_rules_title),
                             modifier = Modifier.weight(1f),
@@ -410,7 +421,19 @@ fun RoutingSettingScreen(
                             isDragging = isDragging,
                             dragEnabled = !routingIsLoading
                         ) {
-                            RoutingSettingsCard {
+                            val ruleShape = when {
+                                rulesets.size == 1 -> RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp, topStart = 0.dp, topEnd = 0.dp)
+                                index == 0 -> RoundedCornerShape(0.dp)
+                                index == rulesets.lastIndex -> RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp, topStart = 0.dp, topEnd = 0.dp)
+                                else -> RoundedCornerShape(0.dp)
+                            }
+                            RoutingSettingsCard(shape = ruleShape, verticalPadding = 0.dp) {
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        thickness = 0.5.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant
+                                    )
+                                }
                                 RoutingRulesetItem(
                                     ruleset = ruleset,
                                     enabled = !routingIsLoading,
@@ -478,14 +501,16 @@ private fun RoutingRulesetItem(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
+            modifier = Modifier.widthIn(min = 56.dp),
             shape = RoundedCornerShape(6.dp),
             color = tagColor.copy(alpha = 0.14f)
         ) {
             Text(
                 text = tagLabel,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
                 style = MaterialTheme.typography.labelMedium,
                 color = tagColor,
+                textAlign = TextAlign.Center,
                 maxLines = 1
             )
         }
