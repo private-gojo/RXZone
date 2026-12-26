@@ -27,11 +27,13 @@ class GeoAssetSourceTest {
 
     @Test
     fun missingSourceIsNotInferredAndOnlyGeoIpAndGeoSiteCanShowMismatch() {
-        assertNull(assetSourceDisplay(AppConfig.GEOIP_DAT, null, "owner/repo"))
-        assertTrue(assetSourceDisplay(AppConfig.GEOIP_DAT, "other/repo", "owner/repo")!!.differsFromSelected)
-        assertTrue(assetSourceDisplay(AppConfig.GEOSITE_DAT, "other/repo", "owner/repo")!!.differsFromSelected)
-        assertFalse(assetSourceDisplay(AppConfig.GEOIP_DAT, "owner/repo", "owner/repo")!!.differsFromSelected)
-        assertFalse(assetSourceDisplay(AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT, "other/repo", "owner/repo")!!.differsFromSelected)
+        val selected = AppConfig.GEO_FILES_SOURCES.first()
+        val other = AppConfig.GEO_FILES_SOURCES.last()
+        assertNull(assetSourceDisplay(AppConfig.GEOIP_DAT, null, selected))
+        assertTrue(assetSourceDisplay(AppConfig.GEOIP_DAT, other, selected)!!.differsFromSelected)
+        assertTrue(assetSourceDisplay(AppConfig.GEOSITE_DAT, other, selected)!!.differsFromSelected)
+        assertFalse(assetSourceDisplay(AppConfig.GEOIP_DAT, selected, selected)!!.differsFromSelected)
+        assertFalse(assetSourceDisplay(AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT, other, selected)!!.differsFromSelected)
     }
 
     @Test
