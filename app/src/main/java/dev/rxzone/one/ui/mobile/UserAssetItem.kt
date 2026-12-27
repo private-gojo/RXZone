@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,10 +63,6 @@ internal fun UserAssetItem(
     }
     val showEditButton = item.assetUrl.locked != true && item.assetUrl.url != "file"
     val sourceDisplay = assetSourceDisplay(item.assetUrl.remarks, installedSource, selectedGeoSource)
-    val showInstalledStatus = fileMetadata != null &&
-        downloadState !is AssetDownloadState.Downloading &&
-        downloadState != AssetDownloadState.Checking &&
-        downloadState != AssetDownloadState.Failed
 
     Row(
         modifier = Modifier
@@ -168,14 +163,6 @@ internal fun UserAssetItem(
             }
         }
 
-        if (showInstalledStatus) {
-            Icon(
-                imageVector = Icons.Default.CheckCircle,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = Color(0xFF4CAF50)
-            )
-        }
         if (showEditButton) {
             IconButton(onClick = onEdit, enabled = !isDownloading) {
                 Icon(
