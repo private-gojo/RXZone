@@ -67,7 +67,7 @@ internal fun MobileGeoAssetSection(
         ) {
             RoutingSettingsAccent()
             Text(
-                text = stringResource(R.string.geo_assets_title),
+                text = stringResource(R.string.routing_assets_title),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium
             )

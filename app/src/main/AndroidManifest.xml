@@ -188,6 +188,9 @@
             android:name=".ui.mobile.RoutingSettingActivity"
             android:exported="false" />
         <activity
+            android:name=".ui.mobile.RoutingDataActivity"
+            android:exported="false" />
+        <activity
             android:name=".ui.mobile.RoutingEditActivity"
             android:windowSoftInputMode="stateUnchanged|adjustResize"
             android:exported="false" />

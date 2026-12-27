@@ -104,33 +104,17 @@ private enum class RoutingPreset(val type: RoutingType, @StringRes val labelRes:
 
 class RoutingSettingActivity : HelperBaseComponentActivity() {
     private val viewModel: RoutingSettingsViewModel by viewModels()
-    private val assetViewModel: UserAssetViewModel by viewModels()
-    private val extDir by lazy { File(Utils.userAssetPath(this)) }
     private val qrScanner = registerForActivityResult(QRCodeScanContract()) { text ->
         if (text != null) viewModel.importRulesets(text)
-    }
-    private val assetQrScanner = registerForActivityResult(QRCodeScanContract()) { url ->
-        if (url != null) importAsset(url)
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
     }
 
     @Composable
     override fun ScreenContent() {
-        val assetUiState by assetViewModel.uiState.collectAsStateWithLifecycle()
-        val assetSource by assetViewModel.geoFilesSource.collectAsStateWithLifecycle()
-        val assetBusy by assetViewModel.isLoading.collectAsStateWithLifecycle()
         RoutingSettingScreen(
             viewModel = viewModel,
-            assetIsLoading = assetBusy,
             onBackClick = { finish() },
+            onOpenRoutingData = { startActivity(Intent(this, RoutingDataActivity::class.java)) },
             onAddRule = { startActivity(Intent(this, RoutingEditActivity::class.java)) },
-            onAddAssetFile = ::showAssetFileChooser,
-            onAddAssetUrl = { startActivity(Intent(this, UserAssetUrlActivity::class.java)) },
-            onScanAssetQr = { assetQrScanner.launch(Unit) },
-            onDownloadGeoAssets = { assetViewModel.downloadGeoFilesAndRefresh(extDir) },
             onEditRule = { position ->
                 startActivity(Intent(this, RoutingEditActivity::class.java).putExtra("position", position))
             },
@@ -138,105 +122,33 @@ class RoutingSettingActivity : HelperBaseComponentActivity() {
             onImportPredefined = { type -> viewModel.importPredefined(type) },
             onImportClipboard = { viewModel.importFromClipboard() },
             onImportQRcode = { qrScanner.launch(Unit) },
-            onExportClipboard = { viewModel.exportToClipboard() },
-            geoSection = { expanded, onExpandedChange ->
-                MobileGeoAssetSection(
-                    uiState = assetUiState,
-                    geoFilesSource = assetSource,
-                    geoFilesSourcesList = AppConfig.GEO_FILES_SOURCES,
-                    expanded = expanded,
-                    onExpandedChange = onExpandedChange,
-                    onGeoSourceSelected = { assetViewModel.setGeoFilesSource(it, extDir) },
-                    onEditAsset = { guid -> startActivity(Intent(this, UserAssetUrlActivity::class.java).putExtra("assetId", guid)) },
-                    onRemoveAsset = { guid, name -> assetViewModel.removeAsset(guid, name, extDir) },
-                    onCancelDownload = { guid -> assetViewModel.cancelDownload(guid) }
-                )
-            }
+            onExportClipboard = { viewModel.exportToClipboard() }
         )
     }
 
     override fun onResume() {
         super.onResume()
         viewModel.reload()
-        assetViewModel.reload(extDir)
-    }
-
-    private fun showAssetFileChooser() {
-        launchFileChooser { uri ->
-            if (uri == null) return@launchFileChooser
-            val assetId = Utils.getUuid()
-            runCatching {
-                val assetItem = AssetUrlItem(getAssetCursorName(uri) ?: uri.toString(), "file")
-                val assetList = MmkvManager.decodeAssetUrls()
-                if (assetList.any { it.assetUrl.remarks == assetItem.remarks && it.guid != assetId }) {
-                    toast(R.string.msg_remark_is_duplicate)
-                } else {
-                    MmkvManager.encodeAsset(assetId, assetItem)
-                    copyAssetFile(uri)
-                }
-            }.onFailure {
-                toastError(R.string.toast_asset_copy_failed)
-                MmkvManager.removeAssetUrl(assetId)
-            }
-        }
-    }
-
-    private fun copyAssetFile(uri: Uri): String {
-        val targetFile = File(extDir, getAssetCursorName(uri) ?: uri.toString())
-        contentResolver.openInputStream(uri).use { inputStream ->
-            targetFile.outputStream().use { fileOut ->
-                inputStream?.copyTo(fileOut)
-                assetViewModel.recordLocalAssetInstalled(targetFile.name)
-                toastSuccess(R.string.toast_success)
-                assetViewModel.reload(extDir)
-            }
-        }
-        return targetFile.path
-    }
-
-    private fun getAssetCursorName(uri: Uri): String? = try {
-        contentResolver.query(uri, null, null, null, null)?.let { cursor ->
-            cursor.run {
-                if (moveToFirst()) getString(getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
-            }.also { cursor.close() }
-        }
-    } catch (e: Exception) {
-        LogUtil.e(AppConfig.TAG, "Failed to get cursor name", e)
-        null
-    }
-
-    private fun importAsset(url: String?) {
-        if (!Utils.isValidUrl(url)) {
-            toast(R.string.toast_invalid_url)
-            return
-        }
-        startActivity(Intent(this, UserAssetUrlActivity::class.java).putExtra(UserAssetUrlActivity.ASSET_URL_QRCODE, url))
     }
 }
 
 @Composable
 fun RoutingSettingScreen(
     viewModel: RoutingSettingsViewModel,
-    assetIsLoading: Boolean,
     onBackClick: () -> Unit,
+    onOpenRoutingData: () -> Unit,
     onAddRule: () -> Unit,
-    onAddAssetFile: () -> Unit,
-    onAddAssetUrl: () -> Unit,
-    onScanAssetQr: () -> Unit,
-    onDownloadGeoAssets: () -> Unit,
     onEditRule: (Int) -> Unit,
     onDomainStrategySelected: (String) -> Unit,
     onImportPredefined: (RoutingType) -> Unit,
     onImportClipboard: () -> Unit,
     onImportQRcode: () -> Unit,
-    onExportClipboard: () -> Unit,
-    geoSection: @Composable (Boolean, (Boolean) -> Unit) -> Unit
+    onExportClipboard: () -> Unit
 ) {
     val rulesets by viewModel.rulesetsFlow.collectAsStateWithLifecycle()
     val routingIsLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val domainStrategy by viewModel.domainStrategy.collectAsStateWithLifecycle()
-    val isLoading = routingIsLoading || assetIsLoading
-    var geoExpanded by rememberSaveable { mutableStateOf(false) }
+    val isLoading = routingIsLoading
     var rulesExpanded by rememberSaveable { mutableStateOf(true) }
     var showAddMenu by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
@@ -288,43 +200,7 @@ fun RoutingSettingScreen(
                                     onAddRule()
                                 }
                             )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.routing_settings_add_asset_file)) },
-                                enabled = !assetIsLoading,
-                                onClick = {
-                                    showAddMenu = false
-                                    onAddAssetFile()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.routing_settings_add_asset_url)) },
-                                enabled = !assetIsLoading,
-                                onClick = {
-                                    showAddMenu = false
-                                    onAddAssetUrl()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.routing_settings_scan_asset_qr)) },
-                                enabled = !assetIsLoading,
-                                onClick = {
-                                    showAddMenu = false
-                                    onScanAssetQr()
-                                }
-                            )
                         }
-                    }
-                    IconButton(
-                        onClick = {
-                            geoExpanded = true
-                            onDownloadGeoAssets()
-                        },
-                        enabled = !assetIsLoading
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_cloud_download_24dp),
-                            contentDescription = stringResource(R.string.acc_download_file)
-                        )
                     }
                     Box {
                         IconButton(onClick = { showMenu = true }, enabled = !routingIsLoading) {
@@ -361,8 +237,8 @@ fun RoutingSettingScreen(
                 .verticalScrollbar(lazyListState),
             contentPadding = NavigationBarsBottomPadding()
         ) {
-            item(key = "geo_assets") {
-                geoSection(geoExpanded) { geoExpanded = it }
+            item(key = "routing_data") {
+                RoutingDataNavigationItem(onClick = onOpenRoutingData)
                 Spacer(modifier = Modifier.height(4.dp))
             }
             item(key = "routing_rules_section") {
@@ -482,6 +358,43 @@ fun RoutingSettingScreen(
             },
             onDismiss = { showPresetDialog = false }
         )
+    }
+}
+
+@Composable
+private fun RoutingDataNavigationItem(onClick: () -> Unit) {
+    RoutingSettingsCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_database_24dp),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(end = 10.dp)
+                    .size(22.dp)
+            )
+            Text(
+                text = stringResource(R.string.routing_data_title),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_arrow_back_24dp),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(180f)
+            )
+        }
     }
 }
 
