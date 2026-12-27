@@ -12,6 +12,7 @@ on:
       - feature/ssh-core-integration
       - 'fix/**'
       - 'feat/**'
+      - 'ui/**'
       - update/new-version-package
   pull_request:
     branches:
