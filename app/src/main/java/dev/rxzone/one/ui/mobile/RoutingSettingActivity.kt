@@ -34,6 +34,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -387,12 +389,10 @@ private fun RoutingDataNavigationItem(onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
             Icon(
-                painter = painterResource(R.drawable.ic_arrow_back_24dp),
+                imageVector = Icons.Outlined.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(20.dp)
-                    .rotate(180f)
+                modifier = Modifier.size(16.dp)
             )
         }
     }
