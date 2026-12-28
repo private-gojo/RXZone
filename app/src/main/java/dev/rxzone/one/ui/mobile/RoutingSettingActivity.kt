@@ -63,7 +63,7 @@ fun RoutingSettingScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             RoutingNavigationItem(
-                iconRes = R.drawable.ic_layers_24dp,
+                iconRes = R.drawable.ic_route_24dp,
                 titleRes = R.string.routing_rules_title,
                 onClick = onOpenRoutingRules
             )
