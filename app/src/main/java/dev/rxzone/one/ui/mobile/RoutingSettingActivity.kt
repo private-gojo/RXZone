@@ -44,6 +44,7 @@ import dev.rxzone.one.ui.mobile.compose.NavigationBarsSpacer
 import dev.rxzone.one.ui.mobile.compose.SettingsEditItem
 import dev.rxzone.one.ui.mobile.compose.SettingsListItem
 import dev.rxzone.one.ui.mobile.compose.SettingsSwitchItem
+import dev.rxzone.one.util.Utils
 
 class RoutingSettingActivity : HelperBaseComponentActivity() {
     @Composable
@@ -148,32 +149,38 @@ private fun RoutingDnsScreen(onBackClick: () -> Unit) {
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            RoutingDnsGroup(R.string.routing_dns_vpn_title, when {
-                !isVpn -> R.string.routing_dns_vpn_mode_only
-                localDns -> R.string.routing_dns_vpn_locked
-                else -> R.string.routing_dns_vpn_hint
-            }) {
-                SettingsEditItem(
-                    title = stringResource(R.string.routing_dns_address),
-                    value = vpnDns,
-                    enabled = isVpn && !localDns,
-                    onValueChanged = { vpnDns = it }
-                )
-            }
-            RoutingDnsGroup(R.string.routing_dns_direct_title, R.string.routing_dns_direct_hint) {
-                SettingsEditItem(
-                    title = stringResource(R.string.routing_dns_address),
-                    value = domesticDns,
-                    onValueChanged = { domesticDns = it }
-                )
-            }
-            RoutingDnsGroup(R.string.routing_dns_remote_title, R.string.routing_dns_remote_hint) {
-                SettingsEditItem(
-                    title = stringResource(R.string.routing_dns_address),
-                    value = remoteDns,
-                    onValueChanged = { remoteDns = it }
-                )
-            }
+            DnsResolverCard(
+                titleRes = R.string.routing_dns_vpn_title,
+                hintRes = when {
+                    !isVpn -> R.string.routing_dns_vpn_mode_only
+                    localDns -> R.string.routing_dns_vpn_locked
+                    else -> R.string.routing_dns_vpn_hint
+                },
+                infoRes = R.string.routing_dns_vpn_info,
+                stored = vpnDns,
+                onStoredChange = { vpnDns = it },
+                isValid = { Utils.isPureIpAddress(it) },
+                invalidRes = R.string.routing_dns_invalid_ip,
+                enabled = isVpn && !localDns
+            )
+            DnsResolverCard(
+                titleRes = R.string.routing_dns_direct_title,
+                hintRes = R.string.routing_dns_direct_hint,
+                infoRes = R.string.routing_dns_direct_info,
+                stored = domesticDns,
+                onStoredChange = { domesticDns = it },
+                isValid = { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) },
+                invalidRes = R.string.routing_dns_invalid_resolver
+            )
+            DnsResolverCard(
+                titleRes = R.string.routing_dns_remote_title,
+                hintRes = R.string.routing_dns_remote_hint,
+                infoRes = R.string.routing_dns_remote_info,
+                stored = remoteDns,
+                onStoredChange = { remoteDns = it },
+                isValid = { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) },
+                invalidRes = R.string.routing_dns_invalid_resolver
+            )
             CollapsiblePreferenceGroupHeader(
                 title = stringResource(R.string.routing_dns_group_advanced),
                 expanded = advancedExpanded,
@@ -259,34 +266,6 @@ private fun RoutingDnsScreen(onBackClick: () -> Unit) {
                 }
             }
             NavigationBarsSpacer()
-        }
-    }
-}
-
-@Composable
-private fun RoutingDnsGroup(
-    titleRes: Int,
-    hintRes: Int,
-    content: @Composable () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface
-    ) {
-        Column {
-            Text(
-                text = stringResource(titleRes),
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.secondary
-            )
-            Text(
-                text = stringResource(hintRes),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            content()
         }
     }
 }

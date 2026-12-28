@@ -476,7 +476,16 @@
     <string name="routing_assets_title">Routing assets</string>
     <string name="routing_rules_title">Routing Rules</string>
     <string name="routing_dns_title">DNS</string>
-    <string name="routing_dns_address">DNS address</string>
+    <string name="routing_dns_primary">Primary resolver</string>
+    <string name="routing_dns_fallback">Fallback resolver</string>
+    <string name="routing_dns_add_fallback">Add fallback resolver</string>
+    <string name="routing_dns_remove">Remove resolver</string>
+    <string name="routing_dns_info">More information</string>
+    <string name="routing_dns_invalid_ip">Enter one IP address, for example 1.1.1.1</string>
+    <string name="routing_dns_invalid_resolver">Enter one IP address or a DNS URL</string>
+    <string name="routing_dns_vpn_info">The DNS server given to your apps while the VPN is connected. Android decides which of the listed addresses to use.</string>
+    <string name="routing_dns_direct_info">Looks up sites that connect directly, without the proxy. Fallbacks are used if the primary does not answer, or at the same time when DNS Parallel Query is on.</string>
+    <string name="routing_dns_remote_info">Looks up sites through the proxy server. Fallbacks are used if the primary does not answer, or at the same time when DNS Parallel Query is on.</string>
     <string name="routing_dns_vpn_title">VPN DNS</string>
     <string name="routing_dns_vpn_hint">Used by your apps while connected. IP addresses only.</string>
     <string name="routing_dns_vpn_locked">Turn off Local DNS in Advanced to edit this.</string>
