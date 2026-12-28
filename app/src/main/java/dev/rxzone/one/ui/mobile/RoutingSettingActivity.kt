@@ -39,6 +39,7 @@ import dev.rxzone.one.handler.MmkvManager.rememberMmkvBool
 import dev.rxzone.one.handler.MmkvManager.rememberMmkvString
 import dev.rxzone.one.ui.mobile.base.HelperBaseComponentActivity
 import dev.rxzone.one.ui.mobile.compose.AppTopBar
+import dev.rxzone.one.ui.mobile.compose.NavigationBarsSpacer
 import dev.rxzone.one.ui.mobile.compose.SettingsEditItem
 import dev.rxzone.one.ui.mobile.compose.SettingsListItem
 import dev.rxzone.one.ui.mobile.compose.SettingsSwitchItem
@@ -226,6 +227,7 @@ private fun RoutingDnsScreen(onBackClick: () -> Unit) {
                     onCheckedChange = { routeOnlyEnabled = it }
                 )
             }
+            NavigationBarsSpacer()
         }
     }
 }
