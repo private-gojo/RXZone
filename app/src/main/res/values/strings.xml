@@ -475,6 +475,7 @@
     <string name="routing_data_title">Routing data (Geodata)</string>
     <string name="routing_assets_title">Routing assets</string>
     <string name="routing_rules_title">Routing Rules</string>
+    <string name="routing_dns_title">DNS</string>
     <string name="routing_settings_add_asset_file">Add asset file</string>
     <string name="routing_settings_add_asset_url">Add asset URL</string>
     <string name="routing_settings_scan_asset_qr">Scan asset QR</string>
