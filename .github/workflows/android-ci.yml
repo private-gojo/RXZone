@@ -18,6 +18,7 @@ on:
     branches:
       - identity/rxzone-package
       - develop
+      - fix/dns-cursor
       - update/new-version-package
   workflow_dispatch:
 
