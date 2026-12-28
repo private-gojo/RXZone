@@ -39,6 +39,7 @@ import dev.rxzone.one.handler.MmkvManager.rememberMmkvBool
 import dev.rxzone.one.handler.MmkvManager.rememberMmkvString
 import dev.rxzone.one.ui.mobile.base.HelperBaseComponentActivity
 import dev.rxzone.one.ui.mobile.compose.AppTopBar
+import dev.rxzone.one.ui.mobile.compose.CollapsiblePreferenceGroupHeader
 import dev.rxzone.one.ui.mobile.compose.NavigationBarsSpacer
 import dev.rxzone.one.ui.mobile.compose.SettingsEditItem
 import dev.rxzone.one.ui.mobile.compose.SettingsListItem
@@ -127,6 +128,8 @@ private fun RoutingDnsScreen(onBackClick: () -> Unit) {
     val outboundResolveEntries = stringArrayResource(R.array.outbound_domain_resolve_method).toList()
     val outboundResolveValues = stringArrayResource(R.array.outbound_domain_resolve_method_value).toList()
     val scrollState = rememberScrollState()
+    var advancedExpanded by rememberSaveable { mutableStateOf(false) }
+    var sniffingExpanded by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -145,87 +148,115 @@ private fun RoutingDnsScreen(onBackClick: () -> Unit) {
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            RoutingDnsGroup(R.string.routing_dns_group_proxy) {
+            RoutingDnsGroup(R.string.routing_dns_vpn_title, when {
+                !isVpn -> R.string.routing_dns_vpn_mode_only
+                localDns -> R.string.routing_dns_vpn_locked
+                else -> R.string.routing_dns_vpn_hint
+            }) {
                 SettingsEditItem(
-                    title = stringResource(R.string.title_pref_remote_dns),
-                    value = remoteDns,
-                    onValueChanged = { remoteDns = it }
-                )
-            }
-            RoutingDnsGroup(R.string.routing_dns_group_direct) {
-                SettingsEditItem(
-                    title = stringResource(R.string.title_pref_domestic_dns),
-                    value = domesticDns,
-                    onValueChanged = { domesticDns = it }
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_dns_validate_region),
-                    summary = stringResource(R.string.summary_pref_dns_validate_region),
-                    checked = validateRegion,
-                    onCheckedChange = { validateRegion = it }
-                )
-            }
-            RoutingDnsGroup(R.string.routing_dns_group_vpn_local) {
-                SettingsEditItem(
-                    title = stringResource(R.string.title_pref_vpn_dns),
+                    title = stringResource(R.string.routing_dns_address),
                     value = vpnDns,
                     enabled = isVpn && !localDns,
                     onValueChanged = { vpnDns = it }
                 )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_local_dns_enabled),
-                    summary = stringResource(R.string.summary_pref_local_dns_enabled),
-                    checked = localDns,
-                    enabled = isVpn,
-                    onCheckedChange = { localDns = it }
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_fake_dns_enabled),
-                    summary = stringResource(R.string.summary_pref_fake_dns_enabled),
-                    checked = fakeDns,
-                    enabled = isVpn && localDns,
-                    onCheckedChange = { fakeDns = it }
-                )
             }
-            RoutingDnsGroup(R.string.routing_dns_group_other) {
+            RoutingDnsGroup(R.string.routing_dns_direct_title, R.string.routing_dns_direct_hint) {
                 SettingsEditItem(
-                    title = stringResource(R.string.title_pref_dns_hosts),
-                    value = dnsHosts,
-                    onValueChanged = { dnsHosts = it }
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_dns_parallel_query),
-                    summary = stringResource(R.string.summary_dns_parallel_query),
-                    checked = dnsParallelQuery,
-                    onCheckedChange = { dnsParallelQuery = it }
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_dns_serve_stale),
-                    summary = stringResource(R.string.summary_dns_serve_stale),
-                    checked = dnsServeStale,
-                    onCheckedChange = { dnsServeStale = it }
-                )
-                SettingsListItem(
-                    title = stringResource(R.string.title_outbound_domain_resolve_method),
-                    entries = outboundResolveEntries,
-                    values = outboundResolveValues,
-                    selectedValue = outboundResolveMethod,
-                    onSelected = { outboundResolveMethod = it }
+                    title = stringResource(R.string.routing_dns_address),
+                    value = domesticDns,
+                    onValueChanged = { domesticDns = it }
                 )
             }
-            RoutingDnsGroup(R.string.routing_dns_group_sniffing) {
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_sniffing_enabled),
-                    summary = stringResource(R.string.summary_pref_sniffing_enabled),
-                    checked = sniffingEnabled,
-                    onCheckedChange = { sniffingEnabled = it }
+            RoutingDnsGroup(R.string.routing_dns_remote_title, R.string.routing_dns_remote_hint) {
+                SettingsEditItem(
+                    title = stringResource(R.string.routing_dns_address),
+                    value = remoteDns,
+                    onValueChanged = { remoteDns = it }
                 )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_route_only_enabled),
-                    summary = stringResource(R.string.summary_pref_route_only_enabled),
-                    checked = routeOnlyEnabled,
-                    onCheckedChange = { routeOnlyEnabled = it }
-                )
+            }
+            CollapsiblePreferenceGroupHeader(
+                title = stringResource(R.string.routing_dns_group_advanced),
+                expanded = advancedExpanded,
+                onExpandedChange = { advancedExpanded = it }
+            )
+            if (advancedExpanded) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Column {
+                        SettingsSwitchItem(
+                            title = stringResource(R.string.title_pref_local_dns_enabled),
+                            summary = stringResource(R.string.summary_pref_local_dns_enabled),
+                            checked = localDns,
+                            enabled = isVpn,
+                            onCheckedChange = { localDns = it }
+                        )
+                        SettingsSwitchItem(
+                            title = stringResource(R.string.title_pref_fake_dns_enabled),
+                            summary = stringResource(R.string.summary_pref_fake_dns_enabled),
+                            checked = fakeDns,
+                            enabled = isVpn && localDns,
+                            onCheckedChange = { fakeDns = it }
+                        )
+                        SettingsSwitchItem(
+                            title = stringResource(R.string.title_pref_dns_validate_region),
+                            summary = stringResource(R.string.summary_pref_dns_validate_region),
+                            checked = validateRegion,
+                            onCheckedChange = { validateRegion = it }
+                        )
+                        SettingsEditItem(
+                            title = stringResource(R.string.title_pref_dns_hosts),
+                            value = dnsHosts,
+                            onValueChanged = { dnsHosts = it }
+                        )
+                        SettingsSwitchItem(
+                            title = stringResource(R.string.title_dns_parallel_query),
+                            summary = stringResource(R.string.summary_dns_parallel_query),
+                            checked = dnsParallelQuery,
+                            onCheckedChange = { dnsParallelQuery = it }
+                        )
+                        SettingsSwitchItem(
+                            title = stringResource(R.string.title_dns_serve_stale),
+                            summary = stringResource(R.string.summary_dns_serve_stale),
+                            checked = dnsServeStale,
+                            onCheckedChange = { dnsServeStale = it }
+                        )
+                        SettingsListItem(
+                            title = stringResource(R.string.title_outbound_domain_resolve_method),
+                            entries = outboundResolveEntries,
+                            values = outboundResolveValues,
+                            selectedValue = outboundResolveMethod,
+                            onSelected = { outboundResolveMethod = it }
+                        )
+                    }
+                }
+            }
+            CollapsiblePreferenceGroupHeader(
+                title = stringResource(R.string.routing_dns_group_sniffing),
+                expanded = sniffingExpanded,
+                onExpandedChange = { sniffingExpanded = it }
+            )
+            if (sniffingExpanded) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Column {
+                        SettingsSwitchItem(
+                            title = stringResource(R.string.title_pref_sniffing_enabled),
+                            summary = stringResource(R.string.summary_pref_sniffing_enabled),
+                            checked = sniffingEnabled,
+                            onCheckedChange = { sniffingEnabled = it }
+                        )
+                        SettingsSwitchItem(
+                            title = stringResource(R.string.title_pref_route_only_enabled),
+                            summary = stringResource(R.string.summary_pref_route_only_enabled),
+                            checked = routeOnlyEnabled,
+                            onCheckedChange = { routeOnlyEnabled = it }
+                        )
+                    }
+                }
             }
             NavigationBarsSpacer()
         }
@@ -235,6 +266,7 @@ private fun RoutingDnsScreen(onBackClick: () -> Unit) {
 @Composable
 private fun RoutingDnsGroup(
     titleRes: Int,
+    hintRes: Int,
     content: @Composable () -> Unit
 ) {
     Surface(
@@ -244,18 +276,20 @@ private fun RoutingDnsGroup(
         Column {
             Text(
                 text = stringResource(titleRes),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.secondary
+            )
+            Text(
+                text = stringResource(hintRes),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             content()
         }
     }
 }
-
-
 
 @Composable
 private fun RoutingNavigationItem(
