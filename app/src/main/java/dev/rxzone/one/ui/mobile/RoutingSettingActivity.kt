@@ -1,8 +1,11 @@
 package dev.rxzone.one.ui.mobile
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,24 +22,42 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.rxzone.one.AppConfig
 import dev.rxzone.one.R
+import dev.rxzone.one.handler.MmkvManager.rememberMmkvBool
+import dev.rxzone.one.handler.MmkvManager.rememberMmkvString
 import dev.rxzone.one.ui.mobile.base.HelperBaseComponentActivity
 import dev.rxzone.one.ui.mobile.compose.AppTopBar
+import dev.rxzone.one.ui.mobile.compose.SettingsEditItem
+import dev.rxzone.one.ui.mobile.compose.SettingsListItem
+import dev.rxzone.one.ui.mobile.compose.SettingsSwitchItem
 
 class RoutingSettingActivity : HelperBaseComponentActivity() {
     @Composable
     override fun ScreenContent() {
-        RoutingSettingScreen(
-            onBackClick = { finish() },
-            onOpenRoutingRules = { startActivity(Intent(this, RoutingRulesActivity::class.java)) },
-            onOpenRoutingData = { startActivity(Intent(this, RoutingDataActivity::class.java)) }
-        )
+        var showDns by rememberSaveable { mutableStateOf(false) }
+        BackHandler(enabled = showDns) { showDns = false }
+        if (showDns) {
+            RoutingDnsScreen(onBackClick = { showDns = false })
+        } else {
+            RoutingSettingScreen(
+                onBackClick = { finish() },
+                onOpenRoutingRules = { startActivity(Intent(this, RoutingRulesActivity::class.java)) },
+                onOpenRoutingData = { startActivity(Intent(this, RoutingDataActivity::class.java)) },
+                onOpenDns = { showDns = true }
+            )
+        }
     }
 }
 
@@ -44,7 +65,8 @@ class RoutingSettingActivity : HelperBaseComponentActivity() {
 fun RoutingSettingScreen(
     onBackClick: () -> Unit,
     onOpenRoutingRules: () -> Unit,
-    onOpenRoutingData: () -> Unit
+    onOpenRoutingData: () -> Unit,
+    onOpenDns: () -> Unit
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -75,11 +97,163 @@ fun RoutingSettingScreen(
             RoutingNavigationItem(
                 iconRes = R.drawable.ic_dns_24dp,
                 titleRes = R.string.routing_dns_title,
-                onClick = null
+                onClick = onOpenDns
             )
         }
     }
 }
+
+@Composable
+private fun RoutingDnsScreen(onBackClick: () -> Unit) {
+    val mode by rememberMmkvString(AppConfig.PREF_MODE, AppConfig.VPN)
+    var localDns by rememberMmkvBool(AppConfig.PREF_LOCAL_DNS_ENABLED, false)
+    var fakeDns by rememberMmkvBool(AppConfig.PREF_FAKE_DNS_ENABLED, false)
+    var vpnDns by rememberMmkvString(AppConfig.PREF_VPN_DNS, "")
+    var remoteDns by rememberMmkvString(AppConfig.PREF_REMOTE_DNS, "")
+    var domesticDns by rememberMmkvString(AppConfig.PREF_DOMESTIC_DNS, "")
+    var dnsParallelQuery by rememberMmkvBool(AppConfig.PREF_DNS_PARALLEL_QUERY, false)
+    var dnsServeStale by rememberMmkvBool(AppConfig.PREF_DNS_SERVE_STALE, false)
+    var validateRegion by rememberMmkvBool(AppConfig.PREF_DNS_VALIDATE_REGION, true)
+    var dnsHosts by rememberMmkvString(AppConfig.PREF_DNS_HOSTS, "")
+    var outboundResolveMethod by rememberMmkvString(
+        AppConfig.PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD,
+        AppConfig.DEFAULT_OUTBOUND_DOMAIN_RESOLVE_METHOD
+    )
+    var sniffingEnabled by rememberMmkvBool(AppConfig.PREF_SNIFFING_ENABLED, true)
+    var routeOnlyEnabled by rememberMmkvBool(AppConfig.PREF_ROUTE_ONLY_ENABLED, false)
+
+    val isVpn = mode == AppConfig.VPN
+    val outboundResolveEntries = stringArrayResource(R.array.outbound_domain_resolve_method).toList()
+    val outboundResolveValues = stringArrayResource(R.array.outbound_domain_resolve_method_value).toList()
+    val scrollState = rememberScrollState()
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            AppTopBar(
+                title = stringResource(R.string.routing_dns_title),
+                onBackClick = onBackClick
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            RoutingDnsGroup(R.string.routing_dns_group_proxy) {
+                SettingsEditItem(
+                    title = stringResource(R.string.title_pref_remote_dns),
+                    value = remoteDns,
+                    onValueChanged = { remoteDns = it }
+                )
+            }
+            RoutingDnsGroup(R.string.routing_dns_group_direct) {
+                SettingsEditItem(
+                    title = stringResource(R.string.title_pref_domestic_dns),
+                    value = domesticDns,
+                    onValueChanged = { domesticDns = it }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_dns_validate_region),
+                    summary = stringResource(R.string.summary_pref_dns_validate_region),
+                    checked = validateRegion,
+                    onCheckedChange = { validateRegion = it }
+                )
+            }
+            RoutingDnsGroup(R.string.routing_dns_group_vpn_local) {
+                SettingsEditItem(
+                    title = stringResource(R.string.title_pref_vpn_dns),
+                    value = vpnDns,
+                    enabled = isVpn && !localDns,
+                    onValueChanged = { vpnDns = it }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_local_dns_enabled),
+                    summary = stringResource(R.string.summary_pref_local_dns_enabled),
+                    checked = localDns,
+                    enabled = isVpn,
+                    onCheckedChange = { localDns = it }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_fake_dns_enabled),
+                    summary = stringResource(R.string.summary_pref_fake_dns_enabled),
+                    checked = fakeDns,
+                    enabled = isVpn && localDns,
+                    onCheckedChange = { fakeDns = it }
+                )
+            }
+            RoutingDnsGroup(R.string.routing_dns_group_other) {
+                SettingsEditItem(
+                    title = stringResource(R.string.title_pref_dns_hosts),
+                    value = dnsHosts,
+                    onValueChanged = { dnsHosts = it }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_dns_parallel_query),
+                    summary = stringResource(R.string.summary_dns_parallel_query),
+                    checked = dnsParallelQuery,
+                    onCheckedChange = { dnsParallelQuery = it }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_dns_serve_stale),
+                    summary = stringResource(R.string.summary_dns_serve_stale),
+                    checked = dnsServeStale,
+                    onCheckedChange = { dnsServeStale = it }
+                )
+                SettingsListItem(
+                    title = stringResource(R.string.title_outbound_domain_resolve_method),
+                    entries = outboundResolveEntries,
+                    values = outboundResolveValues,
+                    selectedValue = outboundResolveMethod,
+                    onSelected = { outboundResolveMethod = it }
+                )
+            }
+            RoutingDnsGroup(R.string.routing_dns_group_sniffing) {
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_sniffing_enabled),
+                    summary = stringResource(R.string.summary_pref_sniffing_enabled),
+                    checked = sniffingEnabled,
+                    onCheckedChange = { sniffingEnabled = it }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_route_only_enabled),
+                    summary = stringResource(R.string.summary_pref_route_only_enabled),
+                    checked = routeOnlyEnabled,
+                    onCheckedChange = { routeOnlyEnabled = it }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutingDnsGroup(
+    titleRes: Int,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Column {
+            Text(
+                text = stringResource(titleRes),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
+            content()
+        }
+    }
+}
+
+
 
 @Composable
 private fun RoutingNavigationItem(
