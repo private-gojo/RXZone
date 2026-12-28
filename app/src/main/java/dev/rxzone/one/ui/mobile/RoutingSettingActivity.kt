@@ -72,6 +72,11 @@ fun RoutingSettingScreen(
                 titleRes = R.string.routing_rules_title,
                 onClick = onOpenRoutingRules
             )
+            RoutingNavigationItem(
+                iconRes = R.drawable.ic_dns_24dp,
+                titleRes = R.string.routing_dns_title,
+                onClick = null
+            )
         }
     }
 }
@@ -80,12 +85,12 @@ fun RoutingSettingScreen(
 private fun RoutingNavigationItem(
     iconRes: Int,
     titleRes: Int,
-    onClick: () -> Unit
+    onClick: (() -> Unit)?
 ) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
@@ -108,12 +113,14 @@ private fun RoutingNavigationItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Icon(
-                imageVector = Icons.Outlined.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
-            )
+            if (onClick != null) {
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }
